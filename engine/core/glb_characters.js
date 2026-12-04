@@ -133,17 +133,49 @@ window.LailaSalma = window.LailaSalma || {};
       records.forEach(rec => {
         const m = rec.mat;
         if (enabled) {
-          // Soft Studio Ghibli matte watercolor look: kills plastic specular glare
-          // while preserving every hand-painted albedo detail from the 3D texture.
-          if (m.roughness !== undefined) m.roughness = Math.max(rec.roughness, 0.88);
+          // Official "Studio Ghibli × Breath of the Wild Sunlit" Look:
+          // Soft hand-painted matte Ghibli surface (kills plastic glare) + warm bright
+          // sunlit shadow lift + subtle BotW golden rim-glow along hair & shoulders!
+          if (m.roughness !== undefined) m.roughness = Math.max(rec.roughness, 0.86);
           if (m.metalness !== undefined) m.metalness = Math.min(rec.metalness, 0.03);
-          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.45;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.65;
           if (m.color) m.color.setHex(rec.colorHex);
+          if (m.emissive && m.emissive.setHex) {
+            m.emissive.setHex(0x2a1f16);
+            m.emissiveIntensity = 0.14;
+          }
+          if (m.isMeshStandardMaterial && !m.userData._botwRimPatched && typeof m.onBeforeCompile === 'function') {
+            m.userData._botwRimPatched = true;
+            m.userData._botwRimActive = true;
+            m.onBeforeCompile = shader => {
+              shader.uniforms.uBotwRimStrength = { value: m.userData._botwRimActive ? 0.28 : 0.0 };
+              m.userData._botwRimUniform = shader.uniforms.uBotwRimStrength;
+              shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <common>',
+                '#include <common>\nuniform float uBotwRimStrength;'
+              ).replace(
+                '#include <dithering_fragment>',
+                `vec3 botwViewDir = normalize(vViewPosition);
+                float botwRim = pow(1.0 - max(dot(normalize(normal), botwViewDir), 0.0), 2.8);
+                gl_FragColor.rgb += vec3(1.0, 0.93, 0.72) * botwRim * uBotwRimStrength;
+                #include <dithering_fragment>`
+              );
+            };
+            m.customProgramCacheKey = () => 'ls_ghibli_botw_sunlit_v1';
+          }
+          if (m.userData._botwRimUniform) m.userData._botwRimUniform.value = 0.28;
+          m.userData._botwRimActive = true;
         } else {
           if (m.roughness !== undefined) m.roughness = rec.roughness;
           if (m.metalness !== undefined) m.metalness = rec.metalness;
           if (m.envMapIntensity !== undefined) m.envMapIntensity = rec.envMapIntensity;
           if (m.color) m.color.setHex(rec.colorHex);
+          if (m.emissive && m.emissive.setHex) {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = rec.emissiveIntensity;
+          }
+          if (m.userData._botwRimUniform) m.userData._botwRimUniform.value = 0.0;
+          m.userData._botwRimActive = false;
         }
         m.needsUpdate = true;
       });
