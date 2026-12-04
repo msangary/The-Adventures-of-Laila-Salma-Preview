@@ -2652,12 +2652,15 @@ window.LailaSalma = window.LailaSalma || {};
     addWall(-5.8, 1.8, -5.8, 8.4);     // West TV & Dual Bookshelves wall!
     addWall(-5.8, 8.4, 0.6, 8.4);      // South TV Room window wall
     addWall(0.6, 3.2, 0.6, 8.4);       // East TV Room sofa-back wall!
+    // Solid South Dining Wall sealing the gap between TV Room (x=0.6) & Bedroom 2 (x=3.4)!
+    addWall(0.6, 3.2, 3.4, 3.2);
+    addWallSconce(2.0, 2.35, 3.04);
     // (North side of TV Room is WIDE OPEN into Central Dining & Living Room!)
 
     // 5. CHEF KITCHEN North Outer Wall (x -0.6..+5.0, z = -7.6)
     addWall(-0.6, -7.6, 5.0, -7.6);
-    // Partition wall separating Chef Kitchen & Master Bedroom (x = +5.0, z -8.4..-2.4)
-    addWall(5.0, -8.4, 5.0, -2.4);
+    // Partition wall separating Chef Kitchen & Master Bedroom (x = +5.0, z -8.4..-1.6, sealed flush!)
+    addWall(5.0, -8.4, 5.0, -1.6);
 
     // 6. MASTER BEDROOM + PRIVATE ENSUITE Walls (NE: x +5.0..+13.0, z -8.4..-1.6)
     addWall(5.0, -8.4, 13.0, -8.4);    // Master + Ensuite North outer wall
@@ -2680,9 +2683,9 @@ window.LailaSalma = window.LailaSalma || {};
     addWall(3.4, 1.2, 7.8, 1.2);       // North wall separating Hall & Bedroom 2
     addWall(12.4, 1.2, 12.4, 8.6);     // East outer wall
     addWall(3.4, 8.6, 12.4, 8.6);      // South outer wall (sunny bedroom window!)
-    // West Bedroom 2 wall (x = +3.4) with wide 2.1m doorway from Central Dining/Hall (z +1.6..+3.7)!
-    addDoorwayFrame(3.4, 1.6, 3.4, 3.7, 2.80);
-    addWall(3.4, 3.7, 3.4, 8.6);
+    // West Bedroom 2 wall (x = +3.4) with wide 1.8m doorway strictly inside Dining Hall (z +1.3..+3.1)!
+    addDoorwayFrame(3.4, 1.3, 3.4, 3.1, 2.80);
+    addWall(3.4, 3.1, 3.4, 8.6);
 
     // -----------------------------------------------------------------------
     // CEILINGS (ONLY OVER INTERIOR ROOMS — SW BALCONY IS OPEN TO SUNLIT SKY!)
