@@ -268,49 +268,69 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('lForeArm', -0.32, 0, 0, alpha);
           poseBone('rForeArm', -0.32, 0, 0, alpha);
         } else if (isMoving) {
-          const rate = isRun ? 10.6 : 7.4;
+          // Match footstep cadence directly to world speed so shoes grip the ground (zero roller-skating!)
+          const effSpeed = speed > 0.25 ? speed : (isRun ? 6.2 : 2.8);
+          const strideDist = isRun ? 0.92 : 0.66;
+          const rate = isRun
+            ? Math.min(15.2, Math.max(10.8, (effSpeed / strideDist) * Math.PI * 0.62))
+            : Math.min(11.8, Math.max(7.6, (effSpeed / strideDist) * Math.PI * 0.66));
           walkPhase += safeDt * rate;
+
           const s = Math.sin(walkPhase);
-          const c = Math.cos(walkPhase);
-          const strideAmp = isRun ? 0.76 : 0.56;
-          const armAmp = isRun ? 0.78 : 0.50;
+          const strideAmp = isRun ? 0.78 : 0.56;
+          const armAmp = isRun ? 0.84 : 0.52;
 
-          // Subtle grounded weight drop only (never hops upward above rest height!)
-          hipDropY = -Math.abs(s) * (isRun ? 0.016 : 0.009);
-          hipSwayX = s * (isRun ? 0.010 : 0.008);
+          // True inverted-pendulum walk height:
+          // Tallest (0) when standing straight over planted mid-stance leg (s = 0),
+          // dipping naturally into wide double-support split (|s| = 1). Never hops upward!
+          hipDropY = -Math.abs(s) * (isRun ? 0.024 : 0.018);
+          hipSwayX = -s * (isRun ? 0.010 : 0.012);
 
-          const leanFwd = isRun ? 0.14 : 0.05;
-          poseBone('hips', leanFwd * 0.5, -s * 0.09, s * 0.03, alpha);
-          poseBone('spine', leanFwd * 0.5, s * 0.08, -s * 0.02, alpha);
+          const leanFwd = isRun ? 0.14 : 0.045;
+          poseBone('hips', leanFwd * 0.45, -s * 0.11, -s * 0.035, alpha);
+          poseBone('spine', leanFwd * 0.45, s * 0.08, s * 0.025, alpha);
           poseBone('spine1', 0.02, s * 0.07, 0, alpha);
           poseBone('spine2', 0.0, s * 0.04, 0, alpha);
-          poseBone('head', -leanFwd * 0.7, -s * 0.04, 0, alpha);
+          poseBone('head', -leanFwd * 0.65, -s * 0.04, 0, alpha);
 
-          // Articulated human stride: thigh swings forward (-rx), knee bends backward (+rx) during swing phase!
-          const lThigh = -s * strideAmp;
-          const rThigh = s * strideAmp;
-          const lKnee = Math.max(0.08, (-c * 0.58 + 0.46) * (isRun ? 1.24 : 0.92));
-          const rKnee = Math.max(0.08, (c * 0.58 + 0.46) * (isRun ? 1.24 : 0.92));
+          // Correct human gait phase:
+          // lThigh = -s * strideAmp:
+          //   p = -PI/2 (s=-1): Left toe-off (leg behind)
+          //   p =  0    (s= 0, cos>0): Left MID-SWING (leg passing forward -> KNEE BENDS BACKWARD!)
+          //   p = +PI/2 (s=+1): Left heel-strike (leg extended forward -> KNEE STRAIGHT!)
+          //   p =  PI   (s= 0, cos<0): Left MID-STANCE (planted supporting leg -> KNEE STRAIGHT!)
+          const lSwing = Math.max(0, Math.cos(walkPhase + 0.32));
+          const rSwing = Math.max(0, -Math.cos(walkPhase + 0.32));
+          const lKnee = 0.05 + Math.pow(lSwing, 1.35) * (isRun ? 1.36 : 0.92);
+          const rKnee = 0.05 + Math.pow(rSwing, 1.35) * (isRun ? 1.36 : 0.92);
 
-          poseBone('lUpLeg', lThigh, 0, 0.02, alpha);
-          poseBone('rUpLeg', rThigh, 0, -0.02, alpha);
+          // Slight knee-drive thigh lift during mid-swing so the stepping foot clears the floor cleanly
+          const lThigh = -s * strideAmp - lSwing * (isRun ? 0.18 : 0.11);
+          const rThigh = s * strideAmp - rSwing * (isRun ? 0.18 : 0.11);
+
+          // Heel-to-toe ankle roll: toe lifts gently at heel-strike, pushes off at toe-off, flat at mid-stance
+          const lFoot = -s * 0.24 - lSwing * 0.16;
+          const rFoot = s * 0.24 - rSwing * 0.16;
+
+          poseBone('lUpLeg', lThigh, 0, 0.015, alpha);
+          poseBone('rUpLeg', rThigh, 0, -0.015, alpha);
           poseBone('lLeg', lKnee, 0, 0, alpha);
           poseBone('rLeg', rKnee, 0, 0, alpha);
-          poseBone('lFoot', -lKnee * 0.38 + s * 0.22, 0, 0, alpha);
-          poseBone('rFoot', -rKnee * 0.38 - s * 0.22, 0, 0, alpha);
+          poseBone('lFoot', lFoot, 0, 0, alpha);
+          poseBone('rFoot', rFoot, 0, 0, alpha);
 
-          // Counter-swinging arms with natural bent elbows!
+          // Counter-swinging arms with natural elbow bend (bends more on forward upswing, relaxes on backswing)
           const lArmSwing = s * armAmp;
           const rArmSwing = -s * armAmp;
-          const lElbow = isRun ? (-1.02 - Math.max(0, -s) * 0.35) : (-0.30 - Math.max(0, -s) * 0.34);
-          const rElbow = isRun ? (-1.02 - Math.max(0, s) * 0.35) : (-0.30 - Math.max(0, s) * 0.34);
+          const lElbow = isRun ? (-1.05 - Math.max(0, -s) * 0.38) : (-0.22 - Math.max(0, -s) * 0.38);
+          const rElbow = isRun ? (-1.05 - Math.max(0, s) * 0.38) : (-0.22 - Math.max(0, s) * 0.38);
 
           poseBone('lShoulder', 0, 0, -0.04, alpha);
           poseBone('rShoulder', 0, 0, 0.04, alpha);
           poseBone('lArm', lArmSwing, 0, -RELAX_ARM_Z + (isRun ? 0.08 : 0.04), alpha);
           poseBone('rArm', rArmSwing, 0, RELAX_ARM_Z - (isRun ? 0.08 : 0.04), alpha);
-          poseBone('lForeArm', lElbow, 0.08, 0, alpha);
-          poseBone('rForeArm', rElbow, -0.08, 0, alpha);
+          poseBone('lForeArm', lElbow, 0.06, 0, alpha);
+          poseBone('rForeArm', rElbow, -0.06, 0, alpha);
         } else {
           // Alive relaxed Studio Ghibli Idle (arms gently lowered from A-Pose, soft breathing & warm head motion)
           const breath = Math.sin(t * 2.1);

@@ -2548,7 +2548,7 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     const buffMult = (LS.runtime.buff && Date.now() < LS.runtime.buff.expiresAt) ? LS.runtime.buff.speedMult : 1.0;
-    const speed = (isRunning ? 8.8 : 5.0) * buffMult;
+    const speed = (isRunning ? 7.0 : 3.6) * buffMult;
 
     const leader = getLeader();
     const follower = getCompanion();
