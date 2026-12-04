@@ -2000,12 +2000,12 @@ window.LailaSalma = window.LailaSalma || {};
     // LIVE 3D TITLE SCREEN ATTRACT MODE: Laila & Salma happily running & waving around the sunny Ghibli plaza!
     if (LS.runtime.titleScreenActive) {
       if (LS.state.currentWorld === 'home_apartment') {
-        laila.root.position.set(-0.15, 0, 0.35);
-        laila.root.rotation.y = 0.55;
+        laila.root.position.set(-5.8, 0, -0.5);
+        laila.root.rotation.y = 0.45;
         if (LS.applyArticulatedPose) LS.applyArticulatedPose(laila, 0, 'wave', elapsed);
         if (salma) {
-          salma.root.position.set(0.75, 0, 0.55);
-          salma.root.rotation.y = 0.35;
+          salma.root.position.set(-4.9, 0, -0.3);
+          salma.root.rotation.y = 0.25;
           if (LS.applyArticulatedPose) LS.applyArticulatedPose(salma, 0, 'wave', elapsed + 0.35);
         }
         return;
@@ -2859,8 +2859,8 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.runtime.titleScreenActive) {
       if (LS.state.currentWorld === 'home_apartment') {
         const t = (elapsed || 0) * 0.18;
-        camera.position.set(2.4 + Math.sin(t) * 0.9, 2.35 + Math.sin(t * 1.2) * 0.12, 2.3 + Math.cos(t) * 0.5);
-        camTarget.set(-1.6, 1.15, -1.3);
+        camera.position.set(-3.2 + Math.sin(t) * 1.1, 2.45 + Math.sin(t * 1.2) * 0.12, 1.8 + Math.cos(t) * 0.6);
+        camTarget.set(-8.2, 1.05, -2.6);
         camera.lookAt(camTarget);
         camSnapNext = true;
         return;
