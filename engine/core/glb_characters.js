@@ -720,18 +720,37 @@ window.LailaSalma = window.LailaSalma || {};
     return rig;
   };
 
+  const pendingGLBPromises = [];
+
   LS.attachGLBIfConfigured = function (charObj, portraitStyle) {
     if (!charObj || !portraitStyle) return null;
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
     if (!url) return null;
+    // Never flash the legacy procedural character while the real Tripo3D .glb downloads!
+    if (charObj.bodyPivot) {
+      charObj.bodyPivot.visible = false;
+    }
     const targetHeight = LS.GLB_TARGET_HEIGHTS[portraitStyle] || 1.24;
-    return LS.loadGLBCharacter(url, { targetHeight, ghibliMatte: true })
+    const p = LS.loadGLBCharacter(url, { targetHeight, ghibliMatte: true })
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
         console.warn('[GLB] Falling back to HD-2D character for', portraitStyle, err);
+        if (charObj.bodyPivot) charObj.bodyPivot.visible = true;
         if (LS.attachHD2DIfConfigured) LS.attachHD2DIfConfigured(charObj, portraitStyle);
         return null;
       });
+    pendingGLBPromises.push(p);
+    return p;
+  };
+
+  LS.waitForCoreGLBs = function (timeoutMs) {
+    if (!pendingGLBPromises.length) return Promise.resolve();
+    const all = Promise.all(pendingGLBPromises.slice());
+    const limit = timeoutMs || 15000;
+    return Promise.race([
+      all,
+      new Promise(resolve => setTimeout(resolve, limit))
+    ]);
   };
 
   LS.updateGLBCharacters = function (dt, elapsed) {

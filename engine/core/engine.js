@@ -3375,11 +3375,14 @@ window.LailaSalma = window.LailaSalma || {};
       if (LS.hdPost) LS.hdPost.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
     });
 
-    if (LS.hdAssets && LS.hdAssets.preloadAll) {
-      LS.hdAssets.preloadAll().then(bootWorld);
-    } else {
-      bootWorld();
-    }
+    const coreReady = LS.waitForCoreGLBs ? LS.waitForCoreGLBs(15000) : Promise.resolve();
+    coreReady.then(() => {
+      if (LS.hdAssets && LS.hdAssets.preloadAll) {
+        LS.hdAssets.preloadAll().then(bootWorld);
+      } else {
+        bootWorld();
+      }
+    });
   }
 
   async function sha256Hex(str) {
