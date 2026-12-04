@@ -488,7 +488,7 @@ window.LailaSalma = window.LailaSalma || {};
     if (!sharedTexLoader) sharedTexLoader = new THREE.TextureLoader();
     const baseKey = key + '_1_1';
     let t;
-    if ((rx && rx !== 1 || ry && ry !== 1) && paintedTexCache[baseKey]) {
+    if ((rx && rx !== 1 || ry && ry !== 1) && paintedTexCache[baseKey] && paintedTexCache[baseKey].image && paintedTexCache[baseKey].image.width > 0) {
       t = paintedTexCache[baseKey].clone();
       t.needsUpdate = true;
     } else {

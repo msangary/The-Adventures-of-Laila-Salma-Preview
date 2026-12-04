@@ -104,26 +104,209 @@
     return tex;
   }
 
-  function getRumpledCreamTex() {
-    if (texCache.creamDuvet) return texCache.creamDuvet;
+  function getColorfulFloralDuvetTex() {
+    if (texCache.floralDuvet) return texCache.floralDuvet;
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#dfd0b8'; ctx.fillRect(0, 0, 512, 512);
-    // Soft organic fabric shadow creases
-    for (let i = 0; i < 14; i++) {
-      const grad = ctx.createLinearGradient(0, i * 38, 512, i * 38 + 26);
-      grad.addColorStop(0, 'rgba(130,104,78,0.0)');
-      grad.addColorStop(0.5, 'rgba(128,102,76,0.28)');
-      grad.addColorStop(1, 'rgba(130,104,78,0.0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, i * 38, 512, 24);
+    // Cheerful sky-periwinkle & soft aqua watercolor base with subtle striped quilting
+    const bg = ctx.createLinearGradient(0, 0, 512, 512);
+    bg.addColorStop(0, '#74b7dc');
+    bg.addColorStop(0.5, '#8ac7df');
+    bg.addColorStop(1, '#9d9ce0');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+    // Soft diagonal pastel scallop/stripe waves
+    for (let i = -2; i < 10; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 224, 0.22)' : 'rgba(244, 152, 174, 0.24)';
+      ctx.fillRect(0, i * 64, 512, 24);
+    }
+    // Hand-painted whimsical Studio Ghibli flowers, stars & mint leaves!
+    const petals = ['#ff8fab', '#ffd166', '#fff3d6', '#ff9f68', '#c7a4ff'];
+    for (let r = 0; r < 6; r++) {
+      for (let col = 0; col < 6; col++) {
+        const fx = 42 + col * 84 + ((r % 2) * 32);
+        const fy = 42 + r * 84;
+        // Mint leaves
+        ctx.fillStyle = '#6ec292';
+        ctx.beginPath(); ctx.ellipse(fx - 16, fy + 10, 12, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(fx + 16, fy + 10, 12, 6, 0.5, 0, Math.PI * 2); ctx.fill();
+        // 5-petal blossom
+        ctx.fillStyle = petals[(r * 3 + col) % petals.length];
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2;
+          ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 10, fy + Math.sin(a) * 10, 8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ffe169';
+        ctx.beginPath(); ctx.arc(fx, fy, 6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // Subtle soft fabric shadow folds
+    for (let i = 0; i < 12; i++) {
+      const grad = ctx.createLinearGradient(0, i * 44, 512, i * 44 + 24);
+      grad.addColorStop(0, 'rgba(54,48,88,0)');
+      grad.addColorStop(0.5, 'rgba(54,48,88,0.14)');
+      grad.addColorStop(1, 'rgba(54,48,88,0)');
+      ctx.fillStyle = grad; ctx.fillRect(0, i * 44, 512, 24);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = LS.maxAnisotropy || 4;
-    texCache.creamDuvet = tex;
+    texCache.floralDuvet = tex;
     return tex;
   }
+
+  F.createColorfulSistersCarpetTex = function () {
+    if (texCache.sistersCarpet) return texCache.sistersCarpet;
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 768;
+    const ctx = c.getContext('2d');
+    // Warm cream braided outer border
+    ctx.fillStyle = '#f5e8d2'; ctx.fillRect(0, 0, 1024, 768);
+    // Decorative scalloped fringe trim around edges
+    ctx.fillStyle = '#e88b9c'; ctx.fillRect(28, 28, 968, 712);
+    ctx.fillStyle = '#f7d16c'; ctx.fillRect(48, 48, 928, 672);
+    ctx.fillStyle = '#6ec2b8'; ctx.fillRect(64, 64, 896, 640);
+    // Joyful woven rainbow-pastel bands across the center!
+    const bands = ['#f28da4', '#f7b267', '#fae178', '#78c99e', '#6cb8e6', '#a98fe0', '#f28da4', '#f7b267', '#fae178'];
+    const innerY = 82, innerH = 604;
+    const bh = innerH / bands.length;
+    bands.forEach((hex, idx) => {
+      const y = innerY + idx * bh;
+      ctx.fillStyle = hex;
+      ctx.fillRect(82, y, 860, bh + 1);
+      // Woven yarn texture horizontal stitches
+      ctx.fillStyle = 'rgba(255,252,244,0.22)';
+      for (let x = 88; x < 934; x += 22) {
+        ctx.fillRect(x, y + 6, 12, 4);
+        ctx.fillRect(x + 8, y + bh - 12, 12, 4);
+      }
+      // Cheerful repeating cream diamonds & little stars on alternating stripes!
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.72)';
+      for (let x = 128; x < 910; x += 72) {
+        const cy = y + bh * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - 11); ctx.lineTo(x + 11, cy); ctx.lineTo(x, cy + 11); ctx.lineTo(x - 11, cy);
+        ctx.closePath(); ctx.fill();
+      }
+    });
+    // Soft central cream medallion with pastel rainbow arcs
+    ctx.fillStyle = 'rgba(255, 249, 238, 0.85)';
+    ctx.beginPath(); ctx.ellipse(512, 384, 150, 112, 0, 0, Math.PI * 2); ctx.fill();
+    ['#f07b94', '#f7b267', '#f7dc6f', '#72c49c', '#69b4e3', '#a688dd'].forEach((col, i) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(512, 424, 96 - i * 12, Math.PI, 0, false); ctx.stroke();
+    });
+    // Cute woven border stitch lines
+    ctx.strokeStyle = 'rgba(92,62,48,0.25)'; ctx.lineWidth = 3;
+    ctx.setLineDash([10, 6]); ctx.strokeRect(18, 18, 988, 732); ctx.setLineDash([]);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = LS.maxAnisotropy || 8;
+    texCache.sistersCarpet = tex;
+    return tex;
+  };
+
+  F.createGhibliWindowVistaTex = function () {
+    if (texCache.ghibliVista) return texCache.ghibliVista;
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 640;
+    const ctx = c.getContext('2d');
+    // Luminous Studio Ghibli morning sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, 420);
+    sky.addColorStop(0, '#3a90dc');
+    sky.addColorStop(0.45, '#72c2f4');
+    sky.addColorStop(0.78, '#c5ebfc');
+    sky.addColorStop(1, '#fff3cf');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 1024, 640);
+
+    // Warm golden morning sun & soft atmospheric halo
+    const sunGrad = ctx.createRadialGradient(785, 138, 16, 785, 138, 180);
+    sunGrad.addColorStop(0, 'rgba(255, 252, 224, 0.96)');
+    sunGrad.addColorStop(0.28, 'rgba(255, 238, 176, 0.55)');
+    sunGrad.addColorStop(1, 'rgba(255, 238, 176, 0)');
+    ctx.fillStyle = sunGrad; ctx.fillRect(580, 0, 420, 340);
+
+    // Sculpted multi-layered Ghibli Cumulus Clouds (periwinkle undersides + cream sunlit tops!)
+    function drawCloud(cx, cy, sc) {
+      const puffs = [[-64, 18, 42], [-22, 4, 56], [28, -4, 64], [78, 14, 46], [0, 22, 54]];
+      ctx.fillStyle = 'rgba(148, 178, 218, 0.48)';
+      puffs.forEach(p => { ctx.beginPath(); ctx.arc(cx + p[0] * sc, cy + (p[1] + 10) * sc, p[2] * sc, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
+      puffs.forEach(p => { ctx.beginPath(); ctx.arc(cx + p[0] * sc, cy + p[1] * sc, p[2] * sc, 0, Math.PI * 2); ctx.fill(); });
+    }
+    drawCloud(210, 148, 1.15);
+    drawCloud(565, 118, 0.88);
+    drawCloud(895, 215, 0.78);
+
+    // Far misty blue-violet mountain ridge
+    ctx.fillStyle = '#8db4cf';
+    ctx.beginPath();
+    ctx.moveTo(0, 415); ctx.quadraticCurveTo(185, 315, 390, 382);
+    ctx.quadraticCurveTo(620, 290, 840, 365); ctx.quadraticCurveTo(960, 335, 1024, 372);
+    ctx.lineTo(1024, 640); ctx.lineTo(0, 640); ctx.closePath(); ctx.fill();
+
+    // Sparkling sunlit blue bay / river ribbon in the valley
+    const water = ctx.createLinearGradient(0, 395, 0, 455);
+    water.addColorStop(0, '#6bc0ea'); water.addColorStop(1, '#9be0f7');
+    ctx.fillStyle = water; ctx.fillRect(0, 396, 1024, 62);
+    ctx.fillStyle = 'rgba(255,250,224,0.65)';
+    for (let i = 0; i < 14; i++) ctx.fillRect(680 + (i % 5) * 32 - i * 8, 404 + i * 3.5, 38 - i * 1.4, 2.5);
+
+    // Midground sunlit rolling emerald hills
+    ctx.fillStyle = '#6db364';
+    ctx.beginPath();
+    ctx.moveTo(0, 458); ctx.quadraticCurveTo(220, 392, 470, 446);
+    ctx.quadraticCurveTo(750, 492, 1024, 418); ctx.lineTo(1024, 640); ctx.lineTo(0, 640); ctx.closePath(); ctx.fill();
+
+    // Charming Ghibli Mediterranean / Garden Town Houses with warm terracotta roofs!
+    function drawVilla(x, y, w, h, wallHex, roofHex) {
+      ctx.fillStyle = wallHex; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = roofHex;
+      ctx.beginPath(); ctx.moveTo(x - 8, y + 2); ctx.lineTo(x + w * 0.5, y - h * 0.45); ctx.lineTo(x + w + 8, y + 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff5cc';
+      ctx.fillRect(x + w * 0.22, y + h * 0.28, w * 0.18, h * 0.28);
+      ctx.fillRect(x + w * 0.60, y + h * 0.28, w * 0.18, h * 0.28);
+    }
+    drawVilla(245, 416, 62, 46, '#faeed9', '#cf6a4c');
+    drawVilla(322, 424, 52, 40, '#f4e3c8', '#d97b54');
+    drawVilla(695, 434, 68, 48, '#fbf2e0', '#c86044');
+    drawVilla(782, 426, 54, 42, '#f3e5cc', '#d77852');
+
+    // Foreground lush sunlit garden terrace, cypress trees & blossoming sakura canopy!
+    ctx.fillStyle = '#4e964b';
+    ctx.beginPath();
+    ctx.moveTo(0, 520); ctx.quadraticCurveTo(320, 472, 640, 518);
+    ctx.quadraticCurveTo(860, 545, 1024, 490); ctx.lineTo(1024, 640); ctx.lineTo(0, 640); ctx.closePath(); ctx.fill();
+
+    // Tall Mediterranean cypress silhouettes
+    [[148, 465, 16, 72], [435, 476, 13, 56], [892, 462, 18, 82]].forEach(tr => {
+      ctx.fillStyle = '#2f6a3c';
+      ctx.beginPath(); ctx.ellipse(tr[0], tr[1], tr[2], tr[3], 0, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Lush foreground Ghibli leafy boughs & blossoming pink sakura branches framing the corners!
+    function drawTreeCanopy(cx, cy, r, cDark, cMid, cHi) {
+      ctx.fillStyle = cDark;
+      for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.35 + 14, r * 0.62, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = cMid;
+      for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.45, cy + Math.sin(a) * r * 0.30, r * 0.55, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = cHi;
+      for (let i = 0; i < 4; i++) { const a = i * 1.4 - 0.8; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r * 0.35, cy - r * 0.20 + Math.sin(a) * r * 0.15, r * 0.36, 0, Math.PI * 2); ctx.fill(); }
+    }
+    drawTreeCanopy(72, 540, 115, '#2e6b3a', '#4fa052', '#8cd46c');
+    drawTreeCanopy(955, 535, 125, '#c96f8c', '#f2a4bc', '#ffdce8');
+    drawTreeCanopy(530, 588, 95, '#357740', '#5eb05c', '#9ee078');
+
+    // Distant gliding white birds in the morning sky
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    [[410, 210, 11], [442, 198, 9], [468, 214, 8]].forEach(b => {
+      ctx.beginPath(); ctx.moveTo(b[0] - b[2], b[1] + 4); ctx.quadraticCurveTo(b[0] - b[2] * 0.4, b[1] - 4, b[0], b[1] + 2);
+      ctx.quadraticCurveTo(b[0] + b[2] * 0.4, b[1] - 4, b[0] + b[2], b[1] + 4); ctx.stroke();
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = LS.maxAnisotropy || 8;
+    texCache.ghibliVista = tex;
+    return tex;
+  };
 
   function getCatSketchTex(bgHex) {
     const key = 'cat_' + (bgHex || 'white');
@@ -428,14 +611,17 @@
   };
 
   // --------------------------------------------------------------------------
-  // 2. LAILA'S MODERN LOW-PROFILE OAK TWIN BED (Top-Center of Sisters' Sheet!)
+  // 2. LAILA'S COLORFUL LOW-PROFILE OAK TWIN BED (Closest to East Wall!)
   // --------------------------------------------------------------------------
   F.buildLailaPlatformBed = function () {
     const g = new THREE.Group();
     const oakMat = LS.makeSurfaceMat(getOakTex('warm'));
-    const mattMat = LS.makeToonMat(0xf7efe2);
-    const duvetMat = LS.makeSurfaceMat(getRumpledCreamTex());
-    const pilMat = LS.makeToonMat(0xf5ebdc);
+    const mattMat = LS.makeToonMat(0xf5e9d8);
+    const duvetMat = LS.makeSurfaceMat(getColorfulFloralDuvetTex());
+    const cuffMat = LS.makeToonMat(0xf29c8a);
+    const lavPilMat = LS.makeToonMat(0xb69ce0);
+    const skyPilMat = LS.makeToonMat(0x7fc4e8);
+    const sunPilMat = LS.makeToonMat(0xf7d265);
 
     // 4 Clean Short Tapered Oak Legs
     [[-0.56, -0.92], [0.56, -0.92], [-0.56, 0.92], [0.56, 0.92]].forEach(lp => {
@@ -449,17 +635,19 @@
     const matt = createRoundedBox(1.22, 0.24, 1.94, 0.06, 0.03, mattMat);
     matt.position.set(0, 0.40, 0); g.add(matt);
 
-    // Sculpted Rumpled Cream Duvet with Soft Folded Top Cuff & Draped Foot Corners!
+    // Sculpted Colorful Floral Duvet with Coral-Peach Folded Top Cuff & Draped Corners!
     const duvet = createDrapedBlanket(1.22, 1.46, 0.535, 0.22, 0.26, duvetMat, { waveAmp: 0.030, seed: 2.3 });
     duvet.position.set(0, 0, 0.24); g.add(duvet);
-    const cuff = createSculptedPillow(1.24, 0.12, 0.24, duvetMat, 4.1);
+    const cuff = createSculptedPillow(1.24, 0.12, 0.24, cuffMat, 4.1);
     cuff.position.set(0, 0.555, -0.44); g.add(cuff);
 
-    // Stacked Cream Pillows (Flatter Back Pillow + Angled Upright Plump Pillow)
-    const backPil = createSculptedPillow(0.76, 0.15, 0.40, pilMat, 0.8);
+    // Colorful Layered Pillows (Periwinkle-Lavender Back + Sky-Blue Main + Sunny Yellow Accent!)
+    const backPil = createSculptedPillow(0.78, 0.16, 0.40, lavPilMat, 0.8);
     backPil.position.set(0.04, 0.56, -0.78); g.add(backPil);
-    const topPil = createSculptedPillow(0.72, 0.20, 0.42, pilMat, 2.1);
-    topPil.position.set(-0.02, 0.68, -0.68); topPil.rotation.x = 0.42; g.add(topPil);
+    const topPil = createSculptedPillow(0.70, 0.20, 0.40, skyPilMat, 2.1);
+    topPil.position.set(-0.04, 0.68, -0.68); topPil.rotation.x = 0.42; g.add(topPil);
+    const accPil = createSculptedPillow(0.36, 0.18, 0.26, sunPilMat, 3.4);
+    accPil.position.set(0.26, 0.65, -0.52); accPil.rotation.set(0.28, -0.25, 0.08); g.add(accPil);
 
     return g;
   };

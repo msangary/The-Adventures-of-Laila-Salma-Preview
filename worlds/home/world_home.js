@@ -1999,35 +1999,129 @@ window.LailaSalma = window.LailaSalma || {};
 
     W.getGroundHeight = function () { return 0; };
 
-    // Rich Warm Walnut Hardwood Plank Floor Texture (matching the 3D render!)
-    function createWalnutPlankTex(repX, repY) {
+    // Luxury Rich Warm Walnut Hardwood Plank Floor Texture (1024x1024 + Bump Map!)
+    function createWalnutPlankPack() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      const bc = document.createElement('canvas');
+      bc.width = 1024; bc.height = 1024;
+      const bctx = bc.getContext('2d');
+
+      ctx.fillStyle = '#3a1f10'; ctx.fillRect(0, 0, 1024, 1024);
+      bctx.fillStyle = '#202020'; bctx.fillRect(0, 0, 1024, 1024);
+
+      const tones = [
+        ['#6c3d20', '#7e4a28', '#562f17'],
+        ['#7a4626', '#8d5531', '#62361b'],
+        ['#5d331a', '#704023', '#492612'],
+        ['#854f2c', '#985e38', '#6b3d20'],
+        ['#66391e', '#784525', '#512b15']
+      ];
+      const rows = 12, rh = 1024 / rows;
+      let seed = 4219;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      for (let r = 0; r < rows; r++) {
+        const y = r * rh;
+        const offset = Math.floor(((r * 317) % 512));
+        const plankW = 512;
+        for (let col = -1; col < 3; col++) {
+          const x = col * plankW + offset;
+          const pal = tones[(r * 3 + col + 8) % tones.length];
+          // Rich multi-stop linear wood sheen across each board
+          const g = ctx.createLinearGradient(x, y, x + plankW, y + rh);
+          g.addColorStop(0, pal[0]); g.addColorStop(0.45, pal[1]); g.addColorStop(1, pal[2]);
+          ctx.fillStyle = g;
+          ctx.fillRect(x + 2, y + 2, plankW - 4, rh - 4);
+
+          // Bump map board elevation
+          bctx.fillStyle = '#c8c8c8';
+          bctx.fillRect(x + 3, y + 3, plankW - 6, rh - 6);
+
+          // Flowing sinusoidal cathedral wood grain fibers!
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x + 2, y + 2, plankW - 4, rh - 4); ctx.clip();
+          const knotX = x + 90 + rnd() * (plankW - 180);
+          const knotY = y + 18 + rnd() * (rh - 36);
+          for (let f = 0; f < 16; f++) {
+            const fy = y + 4 + (f / 16) * (rh - 8);
+            ctx.strokeStyle = f % 3 === 0 ? 'rgba(34, 16, 6, 0.28)' : 'rgba(255, 214, 166, 0.10)';
+            ctx.lineWidth = f % 4 === 0 ? 2.2 : 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x, fy);
+            const bend = (fy - knotY) * 0.22;
+            ctx.bezierCurveTo(
+              x + plankW * 0.33, fy + Math.sin(f + r) * 5 + bend * 0.25,
+              x + plankW * 0.66, fy - Math.cos(f * 0.8 + col) * 5 - bend * 0.2,
+              x + plankW, fy + Math.sin(f * 0.5) * 3
+            );
+            ctx.stroke();
+
+            bctx.strokeStyle = f % 2 === 0 ? 'rgba(90,90,90,0.35)' : 'rgba(240,240,240,0.25)';
+            bctx.lineWidth = 1.4;
+            bctx.beginPath();
+            bctx.moveTo(x, fy);
+            bctx.lineTo(x + plankW, fy + Math.sin(f) * 3);
+            bctx.stroke();
+          }
+          // Subtle realistic dark walnut knot swirl on ~55% of boards
+          if (rnd() > 0.45) {
+            ctx.fillStyle = 'rgba(38, 18, 8, 0.38)';
+            ctx.beginPath(); ctx.ellipse(knotX, knotY, 16, 6, 0.08, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(44, 22, 10, 0.32)'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.ellipse(knotX, knotY, 28, 10, 0.05, 0, Math.PI * 2); ctx.stroke();
+          }
+          // Subtle beveled top sunlit edge highlight + bottom micro-shadow
+          ctx.fillStyle = 'rgba(255, 224, 182, 0.14)';
+          ctx.fillRect(x + 2, y + 2, plankW - 4, 4);
+          ctx.fillStyle = 'rgba(24, 10, 4, 0.32)';
+          ctx.fillRect(x + 2, y + rh - 5, plankW - 4, 3);
+          ctx.restore();
+
+          // End-joint seam
+          ctx.fillStyle = 'rgba(28, 13, 5, 0.62)';
+          ctx.fillRect(x, y, 3, rh);
+          bctx.fillStyle = '#303030';
+          bctx.fillRect(x, y, 3, rh);
+        }
+        // Horizontal tongue-and-groove plank bevel line
+        ctx.fillStyle = 'rgba(26, 12, 5, 0.65)';
+        ctx.fillRect(0, y, 1024, 3);
+        bctx.fillStyle = '#282828';
+        bctx.fillRect(0, y, 1024, 3);
+      }
+
+      const map = new THREE.CanvasTexture(c);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = LS.maxAnisotropy || 8;
+      const bumpMap = new THREE.CanvasTexture(bc);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.anisotropy = LS.maxAnisotropy || 8;
+      return { map, bumpMap };
+    }
+
+    // Crisp Synchronous Warm Off-White / Soft Beige Plaster Wall Texture (guaranteed NEVER black!)
+    function createBeigeWallTex(baseHex, strokeHex) {
       const c = document.createElement('canvas');
       c.width = 512; c.height = 512;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = '#6f4226'; ctx.fillRect(0, 0, 512, 512);
-      const tones = ['#7d4b2b', '#8b5532', '#6e3f23', '#965f39', '#774628'];
-      const rows = 8, rh = 512 / rows;
-      for (let r = 0; r < rows; r++) {
-        const off = (r % 2) * 128 + (r % 3) * 42;
-        for (let col = -1; col < 3; col++) {
-          const x = col * 256 + (off % 256);
-          const y = r * rh;
-          ctx.fillStyle = tones[(r * 3 + col + 4) % tones.length];
-          ctx.fillRect(x + 1, y + 1, 254, rh - 2);
-          // Subtle wood grain streaks
-          ctx.fillStyle = 'rgba(42, 22, 10, 0.14)';
-          for (let g = 0; g < 4; g++) {
-            ctx.fillRect(x + 4, y + 8 + g * 14, 248, 2);
-          }
-          ctx.fillStyle = 'rgba(255, 226, 188, 0.08)';
-          ctx.fillRect(x + 2, y + 3, 252, 6);
-        }
-        ctx.fillStyle = 'rgba(34, 18, 8, 0.38)';
-        ctx.fillRect(0, r * rh, 512, 2);
+      ctx.fillStyle = baseHex || '#f5efe3';
+      ctx.fillRect(0, 0, 512, 512);
+      // Soft architectural warm plaster/linen texture
+      for (let i = 0; i < 42; i++) {
+        const x = (i * 97) % 512;
+        const y = (i * 151) % 512;
+        const r = 48 + (i % 5) * 24;
+        const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+        g.addColorStop(0, i % 2 === 0 ? (strokeHex || 'rgba(232, 221, 202, 0.34)') : 'rgba(255, 252, 245, 0.30)');
+        g.addColorStop(1, 'rgba(245, 239, 227, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       }
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(repX, repY);
+      tex.repeat.set(2.0, 1.2);
       tex.anisotropy = LS.maxAnisotropy || 4;
       return tex;
     }
@@ -2100,12 +2194,21 @@ window.LailaSalma = window.LailaSalma || {};
       return tex;
     }
 
-    // Unified Studio Ghibli × Modern Warm Walnut Palette (from the 3D Render!)
-    const wallTex = (LS.ghibli && LS.ghibli.getPaintedTex)
-      ? LS.ghibli.getPaintedTex('plaster', 2.6, 1.3)
-      : LS.createPlasterTexture('#f8efe2');
-    const wallMat = LS.makeToonMat(0xf8efe2, { map: wallTex });
-    const extWallMat = LS.makeToonMat(0xe8d9c5, { map: wallTex });
+    // Unified Studio Ghibli × Modern Warm Walnut & Warm Off-White/Beige Palette!
+    const wallTex = createBeigeWallTex('#f6f0e4', 'rgba(232, 220, 200, 0.32)');
+    const extWallTex = createBeigeWallTex('#ebe0cf', 'rgba(214, 198, 174, 0.34)');
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: wallTex,
+      roughness: 0.90,
+      metalness: 0.0
+    });
+    const extWallMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: extWallTex,
+      roughness: 0.92,
+      metalness: 0.0
+    });
     const espressoMat = LS.makeToonMat(0x3a2417);
     const walnutMat = LS.makeToonMat(0x5c3721);
     const warmWoodMat = LS.makeToonMat(0x7c4d2e);
@@ -2122,12 +2225,32 @@ window.LailaSalma = window.LailaSalma || {};
     const glassMat = LS.makeToonMat(0xc8eeff, { transparent: true, opacity: 0.28 });
     const ceilMat = LS.makeToonMat(0xfcf6ec);
 
-    const walnutFloorMat = LS.makeSurfaceMat(createWalnutPlankTex(6.5, 5.2));
+    const walnutPack = createWalnutPlankPack();
+    const walnutFloorMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: walnutPack.map,
+      bumpMap: walnutPack.bumpMap,
+      bumpScale: 0.016,
+      roughness: 0.44,
+      metalness: 0.04
+    });
     const bathStoneMat = LS.makeSurfaceMat(createStoneTileTex('#ebe6dd', '#dfd8cc', '#bfb7a8', 3.5, 3.0));
     const balconyFloorMat = LS.makeSurfaceMat(createStoneTileTex('#8c7a6b', '#7f6e60', '#5e5045', 3.5, 2.2));
 
-    function addFloorSlab(x1, z1, x2, z2, mat, y) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), mat);
+    function addFloorSlab(x1, z1, x2, z2, mat, y, worldUvScale) {
+      const geo = new THREE.PlaneGeometry(x2 - x1, z2 - z1);
+      if (worldUvScale) {
+        const uv = geo.attributes.uv;
+        const pos = geo.attributes.position;
+        const cx = (x1 + x2) * 0.5, cz = (z1 + z2) * 0.5;
+        for (let i = 0; i < uv.count; i++) {
+          const wx = cx + pos.getX(i);
+          const wz = cz - pos.getY(i);
+          uv.setXY(i, wx / worldUvScale, wz / worldUvScale);
+        }
+        uv.needsUpdate = true;
+      }
+      const m = new THREE.Mesh(geo, mat);
       m.rotation.x = -Math.PI / 2;
       m.position.set((x1 + x2) * 0.5, y || 0, (z1 + z2) * 0.5);
       m.receiveShadow = true;
@@ -2135,14 +2258,14 @@ window.LailaSalma = window.LailaSalma || {};
       return m;
     }
 
-    // Continuous Rich Warm Walnut Hardwood Floors across the exact stepped Blueprint silhouette!
-    addFloorSlab(-3.7, -8.65, -0.5, -4.75, walnutFloorMat, 0);     // Entry
-    addFloorSlab(-12.05, -6.25, -3.55, 3.25, walnutFloorMat, 0);   // Living Room
-    addFloorSlab(-3.65, -7.65, 5.05, 3.25, walnutFloorMat, 0);     // Open Dining + Chef Kitchen + Hall
-    addFloorSlab(-5.85, 1.75, 0.65, 8.45, walnutFloorMat, 0);      // TV Room Alcove
-    addFloorSlab(4.95, -8.45, 10.85, -1.55, walnutFloorMat, 0);    // Master Bedroom
-    addFloorSlab(4.95, -1.65, 7.85, 1.25, walnutFloorMat, 0);      // East Hallway
-    addFloorSlab(3.35, 1.15, 12.45, 8.65, walnutFloorMat, 0);      // Bedroom 2 (Laila & Salma!)
+    // Continuous Rich Warm Walnut Hardwood Floors with seamless world-space plank UVs!
+    addFloorSlab(-3.7, -8.65, -0.5, -4.75, walnutFloorMat, 0, 2.8);     // Entry
+    addFloorSlab(-12.05, -6.25, -3.55, 3.25, walnutFloorMat, 0, 2.8);   // Living Room
+    addFloorSlab(-3.65, -7.65, 5.05, 3.25, walnutFloorMat, 0, 2.8);     // Open Dining + Chef Kitchen + Hall
+    addFloorSlab(-5.85, 1.75, 0.65, 8.45, walnutFloorMat, 0, 2.8);      // TV Room Alcove
+    addFloorSlab(4.95, -8.45, 10.85, -1.55, walnutFloorMat, 0, 2.8);    // Master Bedroom
+    addFloorSlab(4.95, -1.65, 7.85, 1.25, walnutFloorMat, 0, 2.8);      // East Hallway
+    addFloorSlab(3.35, 1.15, 12.45, 8.65, walnutFloorMat, 0, 2.8);      // Bedroom 2 (Laila & Salma!)
     // Warm Stone-Tiled Bathrooms & South-West Open-Sky Balcony
     addFloorSlab(10.75, -8.45, 13.05, -1.55, bathStoneMat, 0.004); // Master Ensuite
     addFloorSlab(7.75, -1.65, 12.45, 1.25, bathStoneMat, 0.004);   // Family Bathroom
@@ -2746,7 +2869,10 @@ window.LailaSalma = window.LailaSalma || {};
     addCol(-0.35, 5.35, 0.54, 1.48);
 
     // Wide Sunny South Picture Window in TV Room!
-    const vistaMat = new THREE.MeshBasicMaterial({ map: createWindowVistaTexture() });
+    const vistaTex = (LS.aptFurniture && LS.aptFurniture.createGhibliWindowVistaTex)
+      ? LS.aptFurniture.createGhibliWindowVistaTex()
+      : createWindowVistaTexture();
+    const vistaMat = new THREE.MeshBasicMaterial({ map: vistaTex });
     const tvWin = createDetailedWindow(3.3, 1.85, vistaMat, espressoMat, null);
     tvWin.position.set(-2.65, 2.25, 8.24); tvWin.rotation.y = Math.PI; worldGroup.add(tvWin);
 
@@ -2960,37 +3086,35 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 9. BEDROOM 2 — LAILA & SALMA'S TWIN BEDROOM (SE: x +3.4..+12.4, z +1.2..+8.6)
-    // Sculpted Studio Ghibli Bespoke Furniture (zero cubes!):
-    //  - Two Matching Two-Tone Natural Oak & Taupe-Grey Wardrobes (North Wall)
+    //  - One Two-Tone Natural Oak & Taupe-Grey Wardrobe (North Wall, away from door)
     //  - Salma's Slatted-Headboard Oak Twin Bed w/ Patchwork Quilt, Rainbow
     //    Fringed Throw & Floppy-Eared Plush Bunny!
-    //  - Laila's Low-Profile Oak Platform Bed w/ Rumpled Cream Duvet & Pillows!
-    //  - Hairpin-Leg Laptop Study Desk & Tufted Cushioned Oak Chair (West Wall)
-    //  - Creative iMac Desktop Computer Desk w/ Sticky Notes & Cat Sketches!
-    //  - Cozy Oak Craft Side Table & Sage-Green Upholstered Chair!
-    //  - Sculpted Oak Toy Cubby Shelf w/ Woven Baskets & Pleated Window Curtains!
+    //  - Laila's Colorful Floral Oak Platform Bed (closest to East wall!)
+    //  - One Hairpin-Leg Laptop Study Desk & Tufted Cushioned Oak Chair (West Wall)
+    //  - Colorful Woven Rainbow-Pastel Carpet, Sculpted Toy Cubby & Magic Globe!
     // -----------------------------------------------------------------------
     const F = LS.aptFurniture;
 
-    // Cozy Woven Pastel Area Rug tying together the sleeping & craft spaces
+    // Colorful Hand-Woven Rainbow-Pastel Bedroom Carpet!
     const b2Rug = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 3.0),
-      LS.makeSurfaceMat(LS.createWovenRugTexture('#e6d9c8', '#d3c1aa', '#b49e84'))
+      new THREE.PlaneGeometry(4.8, 3.4),
+      LS.makeSurfaceMat(
+        (F && F.createColorfulSistersCarpetTex)
+          ? F.createColorfulSistersCarpetTex()
+          : LS.createWovenRugTexture('#f28da4', '#78c99e', '#fae178')
+      )
     );
     b2Rug.rotation.x = -Math.PI / 2;
-    b2Rug.position.set(8.65, 0.014, 4.95);
+    b2Rug.position.set(8.45, 0.015, 5.25);
     b2Rug.receiveShadow = true;
     worldGroup.add(b2Rug);
 
-    // TWO MATCHING TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBES (North Wall!)
+    // ONE TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBE (North Wall, away from doorway!)
     if (F && F.buildTwoToneWardrobe) {
-      const wardL = F.buildTwoToneWardrobe(false);
-      wardL.position.set(5.10, 0, 1.66);
-      worldGroup.add(wardL);
-      const wardR = F.buildTwoToneWardrobe(true);
-      wardR.position.set(6.36, 0, 1.66);
-      worldGroup.add(wardR);
-      addCol(5.73, 1.66, 1.24, 0.36);
+      const ward = F.buildTwoToneWardrobe(true);
+      ward.position.set(6.35, 0, 1.66);
+      worldGroup.add(ward);
+      addCol(6.35, 1.66, 0.58, 0.36);
     }
 
     // SALMA'S SLATTED OAK TWIN BED (Patchwork Quilt, Rainbow Throw & Plush Bunny!)
@@ -3001,7 +3125,7 @@ window.LailaSalma = window.LailaSalma || {};
       addCol(8.92, 2.66, 0.72, 1.10);
     }
 
-    // LAILA'S MODERN LOW-PROFILE OAK TWIN BED (Rumpled Cream Duvet & Stacked Pillows!)
+    // LAILA'S COLORFUL FLORAL OAK TWIN BED (Closest to East Wall!)
     if (F && F.buildLailaPlatformBed) {
       const lailaBed = F.buildLailaPlatformBed();
       lailaBed.position.set(11.30, 0, 2.66);
@@ -3022,31 +3146,13 @@ window.LailaSalma = window.LailaSalma || {};
     }
     addCol(10.12, 1.98, 0.30, 0.28);
 
-    // HAIRPIN-LEG LAPTOP STUDY DESK & CUSHIONED OAK CHAIR (West Wall, North Study Spot!)
+    // ONE HAIRPIN-LEG LAPTOP STUDY DESK & CUSHIONED OAK CHAIR (West Wall!)
     if (F && F.buildHairpinLaptopDesk) {
       const lapDesk = F.buildHairpinLaptopDesk();
-      lapDesk.position.set(4.02, 0, 5.05);
+      lapDesk.position.set(4.02, 0, 6.05);
       lapDesk.rotation.y = Math.PI / 2;
       worldGroup.add(lapDesk);
-      addCol(4.24, 5.05, 0.68, 0.80);
-    }
-
-    // CREATIVE DESKTOP COMPUTER DESK & STICKY-NOTE STATION (West Wall, South Study Spot!)
-    if (F && F.buildCreativeDesktopDesk) {
-      const compDesk = F.buildCreativeDesktopDesk();
-      compDesk.position.set(4.02, 0, 7.22);
-      compDesk.rotation.y = Math.PI / 2;
-      worldGroup.add(compDesk);
-      addCol(4.08, 7.22, 0.48, 0.80);
-    }
-
-    // COZY OAK CRAFT SIDE TABLE & SAGE-GREEN UPHOLSTERED CHAIR (Center-South Study Nook!)
-    if (F && F.buildCraftTableAndSageChair) {
-      const craftSet = F.buildCraftTableAndSageChair();
-      craftSet.position.set(6.95, 0, 5.45);
-      craftSet.rotation.y = -0.18;
-      worldGroup.add(craftSet);
-      addCol(6.95, 5.45, 0.78, 0.42);
+      addCol(4.24, 6.05, 0.68, 0.80);
     }
 
     // Sunny South Bedroom 2 Picture Window + Soft Pleated Linen Curtains & Framed Portraits!
