@@ -2406,9 +2406,20 @@ window.LailaSalma = window.LailaSalma || {};
       fg.add(matB);
       let artMat;
       if (imgPath) {
-        const tex = portraitLoader.load(imgPath);
-        tex.anisotropy = LS.maxAnisotropy || 4;
-        artMat = new THREE.MeshBasicMaterial({ map: tex });
+        // Warm cream matte until image completes; NPOT-safe LinearFilter prevents black frames on mobile WebGL!
+        artMat = new THREE.MeshBasicMaterial({ color: 0xf7efe2 });
+        const url = imgPath + (imgPath.indexOf('?') === -1 ? '?v=202604o' : '');
+        portraitLoader.load(url, function (tex) {
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.needsUpdate = true;
+          artMat.color.setHex(0xffffff);
+          artMat.map = tex;
+          artMat.needsUpdate = true;
+        });
       } else {
         artMat = new THREE.MeshBasicMaterial({
           map: LS.createSignTexture(fallbackTitle || '✨ Home', {
@@ -3163,8 +3174,8 @@ window.LailaSalma = window.LailaSalma || {};
       curtains.position.set(6.65, 1.65, 8.26);
       worldGroup.add(curtains);
     }
-    addPortraitFrame(12.24, 2.22, 3.65, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/laila_card.jpg');
-    addPortraitFrame(12.24, 2.22, 5.15, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/salma_card.jpg');
+    addPortraitFrame(12.24, 2.66, 4.95, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/laila_card.jpg');
+    addPortraitFrame(12.24, 2.66, 6.05, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/salma_card.jpg');
 
     // SCULPTED OAK TOY CUBBY SHELF & STICKER ALBUM (South-East Bedroom 2 Wall!)
     if (F && F.buildSculptedToyCubby) {
@@ -3181,19 +3192,19 @@ window.LailaSalma = window.LailaSalma || {};
       radius: 2.0
     });
 
-    // GLOWING SPINNING 3D MAGIC WORLD GLOBE + ORBITING GOLDEN STARS (Bedroom 2 Spotlight!)
+    // GLOWING SPINNING 3D MAGIC WORLD GLOBE tucked neatly against the East wall right below Laila & Salma's frames!
     const globeStandG = new THREE.Group();
-    globeStandG.position.set(9.10, 0, 7.25);
-    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.14, 14), espressoMat);
+    globeStandG.position.set(11.72, 0, 5.50);
+    const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.14, 14), espressoMat);
     pedBase.position.y = 0.07; globeStandG.add(pedBase);
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.80, 12), walnutMat);
-    pedestal.position.y = 0.48; pedestal.castShadow = true; globeStandG.add(pedestal);
-    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.038, 8, 28), LS.makeEmissiveMat(0xf5c542, 0xffd166, 0.62));
-    brassRing.position.y = 1.46; brassRing.rotation.z = 0.35; globeStandG.add(brassRing);
-    const eqRing = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.02, 6, 28), LS.makeEmissiveMat(0x72efdd, 0x72efdd, 0.68));
-    eqRing.position.y = 1.46; eqRing.rotation.x = Math.PI / 2 - 0.25; globeStandG.add(eqRing);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 0.78, 12), walnutMat);
+    pedestal.position.y = 0.47; pedestal.castShadow = true; globeStandG.add(pedestal);
+    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.036, 8, 28), LS.makeEmissiveMat(0xf5c542, 0xffd166, 0.62));
+    brassRing.position.y = 1.40; brassRing.rotation.z = 0.35; globeStandG.add(brassRing);
+    const eqRing = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.02, 6, 28), LS.makeEmissiveMat(0x72efdd, 0x72efdd, 0.68));
+    eqRing.position.y = 1.40; eqRing.rotation.x = Math.PI / 2 - 0.25; globeStandG.add(eqRing);
     for (let i = 0; i < 4; i++) {
-      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), LS.makeEmissiveMat(0xfff3b0, 0xffd166, 0.9));
+      const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), LS.makeEmissiveMat(0xfff3b0, 0xffd166, 0.9));
       st.userData = { angle: (i / 4) * Math.PI * 2 };
       globeStandG.add(st); W.globeStars.push(st);
     }
@@ -3208,24 +3219,24 @@ window.LailaSalma = window.LailaSalma || {};
     gctx.fillStyle = 'rgba(255,255,255,0.65)';
     gctx.fillRect(0, 0, 256, 10); gctx.fillRect(0, 118, 256, 10);
     const globeMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 20, 14),
+      new THREE.SphereGeometry(0.44, 20, 14),
       LS.makeEmissiveMat(0xffffff, 0x56cfe1, 0.34)
     );
     globeMesh.material.map = new THREE.CanvasTexture(gc);
-    globeMesh.position.y = 1.46;
+    globeMesh.position.y = 1.40;
     globeStandG.add(globeMesh);
     if (LS.createGlowSprite) {
-      const gHalo = LS.createGlowSprite(0x72efdd, 2.05);
-      gHalo.position.y = 1.46; globeStandG.add(gHalo);
+      const gHalo = LS.createGlowSprite(0x72efdd, 1.95);
+      gHalo.position.y = 1.40; globeStandG.add(gHalo);
     }
     worldGroup.add(globeStandG);
     W.magicGlobe = globeMesh;
     W.globeRing = brassRing;
-    W.colliders.push({ type: 'circle', x: 9.10, z: 7.25, r: 0.44 });
+    W.colliders.push({ type: 'circle', x: 11.72, z: 5.50, r: 0.44 });
     W.zones.push({
       id: 'magic_globe',
       label: 'Spin the Magic World Globe 🌍✨',
-      pos: new THREE.Vector3(9.10, 0, 6.05),
+      pos: new THREE.Vector3(10.65, 0, 5.50),
       radius: 2.1
     });
 
