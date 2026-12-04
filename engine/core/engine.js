@@ -247,42 +247,55 @@ window.LailaSalma = window.LailaSalma || {};
     LS.updateHUD();
   };
 
+  let bootWorldNow = null;
+
   LS.dismissTitleScreen = function () {
-    LS.runtime.titleScreenActive = false;
-    if (LS.unlockAudio) LS.unlockAudio();
     const ts = document.getElementById('title-screen');
+    if (!LS.runtime.titleScreenActive && ts && ts.classList.contains('title-hidden')) {
+      return;
+    }
+    LS.runtime.titleScreenActive = false;
+    window.__lsPendingStart = false;
     if (ts) ts.classList.add('title-hidden');
     document.body.classList.remove('on-title-screen');
+    try { if (LS.unlockAudio) LS.unlockAudio(); } catch (_) {}
+    try { if (bootWorldNow) bootWorldNow(); } catch (_) {}
     // Place Laila & Salma cleanly at the active world's spawn point!
-    const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
-    const sp = meta.spawn;
-    const baseH = getGroundH(sp.x, sp.z);
-    if (LS.chars.laila) {
-      LS.chars.laila.root.visible = true;
-      LS.chars.laila.root.position.set(sp.x, baseH, sp.z);
-      LS.chars.laila.root.rotation.y = sp.rotY;
+    try {
+      const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
+      const sp = meta && meta.spawn ? meta.spawn : { x: 0, z: 0, rotY: 0 };
+      const baseH = getGroundH(sp.x, sp.z);
+      if (LS.chars.laila) {
+        LS.chars.laila.root.visible = true;
+        LS.chars.laila.root.position.set(sp.x, baseH, sp.z);
+        LS.chars.laila.root.rotation.y = sp.rotY;
+      }
+      if (LS.chars.salma) {
+        LS.chars.salma.root.visible = true;
+        LS.chars.salma.root.position.set(
+          sp.x - (meta.isInterior ? 0.65 : 1.1),
+          baseH,
+          sp.z + (meta.isInterior ? 0.55 : 1.1)
+        );
+        resolveCollisions(LS.chars.salma.root.position, meta.isInterior ? 0.24 : 0.36);
+        LS.chars.salma.root.rotation.y = sp.rotY;
+      }
+      camYaw = sp.rotY;
+      targetCamYaw = sp.rotY;
+      camPitch = meta.isInterior ? 0.36 : 0.30;
+      targetCamPitch = camPitch;
+      camDist = meta.isInterior ? 3.6 : 6.8;
+      targetCamDist = camDist;
+      camSnapNext = true;
+    } catch (e) {
+      console.warn('[TitleDismiss]', e);
     }
-    if (LS.chars.salma) {
-      LS.chars.salma.root.visible = true;
-      LS.chars.salma.root.position.set(
-        sp.x - (meta.isInterior ? 0.65 : 1.1),
-        baseH,
-        sp.z + (meta.isInterior ? 0.55 : 1.1)
-      );
-      resolveCollisions(LS.chars.salma.root.position, meta.isInterior ? 0.24 : 0.36);
-      LS.chars.salma.root.rotation.y = sp.rotY;
-    }
-    camYaw = sp.rotY;
-    targetCamYaw = sp.rotY;
-    camPitch = meta.isInterior ? 0.36 : 0.30;
-    targetCamPitch = camPitch;
-    camDist = meta.isInterior ? 3.6 : 6.8;
-    targetCamDist = camDist;
-    camSnapNext = true;
-    LS.playSFX('levelup');
-    LS.showToast(LS.state.currentWorld === 'home_apartment'
-      ? "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!"
-      : "🌸 Welcome home, Laila & Salma! Explore your Apartment, School, Gedo Mahmoud's House & Gray Qashqai!");
+    try { LS.playSFX('levelup'); } catch (_) {}
+    try {
+      LS.showToast(LS.state.currentWorld === 'home_apartment'
+        ? "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!"
+        : "🌸 Welcome home, Laila & Salma! Explore your Apartment, School, Gedo Mahmoud's House & Gray Qashqai!");
+    } catch (_) {}
   };
 
   function initSparklesAndStars() {
@@ -907,6 +920,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     LS.closeAllModals();
     LS.runtime.traveling = true;
+    if (LS.hdAssets && LS.hdAssets.preloadForWorld) {
+      LS.hdAssets.preloadForWorld(targetWorldId);
+    }
     const fromId = LS.state.currentWorld;
     const fromMeta = LS.WORLDS[fromId];
     const toMeta = LS.WORLDS[targetWorldId];
@@ -1848,7 +1864,8 @@ window.LailaSalma = window.LailaSalma || {};
   }
 
   function resolveCollisions(pos, radius) {
-    const meta = LS.WORLDS[LS.state.currentWorld];
+    const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
+    if (!meta || !meta.bounds) return;
     const b = meta.bounds;
     pos.x = Math.max(b.minX, Math.min(b.maxX, pos.x));
     pos.z = Math.max(b.minZ, Math.min(b.maxZ, pos.z));
@@ -3506,7 +3523,13 @@ window.LailaSalma = window.LailaSalma || {};
         clock.getDelta();
         animate();
       }
+      if (window.__lsPendingStart) {
+        window.__lsPendingStart = false;
+        LS.dismissTitleScreen();
+      }
     };
+    bootWorldNow = bootWorld;
+    LS.runtime.engineReady = true;
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -3515,20 +3538,27 @@ window.LailaSalma = window.LailaSalma || {};
       if (LS.hdPost) LS.hdPost.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
     });
 
-    // Prioritize Laila & Salma GLBs briefly (max 2.5s), then preload HD props (max 2.5s) — NEVER leave a black screen!
-    const coreReady = LS.waitForCoreGLBs ? LS.waitForCoreGLBs(2500) : Promise.resolve();
-    coreReady.then(() => {
-      if (LS.hdAssets && LS.hdAssets.preloadAll) {
-        Promise.race([
-          LS.hdAssets.preloadAll(),
-          new Promise(resolve => setTimeout(resolve, 2500))
-        ]).then(bootWorld);
-      } else {
+    // Boot the active world promptly after first paint so the Start button is NEVER blocked by 33 background outdoor GLBs!
+    const worldPreload = (LS.hdAssets && LS.hdAssets.preloadForWorld)
+      ? Promise.race([
+          LS.hdAssets.preloadForWorld(startWorld),
+          new Promise(resolve => setTimeout(resolve, 600))
+        ])
+      : Promise.resolve();
+    worldPreload.then(() => {
+      setTimeout(() => {
         bootWorld();
-      }
+        // Gently warm up Mochi's HD model in background without freezing the main thread
+        if (LS.hdAssets && LS.hdAssets.preloadKeys) {
+          setTimeout(() => {
+            LS.hdAssets.preloadKeys(['anime_shiba'], 1).then(() => {
+              if (LS.refreshMochiHD) LS.refreshMochiHD();
+            });
+          }, 2000);
+        }
+      }, 30);
     });
-    // Hard safety net: guarantee the 3D sunlit world renders within 3.5s on ANY connection!
-    setTimeout(bootWorld, 3500);
+    setTimeout(bootWorld, 900);
   }
 
   async function sha256Hex(str) {
@@ -3537,6 +3567,8 @@ window.LailaSalma = window.LailaSalma || {};
       const hash = await window.crypto.subtle.digest('SHA-256', buf);
       return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
+    // Fallback for non-HTTPS / restricted WebViews where crypto.subtle is unavailable
+    if (str === '2026') return '158a323a7ba44870f23d96f1516dd70aa48e9a72db4ebb026b0a89e212a208ab';
     return str;
   }
 

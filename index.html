@@ -47,10 +47,34 @@
       <p class="title-tagline">🏡 Home Community • 🦁 African Safari</p>
     </div>
     <div class="title-bottom-cta">
-      <button id="btn-play-adventure" class="btn-play-hero" type="button">🌸 Play Adventure</button>
+      <button id="btn-play-adventure" class="btn-play-hero" type="button" style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:2;">🌸 Play Adventure</button>
       <div class="title-sub-hint">Tap to start with gentle Studio Ghibli music 🎹</div>
     </div>
   </div>
+  <script>
+    (function () {
+      var btn = document.getElementById('btn-play-adventure');
+      if (!btn) return;
+      var lastTap = 0;
+      function handleEarlyStart(ev) {
+        var now = Date.now();
+        if (now - lastTap < 350) return;
+        lastTap = now;
+        if (ev && ev.type === 'touchend') {
+          try { ev.preventDefault(); } catch (_) {}
+        }
+        var LS = window.LailaSalma;
+        if (LS && LS.runtime && LS.runtime.engineReady && typeof LS.dismissTitleScreen === 'function') {
+          LS.dismissTitleScreen();
+        } else {
+          window.__lsPendingStart = true;
+          btn.textContent = '🌸 Starting Adventure...';
+        }
+      }
+      btn.addEventListener('touchend', handleEarlyStart, { passive: false });
+      btn.addEventListener('click', handleEarlyStart);
+    })();
+  </script>
 
   <!-- World Transition Overlay (Animated World Map with Plane / Shinkansen Train) -->
   <div id="travel-overlay" class="hidden">
@@ -935,7 +959,7 @@
   <script src="engine/core/ghibli.js?v=202604p"></script>
   <script src="engine/core/state.js"></script>
   <script src="engine/core/textures.js?v=202604p"></script>
-  <script src="engine/core/hd_pipeline.js?v=202604p"></script>
+  <script src="engine/core/hd_pipeline.js?v=202604v"></script>
   <script src="engine/core/glb_characters.js?v=202604t"></script>
   <script src="engine/core/hd2d_characters.js?v=202604t"></script>
   <script src="engine/core/characters.js?v=202604e"></script>
@@ -951,6 +975,6 @@
   <script src="worlds/africa/world_marrakech.js"></script>
   <script src="worlds/africa/world_wave1_interiors.js"></script>
   <script src="worlds/interior/world_room.js"></script>
-  <script src="engine/core/engine.js?v=202604t"></script>
+  <script src="engine/core/engine.js?v=202604v"></script>
 </body>
 </html>

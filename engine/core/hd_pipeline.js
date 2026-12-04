@@ -352,41 +352,108 @@ window.LailaSalma = window.LailaSalma || {};
   // -------------------------------------------------------------------------
   // 3. AAA Assets, Instanced Swaying 3D Grass, Sculpted Mountain Ridges & Wires
   // -------------------------------------------------------------------------
+  const WORLD_HD_KEYS = {
+    home_apartment: [],
+    home_neighborhood: ['anime_shiba', 'anime_shrub'],
+    egypt: ['anime_shiba', 'anime_cat'],
+    egypt_chamber: [],
+    marrakech: ['anime_shiba', 'anime_cat'],
+    marrakech_riad: [],
+    safari: [
+      'anime_safari_jeep', 'anime_acacia', 'anime_baobab', 'anime_giraffe',
+      'anime_elephant', 'anime_lion_king', 'anime_lioness', 'anime_lion_cub',
+      'anime_zebra', 'anime_flamingo', 'anime_hippo', 'anime_meerkat', 'anime_cheetah'
+    ],
+    safari_tent: ['anime_lion_cub'],
+    tokyo: [
+      'tokyo_house_2f', 'tokyo_house_1f', 'sakura_school', 'ichiban_ramen',
+      'anime_tree_green', 'anime_tree_sakura', 'anime_shrub', 'utility_pole',
+      'anime_vending', 'anime_bike', 'anime_shinkansen', 'anime_duck_mallard',
+      'anime_duck_white', 'anime_shiba', 'anime_cat'
+    ],
+    kyoto: [
+      'kyoto_machiya', 'anime_tree_maple', 'anime_tree_willow', 'anime_tree_cedar',
+      'anime_tree_sakura', 'anime_shrub', 'anime_duck_mallard', 'anime_duck_white',
+      'anime_shiba', 'anime_cat', 'anime_kitsune'
+    ]
+  };
+
+  const inflight = {};
+
   LS.hdAssets = {
     ready: false,
 
-    preloadAll: function () {
-      if (!LS.isHD || typeof THREE.GLTFLoader === 'undefined') {
+    preloadKeys: function (keys, concurrency) {
+      if (!LS.isHD || typeof THREE.GLTFLoader === 'undefined' || !keys || !keys.length) {
         return Promise.resolve();
       }
       const loader = new THREE.GLTFLoader();
-      const keys = Object.keys(ASSET_MANIFEST);
-      const promises = keys.map(key => new Promise(resolve => {
-        let done = false;
-        const finish = () => { if (!done) { done = true; resolve(); } };
-        const timer = setTimeout(finish, 8000);
-        loader.load(
-          ASSET_MANIFEST[key],
-          gltf => {
-            clearTimeout(timer);
-            const root = gltf.scene || gltf.scenes[0];
-            if (root) {
-              stylizeLoadedGLB(root);
-              cache[key] = root;
+      const pending = keys.filter(k => ASSET_MANIFEST[k] && !cache[k]);
+      if (!pending.length) {
+        LS.hdAssets.ready = Object.keys(cache).length > 0;
+        return Promise.resolve();
+      }
+      const limit = Math.max(1, concurrency || 2);
+      let cursor = 0;
+
+      const loadOne = key => {
+        if (cache[key]) return Promise.resolve();
+        if (inflight[key]) return inflight[key];
+        const p = new Promise(resolve => {
+          let done = false;
+          const finish = () => {
+            if (!done) {
+              done = true;
+              delete inflight[key];
+              setTimeout(resolve, 16);
             }
-            finish();
-          },
-          undefined,
-          err => {
-            clearTimeout(timer);
-            console.warn('[HD GLB] Failed to load ' + key, err);
-            finish();
+          };
+          const timer = setTimeout(finish, 8000);
+          loader.load(
+            ASSET_MANIFEST[key],
+            gltf => {
+              clearTimeout(timer);
+              const root = gltf.scene || gltf.scenes[0];
+              if (root) {
+                stylizeLoadedGLB(root);
+                cache[key] = root;
+              }
+              finish();
+            },
+            undefined,
+            err => {
+              clearTimeout(timer);
+              console.warn('[HD GLB] Failed to load ' + key, err);
+              finish();
+            }
+          );
+        });
+        inflight[key] = p;
+        return p;
+      };
+
+      const workers = [];
+      for (let w = 0; w < Math.min(limit, pending.length); w++) {
+        workers.push((async () => {
+          while (cursor < pending.length) {
+            const k = pending[cursor++];
+            await loadOne(k);
           }
-        );
-      }));
-      return Promise.all(promises).then(() => {
+        })());
+      }
+      return Promise.all(workers).then(() => {
         LS.hdAssets.ready = Object.keys(cache).length > 0;
       });
+    },
+
+    preloadForWorld: function (worldId) {
+      const keys = WORLD_HD_KEYS[worldId];
+      if (!keys || !keys.length) return Promise.resolve();
+      return LS.hdAssets.preloadKeys(keys, 2);
+    },
+
+    preloadAll: function () {
+      return LS.hdAssets.preloadKeys(Object.keys(ASSET_MANIFEST), 2);
     },
 
     has: function (key) {
