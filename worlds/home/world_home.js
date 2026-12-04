@@ -641,14 +641,20 @@ window.LailaSalma = window.LailaSalma || {};
       const g = new THREE.Group();
       g.position.set(0, 0, -19.5);
 
-      const creamMat = LS.makeToonMat(0xffffff, { map: LS.createPlasterTexture('#fbf1df') });
-      const stoneBaseMat = LS.makeToonMat(0xd9ccb8);
-      const peachTrim = LS.makeToonMat(0xe8a87c);
-      const terraRoof = LS.makeToonMat(0xffffff, { map: LS.createRoofTileTexture('#c25a3c') });
-      const woodMat = LS.makeToonMat(0x6e472b);
-      const railMat = LS.makeToonMat(0x32404d);
-      const winMat = LS.makeEmissiveMat(0x9bd3f2, 0xffe4a0, 0.34);
-      const ivyMat = LS.makeToonMat(0x3f8f47);
+      const gWin = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.lighting && LS.GRAPHICS_CONFIG.lighting.warmWindowGlow) || {};
+      const creamMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#fbf1df'), microKind: 'stucco', microRepX: 4, microRepY: 3, roughness: 0.88 });
+      const stoneBaseMat = LS.makeStylizedPBRMat(0xd9ccb8, { microKind: 'stone', microRepX: 6, microRepY: 1, roughness: 0.82 });
+      const peachTrim = LS.makeStylizedPBRMat(0xe8a87c, { microKind: 'stucco', microRepX: 3, microRepY: 1, roughness: 0.80 });
+      const terraRoof = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#c25a3c'), microKind: 'roof', microRepX: 5, microRepY: 4, roughness: 0.72 });
+      const woodMat = LS.makeStylizedPBRMat(0x6e472b, { microKind: 'wood', microRepX: 2, microRepY: 2, roughness: 0.56 });
+      const railMat = LS.makeStylizedPBRMat(0x32404d, { roughness: 0.34, metalness: 0.45 });
+      const winMat = LS.makeStylizedPBRMat(0x9bd3f2, {
+        emissive: gWin.dayColor || 0xffe39e,
+        emissiveIntensity: gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.42,
+        roughness: 0.14,
+        metalness: 0.12
+      });
+      const ivyMat = LS.makeToonMat(0x3f8f47, { windSway: 0.05 });
 
       // Main 3-story structure + stone ground-floor base wainscot + corner pilasters
       const mainBody = new THREE.Mesh(new THREE.BoxGeometry(19.6, 11.4, 11.6), creamMat);
@@ -664,18 +670,22 @@ window.LailaSalma = window.LailaSalma || {};
         });
       });
 
-      // Warm terracotta cornice bands between stories
+      // Warm terracotta cornice bands between stories + wooden roof eaves soffit!
       [3.8, 7.6, 11.4].forEach(y => {
         const band = new THREE.Mesh(new THREE.BoxGeometry(20.3, 0.36, 12.2), peachTrim);
         band.position.y = y; g.add(band);
       });
+      const roofEave = new THREE.Mesh(new THREE.BoxGeometry(21.4, 0.24, 13.4), woodMat);
+      roofEave.position.y = 11.62; roofEave.castShadow = true; g.add(roofEave);
 
-      // Sloped terracotta roof + Chimney + Two Cute Dormer Windows!
+      // Sloped terracotta roof + Sculpted Ridge Tile Cap + Chimney + Two Cute Dormer Windows!
       const roof = new THREE.Mesh(new THREE.ConeGeometry(15.0, 3.4, 4), terraRoof);
       roof.position.y = 13.1; roof.rotation.y = Math.PI / 4; roof.scale.set(1.06, 1.0, 0.72);
       roof.castShadow = true; g.add(roof);
+      const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 0.55, 8), LS.makeStylizedPBRMat(0xaa4b32, { microKind: 'roof', roughness: 0.68 }));
+      ridgeCap.position.y = 14.88; g.add(ridgeCap);
 
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.4, 1.15), LS.makeToonMat(0xb85842));
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.4, 1.15), LS.makeStylizedPBRMat(0xb85842, { microKind: 'stone', roughness: 0.84 }));
       chimney.position.set(-5.8, 13.5, -1.6); chimney.castShadow = true; g.add(chimney);
       const chimCap = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.2, 1.4), stoneBaseMat);
       chimCap.position.set(-5.8, 14.75, -1.6); g.add(chimCap);
@@ -689,9 +699,11 @@ window.LailaSalma = window.LailaSalma || {};
         dWin.position.set(dx, 12.45, 4.52); g.add(dWin);
       });
 
-      // Cozy Archway Lobby Entrance, Stone Steps, Striped Teal/Cream Awning & Brass Wall Sconces
-      const steps = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 1.6), stoneBaseMat);
-      steps.position.set(0, 0.11, 6.4); steps.receiveShadow = true; g.add(steps);
+      // Cozy Archway Lobby Entrance, 2-Tier Stone Porch Steps, Striped Awning & Brass Sconces
+      const stepLow = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 2.05), stoneBaseMat);
+      stepLow.position.set(0, 0.07, 6.55); stepLow.receiveShadow = true; g.add(stepLow);
+      const steps = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 1.45), stoneBaseMat);
+      steps.position.set(0, 0.13, 6.28); steps.receiveShadow = true; g.add(steps);
       const lobbyFrame = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.6, 0.85), peachTrim);
       lobbyFrame.position.set(0, 1.8, 5.95); g.add(lobbyFrame);
 
@@ -1751,6 +1763,173 @@ window.LailaSalma = window.LailaSalma || {};
       });
     });
 
+    // -----------------------------------------------------------------------
+    // MOCHI'S COZY COURTYARD DOGHOUSE & INSTANCED NEIGHBORHOOD MICRO-PROPS!
+    // Uses THREE.InstancedMesh batches (4 draw calls total!) for stepping stones,
+    // path pebbles, yard fence posts & wind-swaying shrubs (< 150 draw calls!).
+    // -----------------------------------------------------------------------
+    safeRun('mochi_doghouse_and_micro_props', () => {
+      // 1. Mochi's Cozy Doghouse on the sunlit green courtyard lawn (-12.2, 0, 5.4, clear of benches!)
+      const dh = new THREE.Group();
+      dh.position.set(-12.2, 0, 5.4);
+      dh.rotation.y = 1.25;
+      const dhWood = LS.makeStylizedPBRMat(0xa86f3e, { microKind: 'wood', roughness: 0.64 });
+      const dhTrim = LS.makeStylizedPBRMat(0xeadac2, { microKind: 'wood', roughness: 0.72 });
+      const dhRoofMat = LS.makeStylizedPBRMat(0xa43f2b, { microKind: 'roof', microRepX: 2, microRepY: 2, roughness: 0.72 });
+      const dhBase = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 1.54), dhTrim);
+      dhBase.position.y = 0.06; dhBase.receiveShadow = true; dh.add(dhBase);
+      const dhBody = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.86, 1.36), dhWood);
+      dhBody.position.y = 0.55; dhBody.castShadow = true; dhBody.receiveShadow = true; dh.add(dhBody);
+      // Gable roof slopes + ridge beam + overhanging eaves!
+      [-1, 1].forEach(side => {
+        const slope = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.09, 1.66), dhRoofMat);
+        slope.position.set(side * 0.38, 1.18, 0);
+        slope.rotation.z = -side * 0.58;
+        slope.castShadow = true; dh.add(slope);
+      });
+      const dhRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.70, 8), dhTrim);
+      dhRidge.rotation.x = Math.PI / 2; dhRidge.position.y = 1.44; dh.add(dhRidge);
+      // Cozy arched doorway + warm red interior cushion
+      const archBg = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.06), LS.makeToonMat(0x2d1c14));
+      archBg.position.set(0, 0.43, 0.67); dh.add(archBg);
+      const archTop = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12), LS.makeToonMat(0x2d1c14));
+      archTop.rotation.x = Math.PI / 2; archTop.position.set(0, 0.74, 0.67); dh.add(archTop);
+      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.09, 12), LS.makeToonMat(0xc95a42));
+      cushion.position.set(0, 0.16, 0.42); dh.add(cushion);
+      // Wooden "MOCHI" nameplate above doorway!
+      const plaqueTex = LS.createSignTexture('🐾 MOCHI', {
+        bg: '#fff7e8', border: '#8c5530', color: '#4a2c18', font: 'bold 28px sans-serif', width: 256, height: 96
+      });
+      if (plaqueTex) plaqueTex.encoding = THREE.sRGBEncoding;
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.22, 0.05),
+        new THREE.MeshBasicMaterial({ map: plaqueTex })
+      );
+      plaque.position.set(0, 1.06, 0.70); dh.add(plaque);
+      // Ceramic water bowl + shimmering water + sculpted bone outside!
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.11, 12), LS.makeStylizedPBRMat(0x238a7d, { roughness: 0.24 }));
+      bowl.position.set(0.54, 0.055, 0.92); bowl.castShadow = true; dh.add(bowl);
+      const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), LS.makeWaterMat(0.92));
+      bowlWater.rotation.x = -Math.PI / 2; bowlWater.position.set(0.54, 0.105, 0.92); dh.add(bowlWater);
+      const boneMid = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.22, 8), LS.makeToonMat(0xf0e4d0));
+      boneMid.rotation.z = Math.PI / 2; boneMid.position.set(-0.32, 0.04, 1.02); dh.add(boneMid);
+      [-0.11, 0.11].forEach(bx => {
+        [-0.025, 0.025].forEach(bz => {
+          const kn = new THREE.Mesh(new THREE.SphereGeometry(0.038, 7, 6), LS.makeToonMat(0xf0e4d0));
+          kn.position.set(-0.32 + bx, 0.042, 1.02 + bz); dh.add(kn);
+        });
+      });
+      worldGroup.add(dh);
+      addCircleCol(-12.2, 5.4, 0.92);
+
+      // 2. THREE.InstancedMesh STEPPING STONES (leading to Mochi, Pond & Lawn Gardens!)
+      const dummy = new THREE.Object3D();
+      const stonePts = [];
+      // Path from courtyard West rim to Mochi's doghouse
+      for (let i = 0; i < 4; i++) stonePts.push([-9.4 - i * 0.58, 4.6 + i * 0.22, 0.42]);
+      // Garden stepping stones West & East of Sunnyside Apartments front lawn
+      for (let i = 0; i < 10; i++) {
+        stonePts.push([-12.5 - i * 0.72, -11.5 + Math.sin(i * 0.7) * 0.45, 0.46]);
+        stonePts.push([12.5 + i * 0.72, -11.5 + Math.cos(i * 0.7) * 0.45, 0.46]);
+      }
+      // Stepping stones along Duck Pond garden shore
+      for (let i = 0; i < 10; i++) {
+        const a = -0.6 + i * 0.32;
+        stonePts.push([-21.5 + Math.cos(a) * 8.4, 25.5 + Math.sin(a) * 8.4, 0.44]);
+      }
+      const stepGeo = new THREE.CylinderGeometry(0.38, 0.44, 0.06, 7);
+      const stepMat = LS.makeStylizedPBRMat(0xbfb09a, { microKind: 'stone', roughness: 0.86 });
+      const stepIM = new THREE.InstancedMesh(stepGeo, stepMat, stonePts.length);
+      stepIM.receiveShadow = true;
+      stonePts.forEach((p, idx) => {
+        dummy.position.set(p[0], 0.025, p[1]);
+        dummy.rotation.set(0, idx * 0.9, 0);
+        dummy.scale.set(p[2] * 2.1, 1.0, p[2] * 1.75);
+        dummy.updateMatrix();
+        stepIM.setMatrixAt(idx, dummy.matrix);
+      });
+      stepIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(stepIM);
+
+      // 3. THREE.InstancedMesh PATH PEBBLES (120 river pebbles along curbs & garden edges!)
+      const pebGeo = new THREE.DodecahedronGeometry(0.11, 0);
+      const pebMat = LS.makeStylizedPBRMat(0xa49480, { microKind: 'stone', roughness: 0.84 });
+      const pebCount = 120;
+      const pebIM = new THREE.InstancedMesh(pebGeo, pebMat, pebCount);
+      pebIM.receiveShadow = true;
+      let pSeed = 9187;
+      const pRnd = () => { pSeed = (pSeed * 16807) % 2147483647; return (pSeed - 1) / 2147483646; };
+      for (let i = 0; i < pebCount; i++) {
+        const zone = i % 4;
+        let px = 0, pz = 0;
+        if (zone === 0) { px = (i % 2 === 0 ? -4.7 : 4.7) + (pRnd() - 0.5) * 0.7; pz = 14.5 + pRnd() * 19.5; }
+        else if (zone === 1) { px = -32 + pRnd() * 64; pz = (i % 2 === 0 ? -8.8 : -0.3) + (pRnd() - 0.5) * 0.5; }
+        else if (zone === 2) { const a = pRnd() * Math.PI * 2; const r = 11.4 + pRnd() * 1.1; px = Math.cos(a) * r; pz = 3.0 + Math.sin(a) * r; }
+        else { px = -14 + pRnd() * 28; pz = -12.6 + (pRnd() - 0.5) * 1.4; }
+        dummy.position.set(px, 0.04, pz);
+        dummy.rotation.set(pRnd() * 3, pRnd() * 3, pRnd() * 3);
+        const s = 0.55 + pRnd() * 0.95;
+        dummy.scale.set(s * 1.3, s * 0.55, s);
+        dummy.updateMatrix();
+        pebIM.setMatrixAt(i, dummy.matrix);
+      }
+      pebIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(pebIM);
+
+      // 4. THREE.InstancedMesh CHARMING GARDEN FENCE POSTS (flanking lawn edges!)
+      const fencePosts = [];
+      [-11.8, 11.8].forEach(fx => {
+        for (let z = -23; z <= -12.5; z += 1.75) fencePosts.push([fx, z]);
+      });
+      for (let x = -28; x <= -15; x += 2.1) fencePosts.push([x, 16.0]);
+      for (let x = 15; x <= 28; x += 2.1) fencePosts.push([x, 16.0]);
+      const postGeo = new THREE.BoxGeometry(0.12, 0.76, 0.12);
+      const postMat = LS.makeStylizedPBRMat(0xe5d6be, { microKind: 'wood', roughness: 0.74 });
+      const postIM = new THREE.InstancedMesh(postGeo, postMat, fencePosts.length);
+      postIM.castShadow = true; postIM.receiveShadow = true;
+      fencePosts.forEach((fp, idx) => {
+        dummy.position.set(fp[0], 0.38, fp[1]);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        postIM.setMatrixAt(idx, dummy.matrix);
+      });
+      postIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(postIM);
+
+      // 5. THREE.InstancedMesh WIND-SWAYING GARDEN SHRUBS (shared uTime vertex wind sway!)
+      const shrubSpots = [
+        [-11.2, -13.0], [-11.2, -16.5], [-11.2, -20.0], [11.2, -13.0], [11.2, -16.5], [11.2, -20.0],
+        [-13.8, 4.4], [-13.6, 6.8], [-10.8, 13.4], [10.8, 13.4], [-13.5, 16.2], [13.5, 16.2],
+        [-27.0, 21.0], [-28.5, 25.5], [-26.0, 30.5], [-16.5, 31.2],
+        [16.0, 27.5], [22.5, 28.5], [29.5, 26.5], [32.0, 14.0],
+        [-22.5, -16.5], [-22.5, -21.0], [21.5, -16.5], [21.5, -21.0],
+        [-6.4, 21.0], [6.4, 21.0], [-6.4, 28.0], [6.4, 28.0]
+      ];
+      const bushAmp = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.wind && LS.GRAPHICS_CONFIG.wind.bushAmp) || 0.075;
+      const shrubGeo = new THREE.DodecahedronGeometry(0.56, 1);
+      shrubGeo.translate(0, 0.36, 0);
+      const shrubMat = LS.makeStylizedPBRMat(0x3f8442, {
+        microKind: 'grass',
+        roughness: 0.80,
+        windSway: bushAmp,
+        rimLight: true,
+        rimStrength: 0.16
+      });
+      const shrubIM = new THREE.InstancedMesh(shrubGeo, shrubMat, shrubSpots.length);
+      shrubIM.castShadow = true; shrubIM.receiveShadow = true;
+      shrubSpots.forEach((sp, idx) => {
+        const sc = 0.78 + (idx % 4) * 0.16;
+        dummy.position.set(sp[0], 0, sp[1]);
+        dummy.rotation.set(0, idx * 1.1, 0);
+        dummy.scale.set(sc * 1.15, sc * 0.86, sc);
+        dummy.updateMatrix();
+        shrubIM.setMatrixAt(idx, dummy.matrix);
+      });
+      shrubIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(shrubIM);
+    });
+
     // Mochi Fetch Ball
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), LS.makeToonMat(0xfacc15));
     ball.position.set(-4.5, 0.16, 8.8);
@@ -2095,9 +2274,11 @@ window.LailaSalma = window.LailaSalma || {};
       const map = new THREE.CanvasTexture(c);
       map.wrapS = map.wrapT = THREE.RepeatWrapping;
       map.anisotropy = LS.maxAnisotropy || 8;
+      map.encoding = THREE.sRGBEncoding;
       const bumpMap = new THREE.CanvasTexture(bc);
       bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
       bumpMap.anisotropy = LS.maxAnisotropy || 8;
+      bumpMap.encoding = THREE.LinearEncoding;
       return { map, bumpMap };
     }
 
@@ -2123,6 +2304,7 @@ window.LailaSalma = window.LailaSalma || {};
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(2.0, 1.2);
       tex.anisotropy = LS.maxAnisotropy || 4;
+      tex.encoding = THREE.sRGBEncoding;
       return tex;
     }
 
@@ -2415,6 +2597,7 @@ window.LailaSalma = window.LailaSalma || {};
           tex.generateMipmaps = false;
           tex.wrapS = THREE.ClampToEdgeWrapping;
           tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.encoding = THREE.sRGBEncoding;
           tex.needsUpdate = true;
           artMat.color.setHex(0xffffff);
           artMat.map = tex;
@@ -2429,6 +2612,7 @@ window.LailaSalma = window.LailaSalma || {};
         });
       }
       const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), artMat);
+      art.userData.noBatch = true;
       art.position.z = 0.042; fg.add(art);
       worldGroup.add(fg);
     }
@@ -2883,6 +3067,7 @@ window.LailaSalma = window.LailaSalma || {};
     const vistaTex = (LS.aptFurniture && LS.aptFurniture.createGhibliWindowVistaTex)
       ? LS.aptFurniture.createGhibliWindowVistaTex()
       : createWindowVistaTexture();
+    if (vistaTex) vistaTex.encoding = THREE.sRGBEncoding;
     const vistaMat = new THREE.MeshBasicMaterial({ map: vistaTex });
     const tvWin = createDetailedWindow(3.3, 1.85, vistaMat, espressoMat, null);
     tvWin.position.set(-2.65, 2.25, 8.24); tvWin.rotation.y = Math.PI; worldGroup.add(tvWin);

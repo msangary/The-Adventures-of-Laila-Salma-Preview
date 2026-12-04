@@ -77,7 +77,10 @@ window.LailaSalma = window.LailaSalma || {};
       const isAlphaLeaf = oldMat.alphaTest > 0 || mName.indexOf('leaf') >= 0 || mName.indexOf('foliage') >= 0 || mName.indexOf('willow_crown') >= 0 || mName.indexOf('willow_vines') >= 0 || mName.indexOf('cedar_needles') >= 0;
       const isGlossy = mName.indexOf('glass') >= 0 || mName.indexOf('chrome') >= 0 || mName.indexOf('metal') >= 0 || mName.indexOf('ac_') >= 0 || mName.indexOf('vent') >= 0;
 
-      if (oldMat.map) oldMat.map.anisotropy = aniso;
+      if (oldMat.map) {
+        oldMat.map.anisotropy = aniso;
+        oldMat.map.encoding = THREE.sRGBEncoding;
+      }
       if (oldMat.normalMap) oldMat.normalMap.anisotropy = aniso;
 
       if (isAlphaLeaf) {
@@ -90,6 +93,10 @@ window.LailaSalma = window.LailaSalma || {};
           side: THREE.DoubleSide
         });
         leafMat.name = oldMat.name;
+        if (LS.ghibli && LS.ghibli.applyStylizedShader) {
+          const wAmp = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.wind && LS.GRAPHICS_CONFIG.wind.foliageAmp) || 0.11;
+          LS.ghibli.applyStylizedShader(leafMat, { windSway: wAmp });
+        }
         obj.material = leafMat;
         obj.castShadow = true;
         obj.receiveShadow = true;
@@ -959,22 +966,22 @@ window.LailaSalma = window.LailaSalma || {};
       'void main() {',
       '  vec4 tex = texture2D(tDiffuse, vUv);',
       '  vec3 col = tex.rgb;',
-      '  // Preserve rich midtones & crisp readability; gently roll off only extreme highlights (> 0.82)',
-      '  vec3 over = max(col - vec3(0.82), vec3(0.0));',
-      '  col = min(col, vec3(0.82)) + over / (1.0 + over * 2.2);',
+      '  // Gentle highlight rolloff preserving crisp cream plaster & sky detail under sRGB + ACES',
+      '  vec3 over = max(col - vec3(0.76), vec3(0.0));',
+      '  col = min(col, vec3(0.76)) + over / (1.0 + over * 2.6);',
       '  float lum = dot(col, vec3(0.299, 0.587, 0.114));',
       '  // Makoto Shinkai warm-gold afternoon sunlight vs cool slate-indigo shadows!',
-      '  vec3 coolTint = vec3(0.90, 0.95, 1.13);',
-      '  vec3 warmTint = mix(vec3(1.04, 1.01, 0.94), vec3(1.14, 0.96, 0.82), clamp(uTimeMode, 0.0, 1.0));',
+      '  vec3 coolTint = vec3(0.92, 0.96, 1.08);',
+      '  vec3 warmTint = mix(vec3(1.02, 1.00, 0.96), vec3(1.10, 0.95, 0.84), clamp(uTimeMode, 0.0, 1.0));',
       '  col *= mix(coolTint, warmTint, smoothstep(0.14, 0.78, lum));',
       '  // Soft atmospheric afternoon sun-shaft glow descending from upper horizon',
       '  float sunDist = distance(vUv, vec2(0.56, 0.78));',
-      '  float sunGlow = exp(-sunDist * 4.2) * (uTimeMode > 1.5 ? 0.015 : (uTimeMode > 0.5 ? 0.09 : 0.036));',
+      '  float sunGlow = exp(-sunDist * 4.5) * (uTimeMode > 1.5 ? 0.01 : (uTimeMode > 0.5 ? 0.06 : 0.02));',
       '  col += vec3(1.0, 0.89, 0.70) * sunGlow;',
-      '  // Lush anime vibrance & clean contrast',
+      '  // Lush anime vibrance & clean contrast without highlight clipping',
       '  float avg = (col.r + col.g + col.b) / 3.0;',
-      '  col = mix(vec3(avg), col, 1.18);',
-      '  col = (col - 0.5) * 1.06 + 0.5;',
+      '  col = mix(vec3(avg), col, 1.14);',
+      '  col = (col - 0.5) * 1.02 + 0.5;',
       '  // Subtle cinematic edge framing',
       '  float dist = distance(vUv, vec2(0.5));',
       '  col *= smoothstep(1.06, 0.38, dist * 0.50);',
@@ -993,13 +1000,35 @@ window.LailaSalma = window.LailaSalma || {};
     init: function (renderer, scene, camera) {
       if (!LS.isHD || typeof THREE.EffectComposer === 'undefined') return false;
       try {
-        const composer = new THREE.EffectComposer(renderer);
+        const gPost = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.post) || {};
+        const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+        const rtW = Math.max(1, Math.floor(window.innerWidth * pr));
+        const rtH = Math.max(1, Math.floor(window.innerHeight * pr));
+        const rtOpts = {
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          format: THREE.RGBAFormat,
+          encoding: THREE.sRGBEncoding
+        };
+
+        let renderTarget = null;
+        const isWebGL2 = renderer.capabilities && renderer.capabilities.isWebGL2;
+        if (isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget !== 'undefined' && (gPost.msaaSamples || 0) > 1) {
+          renderTarget = new THREE.WebGLMultisampleRenderTarget(rtW, rtH, rtOpts);
+          renderTarget.samples = Math.min(gPost.msaaSamples || 4, 4);
+        } else {
+          renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
+        }
+
+        const composer = new THREE.EffectComposer(renderer, renderTarget);
         composer.addPass(new THREE.RenderPass(scene, camera));
 
         if (typeof THREE.UnrealBloomPass !== 'undefined') {
           const bloom = new THREE.UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
-            0.13, 0.48, 0.90
+            gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.14,
+            gPost.bloomRadius !== undefined ? gPost.bloomRadius : 0.44,
+            gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.90
           );
           composer.addPass(bloom);
           LS.hdPost.bloomPass = bloom;
@@ -1010,10 +1039,9 @@ window.LailaSalma = window.LailaSalma || {};
           composer.addPass(grade);
           LS.hdPost.gradePass = grade;
 
-          if (typeof THREE.FXAAShader !== 'undefined') {
+          if ((gPost.useFXAA !== false) && typeof THREE.FXAAShader !== 'undefined') {
             const fxaa = new THREE.ShaderPass(THREE.FXAAShader);
-            const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
-            fxaa.material.uniforms.resolution.value.set(1 / (window.innerWidth * pr), 1 / (window.innerHeight * pr));
+            fxaa.material.uniforms.resolution.value.set(1 / rtW, 1 / rtH);
             composer.addPass(fxaa);
             LS.hdPost.fxaaPass = fxaa;
           }
@@ -1049,12 +1077,17 @@ window.LailaSalma = window.LailaSalma || {};
     },
 
     setTimeMode: function (mode) {
+      const gPost = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.post) || {};
       if (LS.hdPost.gradePass) {
         LS.hdPost.gradePass.uniforms.uTimeMode.value = mode;
       }
       if (LS.hdPost.bloomPass) {
-        LS.hdPost.bloomPass.strength = mode === 1 ? 0.24 : (mode === 2 ? 0.34 : 0.13);
-        LS.hdPost.bloomPass.threshold = mode === 2 ? 0.74 : (mode === 1 ? 0.86 : 0.90);
+        LS.hdPost.bloomPass.strength = mode === 1
+          ? (gPost.bloomStrengthSunset !== undefined ? gPost.bloomStrengthSunset : 0.23)
+          : (mode === 2 ? (gPost.bloomStrengthNight !== undefined ? gPost.bloomStrengthNight : 0.32) : (gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.14));
+        LS.hdPost.bloomPass.threshold = mode === 2
+          ? (gPost.bloomThresholdNight !== undefined ? gPost.bloomThresholdNight : 0.72)
+          : (mode === 1 ? (gPost.bloomThresholdSunset !== undefined ? gPost.bloomThresholdSunset : 0.84) : (gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.90));
       }
       animatedUniforms.forEach(u => {
         if (u.uTimeMode) u.uTimeMode.value = mode;

@@ -46,12 +46,12 @@ window.LailaSalma = window.LailaSalma || {};
     // Pure Studio Ghibli 3-Band Painterly Watercolor Cel Ramp:
     // Band 1: Cool lavender-slate shadow | Band 2: Luminous daylight midtone | Band 3: Warm cream sunlit highlight
     const data = new Uint8Array([
-      132, 140, 174, 255,
-      132, 140, 174, 255,
-      208, 212, 222, 255,
-      208, 212, 222, 255,
-      255, 251, 236, 255,
-      255, 251, 236, 255
+      86,  94, 128, 255,
+      86,  94, 128, 255,
+      158, 162, 174, 255,
+      158, 162, 174, 255,
+      222, 218, 204, 255,
+      222, 218, 204, 255
     ]);
     const tex = new THREE.DataTexture(data, 6, 1, THREE.RGBAFormat);
     tex.minFilter = THREE.LinearFilter;
@@ -61,8 +61,216 @@ window.LailaSalma = window.LailaSalma || {};
     return tex;
   }
 
+  // --------------------------------------------------------------------------
+  // PROCEDURAL MICRO-DETAIL NORMAL & ROUGHNESS MAPS (Stone, Wood, Roof, Grass, Stucco)
+  // Generates true tangent-space normal maps via Sobel heightfield gradients +
+  // matching roughness maps so surfaces catch directional sunlight organically!
+  // --------------------------------------------------------------------------
+  const microDetailCache = {};
+
+  function getMicroDetailMaps(kind, repX, repY) {
+    const k = kind || 'stucco';
+    const cacheKey = k + '_' + (repX || 1) + '_' + (repY || 1);
+    if (microDetailCache[cacheKey]) return microDetailCache[cacheKey];
+
+    const size = 256;
+    const hBuf = new Float32Array(size * size);
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = size; rCanvas.height = size;
+    const rCtx = rCanvas.getContext('2d');
+    const rImg = rCtx.createImageData(size, size);
+
+    const nCanvas = document.createElement('canvas');
+    nCanvas.width = size; nCanvas.height = size;
+    const nCtx = nCanvas.getContext('2d');
+    const nImg = nCtx.createImageData(size, size);
+
+    function hash2(x, y) {
+      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return s - Math.floor(s);
+    }
+
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x / size, v = y / size;
+        let h = 0.5;
+        let rough = 0.82;
+        if (k === 'stone') {
+          const gx = (x % 64) / 64, gy = (y % 48) / 48;
+          const mortar = (gx < 0.07 || gy < 0.09) ? -0.35 : 0.0;
+          const grain = (hash2(x >> 1, y >> 1) - 0.5) * 0.24 + Math.sin(u * 25.13) * Math.cos(v * 25.13) * 0.10;
+          h = 0.55 + mortar + grain;
+          rough = mortar < 0 ? 0.94 : (0.72 + (hash2(x >> 2, y >> 2) - 0.5) * 0.16);
+        } else if (k === 'wood') {
+          const plank = (y % 42) < 2 ? -0.38 : 0.0;
+          const fiber = Math.sin(v * 110.0 + Math.sin(u * 18.8) * 2.2) * 0.14 + (hash2(x >> 2, y) - 0.5) * 0.10;
+          h = 0.52 + plank + fiber;
+          rough = plank < 0 ? 0.92 : (0.54 + Math.sin(v * 50.0) * 0.10);
+        } else if (k === 'roof') {
+          const row = Math.floor(y / 32);
+          const ox = ((x + (row % 2) * 24) % 48) / 48;
+          const oy = (y % 32) / 32;
+          const arch = Math.sin(ox * Math.PI) * 0.34;
+          const lip = oy > 0.86 ? -0.32 : (oy * 0.22);
+          h = 0.42 + arch + lip + (hash2(x >> 2, y >> 2) - 0.5) * 0.08;
+          rough = 0.68 + (1.0 - arch) * 0.16;
+        } else if (k === 'grass') {
+          const blade = Math.sin(u * 188.0 + Math.sin(v * 32.0) * 1.4) * 0.22 + (hash2(x >> 1, y >> 2) - 0.5) * 0.24;
+          h = 0.5 + blade;
+          rough = 0.78 + (hash2(x >> 2, y >> 2) - 0.5) * 0.14;
+        } else {
+          // Warm matte plaster / stucco trowel relief
+          const trowel = Math.sin(u * 31.4 + v * 18.8) * 0.11 + Math.cos(u * 18.8 - v * 25.1) * 0.09;
+          h = 0.5 + trowel + (hash2(x >> 1, y >> 1) - 0.5) * 0.12;
+          rough = 0.86 + (hash2(x >> 2, y >> 2) - 0.5) * 0.08;
+        }
+        hBuf[y * size + x] = h;
+        const rv = Math.max(0, Math.min(255, Math.round(rough * 255)));
+        const idx = (y * size + x) * 4;
+        rImg.data[idx] = rv; rImg.data[idx + 1] = rv; rImg.data[idx + 2] = rv; rImg.data[idx + 3] = 255;
+      }
+    }
+
+    // Sobel tangent-space normal conversion
+    const strength = k === 'stucco' ? 1.8 : (k === 'roof' ? 3.2 : 2.6);
+    for (let y = 0; y < size; y++) {
+      const ym = (y - 1 + size) % size, yp = (y + 1) % size;
+      for (let x = 0; x < size; x++) {
+        const xm = (x - 1 + size) % size, xp = (x + 1) % size;
+        const dx = (hBuf[y * size + xp] - hBuf[y * size + xm]) * strength;
+        const dy = (hBuf[yp * size + x] - hBuf[ym * size + x]) * strength;
+        let nx = -dx, ny = -dy, nz = 1.0;
+        const inv = 1.0 / Math.hypot(nx, ny, nz);
+        nx *= inv; ny *= inv; nz *= inv;
+        const idx = (y * size + x) * 4;
+        nImg.data[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+        nImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        nImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+        nImg.data[idx + 3] = 255;
+      }
+    }
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+
+    const normalMap = new THREE.CanvasTexture(nCanvas);
+    normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+    normalMap.repeat.set(repX || 1, repY || 1);
+    normalMap.encoding = THREE.LinearEncoding;
+
+    const roughnessMap = new THREE.CanvasTexture(rCanvas);
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.repeat.set(repX || 1, repY || 1);
+    roughnessMap.encoding = THREE.LinearEncoding;
+
+    const pack = { normalMap, roughnessMap };
+    microDetailCache[cacheKey] = pack;
+    return pack;
+  }
+
+  // Patch any MeshStandardMaterial / MeshToonMaterial with BOTW Rim Light and/or shared uTime Wind Sway!
+  function applyStylizedShader(mat, opts) {
+    const cfg = opts || {};
+    const useRim = !!cfg.rimLight;
+    const windAmp = Number(cfg.windSway) || 0;
+    if (!useRim && windAmp <= 0) return mat;
+
+    const gCfg = LS.GRAPHICS_CONFIG || {};
+    const rimPower = (gCfg.shader && gCfg.shader.rimPower) || 2.75;
+    const rimScale = cfg.rimStrength !== undefined ? cfg.rimStrength : ((gCfg.shader && gCfg.shader.rimStrength) || 0.32);
+    const windSpeed = (gCfg.wind && gCfg.wind.speed) || 1.45;
+    const keyTag = 'ls_stylized_' + (useRim ? 'r1_' : 'r0_') + windAmp.toFixed(3);
+
+    mat.userData = mat.userData || {};
+    mat.userData.hasCustomShader = true;
+    mat.customProgramCacheKey = function () { return keyTag; };
+    mat.onBeforeCompile = function (shader) {
+      shader.uniforms.uGhibliTime = GLOBAL.uTime;
+      shader.uniforms.uGhibliRimCol = GLOBAL.uRimCol;
+      shader.uniforms.uGhibliRimStr = { value: rimScale };
+      shader.uniforms.uGhibliWindSpeed = { value: windSpeed };
+      shader.uniforms.uGhibliWindAmp = { value: windAmp };
+
+      if (windAmp > 0) {
+        shader.vertexShader = 'uniform float uGhibliTime;\nuniform float uGhibliWindSpeed;\nuniform float uGhibliWindAmp;\n' + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          [
+            '#include <begin_vertex>',
+            'float lsH = max(0.0, position.y);',
+            'vec3 lsWPos = (modelMatrix * vec4(position, 1.0)).xyz;',
+            '#ifdef USE_INSTANCING',
+            '  lsWPos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;',
+            '#endif',
+            'float lsPhase = uGhibliTime * uGhibliWindSpeed + lsWPos.x * 0.42 + lsWPos.z * 0.36;',
+            'float lsBend = min(1.8, lsH * 0.45) * uGhibliWindAmp;',
+            'transformed.x += (sin(lsPhase) + 0.35 * sin(lsPhase * 2.1)) * lsBend;',
+            'transformed.z += cos(lsPhase * 0.85) * lsBend * 0.55;'
+          ].join('\n')
+        );
+      }
+
+      if (useRim) {
+        shader.fragmentShader = 'uniform vec3 uGhibliRimCol;\nuniform float uGhibliRimStr;\n' + shader.fragmentShader;
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          [
+            'vec3 lsViewDir = normalize(vViewPosition);',
+            'float lsRim = pow(1.0 - clamp(abs(dot(normalize(normal), lsViewDir)), 0.0, 1.0), ' + rimPower.toFixed(2) + ');',
+            'gl_FragColor.rgb += uGhibliRimCol * lsRim * uGhibliRimStr;',
+            '#include <dithering_fragment>'
+          ].join('\n')
+        );
+      }
+    };
+    mat.needsUpdate = true;
+    return mat;
+  }
+
   function createGhibliMat(color, opts) {
     const raw = Object.assign({ color: color !== undefined ? color : 0xffffff }, opts || {});
+    const gCfg = LS.GRAPHICS_CONFIG || {};
+    const useSRGB = !gCfg.renderer || gCfg.renderer.outputSRGB !== false;
+
+    if (raw.map && useSRGB && raw.map.encoding !== THREE.sRGBEncoding) {
+      raw.map.encoding = THREE.sRGBEncoding;
+    }
+
+    let micro = null;
+    if (raw.microKind) {
+      micro = getMicroDetailMaps(raw.microKind, raw.microRepX || 2, raw.microRepY || 2);
+    }
+
+    const wantStandard = Boolean(raw.standard || raw.roughness !== undefined || raw.metalness !== undefined || raw.microKind);
+    if (wantStandard) {
+      const stdCfg = {
+        color: raw.color,
+        roughness: raw.roughness !== undefined ? raw.roughness : ((gCfg.shader && gCfg.shader.matteRoughness) || 0.82),
+        metalness: raw.metalness !== undefined ? raw.metalness : 0.03
+      };
+      if (raw.map) stdCfg.map = raw.map;
+      if (raw.normalMap || (micro && micro.normalMap)) {
+        stdCfg.normalMap = raw.normalMap || micro.normalMap;
+        const ns = (gCfg.shader && gCfg.shader.microNormalScale) || 0.38;
+        stdCfg.normalScale = raw.normalScale || new THREE.Vector2(ns, ns);
+      } else if (raw.bumpMap) {
+        stdCfg.bumpMap = raw.bumpMap;
+        stdCfg.bumpScale = raw.bumpScale !== undefined ? raw.bumpScale : 0.028;
+      }
+      if (raw.roughnessMap || (micro && micro.roughnessMap)) {
+        stdCfg.roughnessMap = raw.roughnessMap || micro.roughnessMap;
+      }
+      if (raw.emissive !== undefined) stdCfg.emissive = raw.emissive;
+      if (raw.emissiveIntensity !== undefined) stdCfg.emissiveIntensity = raw.emissiveIntensity;
+      if (raw.transparent !== undefined) stdCfg.transparent = raw.transparent;
+      if (raw.opacity !== undefined) stdCfg.opacity = raw.opacity;
+      if (raw.side !== undefined) stdCfg.side = raw.side;
+      if (raw.alphaTest !== undefined) stdCfg.alphaTest = raw.alphaTest;
+      if (raw.vertexColors !== undefined) stdCfg.vertexColors = raw.vertexColors;
+      if (raw.depthWrite !== undefined) stdCfg.depthWrite = raw.depthWrite;
+      const mat = new THREE.MeshStandardMaterial(stdCfg);
+      return applyStylizedShader(mat, { rimLight: raw.rimLight, rimStrength: raw.rimStrength, windSway: raw.windSway });
+    }
+
     const cfg = {
       color: raw.color,
       gradientMap: getToonRamp()
@@ -84,7 +292,8 @@ window.LailaSalma = window.LailaSalma || {};
     if (raw.alphaTest !== undefined) cfg.alphaTest = raw.alphaTest;
     if (raw.vertexColors !== undefined) cfg.vertexColors = raw.vertexColors;
     if (raw.depthWrite !== undefined) cfg.depthWrite = raw.depthWrite;
-    return new THREE.MeshToonMaterial(cfg);
+    const mat = new THREE.MeshToonMaterial(cfg);
+    return applyStylizedShader(mat, { rimLight: raw.rimLight, rimStrength: raw.rimStrength, windSway: raw.windSway });
   }
 
   let cachedLeafTex = null;
@@ -503,6 +712,7 @@ window.LailaSalma = window.LailaSalma || {};
     }
     if (rx || ry) t.repeat.set(rx || 1, ry || 1);
     t.anisotropy = LS.maxAnisotropy || 8;
+    t.encoding = THREE.sRGBEncoding;
     paintedTexCache[ck] = t;
     return t;
   }
@@ -670,6 +880,7 @@ window.LailaSalma = window.LailaSalma || {};
         '}'
       ].join('\n')
     });
+    mat.userData = { ghibliLeafSpecies: k };
     boughMatCache[k] = mat;
     return mat;
   }
@@ -1082,19 +1293,234 @@ window.LailaSalma = window.LailaSalma || {};
   }
 
   function setTimeLighting(mode, sunPos, fogColor) {
+    const gCfg = LS.GRAPHICS_CONFIG || {};
+    const sh = gCfg.shader || {};
     GLOBAL.uTimeMode.value = mode || 0.0;
     if (sunPos) GLOBAL.uSunDir.value.copy(sunPos).normalize();
     if (fogColor) GLOBAL.uFogCol.value.copy(fogColor);
+    if (sh.rimStrength !== undefined) GLOBAL.uRimStrength.value = sh.rimStrength;
     if (mode === 1) {
       GLOBAL.uShadowTint.value.setHex(0x7c5899);
-      GLOBAL.uRimCol.value.setHex(0xffba6b);
+      GLOBAL.uRimCol.value.setHex(sh.rimColorSunset || 0xffbc84);
     } else if (mode === 2) {
       GLOBAL.uShadowTint.value.setHex(0x32467c);
-      GLOBAL.uRimCol.value.setHex(0x8cc2ff);
+      GLOBAL.uRimCol.value.setHex(sh.rimColorNight || 0x86b4ff);
     } else {
       GLOBAL.uShadowTint.value.setHex(0x6e84c2);
-      GLOBAL.uRimCol.value.setHex(0xffe7a8);
+      GLOBAL.uRimCol.value.setHex(sh.rimColorDay || 0xfff3d0);
     }
+  }
+
+  // --------------------------------------------------------------------------
+  // AUTOMATIC STATIC GEOMETRY BATCHER (Merges static opaque world meshes by
+  // material signature to keep WebGL draw calls < 150 for locked 60 FPS!)
+  // --------------------------------------------------------------------------
+  function batchStaticWorldMeshes(worldGroup, worldState) {
+    if (!worldGroup) return { mergedMeshes: 0, batches: 0 };
+    worldGroup.updateMatrixWorld(true);
+
+    // 1. Protect every dynamic / animated / NPC / interactive object automatically!
+    const skip = new Set();
+    function markTree(obj) {
+      if (!obj || skip.has(obj)) return;
+      skip.add(obj);
+      if (obj.children && obj.children.length) {
+        for (let i = 0; i < obj.children.length; i++) markTree(obj.children[i]);
+      }
+    }
+    function walkDynamicRefs(val, depth) {
+      if (!val || depth > 3) return;
+      if (val.isObject3D) { markTree(val); return; }
+      if (Array.isArray(val)) {
+        for (let i = 0; i < val.length; i++) walkDynamicRefs(val[i], depth + 1);
+      } else if (typeof val === 'object') {
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (k === 'colliders' || k === 'camWallBoxes' || k === 'zones' || k === 'obbColliders') continue;
+          const v = val[k];
+          if (v && (v.isObject3D || Array.isArray(v) || (typeof v === 'object' && (v.mesh || v.root || v.group || v.g)))) {
+            walkDynamicRefs(v, depth + 1);
+          }
+        }
+      }
+    }
+    if (worldState) walkDynamicRefs(worldState, 0);
+    if (LS.chars && LS.chars.npcs) {
+      LS.chars.npcs.forEach(n => { if (n && n.model && n.model.root) markTree(n.model.root); });
+    }
+    for (let i = 0; i < pottedPlantSway.length; i++) {
+      if (pottedPlantSway[i] && pottedPlantSway[i].g) markTree(pottedPlantSway[i].g);
+    }
+
+    // 2. Bucket static opaque meshes by canonical material signature
+    const buckets = new Map();
+    const candidates = [];
+    worldGroup.traverse(obj => {
+      if (!obj.isMesh || obj.isInstancedMesh || obj.isSkinnedMesh) return;
+      if (skip.has(obj) || !obj.visible) return;
+      if (obj.userData && (obj.userData.dynamic || obj.userData.noBatch)) return;
+      const mat = obj.material;
+      if (!mat || Array.isArray(mat)) return;
+      const leafSpecies = (mat.userData && mat.userData.ghibliLeafSpecies) || null;
+      if (mat.transparent || (mat.userData && mat.userData.hasCustomShader)) return;
+      if (mat.isShaderMaterial && !leafSpecies) return;
+      // Preserve ceiling planes & negative-scale mirrored meshes cleanly
+      const geo = obj.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return;
+      if (obj.matrixWorld.determinant() < 0) return;
+      if (geo.type === 'PlaneGeometry' && obj.position.y > 4.2 && obj.position.y < 5.0) return;
+
+      const isSolidUntextured = !leafSpecies && !mat.map && !mat.normalMap && !mat.bumpMap && !mat.roughnessMap &&
+        (!mat.emissive || mat.emissive.getHex() === 0) && !mat.alphaTest;
+
+      const sig = leafSpecies
+        ? ('LEAFSP|' + leafSpecies + '|' + (obj.castShadow ? 'cs1' : 'cs0'))
+        : (isSolidUntextured
+        ? [
+            'SOLIDVC',
+            mat.type,
+            mat.roughness !== undefined ? (Math.round(mat.roughness * 4) / 4).toFixed(2) : '-',
+            mat.metalness !== undefined ? (Math.round(mat.metalness * 4) / 4).toFixed(2) : '-',
+            mat.side,
+            mat.gradientMap ? mat.gradientMap.uuid : 'g0',
+            obj.castShadow ? 'cs1' : 'cs0',
+            obj.receiveShadow ? 'rs1' : 'rs0'
+          ].join('|')
+        : [
+            mat.type,
+            mat.color ? mat.color.getHexString() : 'none',
+            mat.emissive ? mat.emissive.getHexString() : 'none',
+            mat.emissiveIntensity !== undefined ? mat.emissiveIntensity.toFixed(2) : '0',
+            mat.roughness !== undefined ? mat.roughness.toFixed(2) : '-',
+            mat.metalness !== undefined ? mat.metalness.toFixed(2) : '-',
+            mat.side,
+            mat.alphaTest ? mat.alphaTest.toFixed(2) : '0',
+            mat.vertexColors ? 'vc1' : 'vc0',
+            mat.map ? mat.map.uuid : 'm0',
+            mat.normalMap ? mat.normalMap.uuid : 'n0',
+            mat.bumpMap ? mat.bumpMap.uuid : 'b0',
+            mat.roughnessMap ? mat.roughnessMap.uuid : 'r0',
+            mat.gradientMap ? mat.gradientMap.uuid : 'g0',
+            obj.castShadow ? 'cs1' : 'cs0',
+            obj.receiveShadow ? 'rs1' : 'rs0'
+          ].join('|'));
+
+      let b = buckets.get(sig);
+      if (!b) {
+        b = { mat, leafSpecies, isSolidUntextured, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, meshes: [] };
+        buckets.set(sig, b);
+      }
+      b.meshes.push(obj);
+      candidates.push(obj);
+    });
+
+    // 3. Merge each bucket with >= 2 meshes into a single BufferGeometry
+    let mergedMeshes = 0;
+    let batches = 0;
+    const normalMat = new THREE.Matrix3();
+    const vPos = new THREE.Vector3();
+    const vNorm = new THREE.Vector3();
+
+    buckets.forEach(bucket => {
+      const list = bucket.meshes;
+      if (list.length < 2) return;
+
+      const isLeaf = !!bucket.leafSpecies;
+      const bakeSolidVC = !!bucket.isSolidUntextured;
+      const needUV = isLeaf || (!bakeSolidVC && !!(bucket.mat.map || bucket.mat.normalMap || bucket.mat.bumpMap || bucket.mat.roughnessMap));
+      const allHaveColor = list.every(m => !!(m.geometry.attributes && m.geometry.attributes.color));
+      const useColor = bakeSolidVC || !!(bucket.mat.vertexColors && allHaveColor);
+
+      const geos = [];
+      let totalVerts = 0;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        if (!g.attributes.normal) g.computeVertexNormals();
+        totalVerts += g.attributes.position.count;
+        const mc = (m.material && m.material.color) ? m.material.color : null;
+        geos.push({ geo: g, matWorld: m.matrixWorld, col: mc });
+      }
+      if (totalVerts === 0) return;
+
+      const posArr = new Float32Array(totalVerts * 3);
+      const normArr = new Float32Array(totalVerts * 3);
+      const uvArr = needUV ? new Float32Array(totalVerts * 2) : null;
+      const colArr = useColor ? new Float32Array(totalVerts * 3) : null;
+      const aoArr = isLeaf ? new Float32Array(totalVerts) : null;
+
+      let vOffset = 0;
+      for (let i = 0; i < geos.length; i++) {
+        const { geo, matWorld, col } = geos[i];
+        const pa = geo.attributes.position;
+        const na = geo.attributes.normal;
+        const ua = geo.attributes.uv;
+        const ca = geo.attributes.color;
+        const aoa = geo.attributes.aAO;
+        const cr = col ? col.r : 1, cg = col ? col.g : 1, cb = col ? col.b : 1;
+        normalMat.getNormalMatrix(matWorld);
+
+        for (let v = 0; v < pa.count; v++) {
+          vPos.fromBufferAttribute(pa, v).applyMatrix4(matWorld);
+          const o3 = (vOffset + v) * 3;
+          posArr[o3] = vPos.x; posArr[o3 + 1] = vPos.y; posArr[o3 + 2] = vPos.z;
+
+          vNorm.fromBufferAttribute(na, v).applyMatrix3(normalMat).normalize();
+          normArr[o3] = vNorm.x; normArr[o3 + 1] = vNorm.y; normArr[o3 + 2] = vNorm.z;
+
+          if (uvArr) {
+            const o2 = (vOffset + v) * 2;
+            if (ua) { uvArr[o2] = ua.getX(v); uvArr[o2 + 1] = ua.getY(v); }
+            else { uvArr[o2] = 0; uvArr[o2 + 1] = 0; }
+          }
+          if (colArr) {
+            if (bakeSolidVC) {
+              const vr = ca ? ca.getX(v) : 1, vg = ca ? ca.getY(v) : 1, vb = ca ? ca.getZ(v) : 1;
+              colArr[o3] = cr * vr; colArr[o3 + 1] = cg * vg; colArr[o3 + 2] = cb * vb;
+            } else if (ca) {
+              colArr[o3] = ca.getX(v); colArr[o3 + 1] = ca.getY(v); colArr[o3 + 2] = ca.getZ(v);
+            }
+          }
+          if (aoArr) {
+            aoArr[vOffset + v] = aoa ? aoa.getX(v) : 0.8;
+          }
+        }
+        vOffset += pa.count;
+        geo.dispose();
+      }
+
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+      if (uvArr) merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      if (colArr) merged.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+      if (aoArr) merged.setAttribute('aAO', new THREE.BufferAttribute(aoArr, 1));
+      merged.computeBoundingSphere();
+
+      let batchMat = bucket.mat;
+      if (bakeSolidVC) {
+        batchMat = bucket.mat.clone();
+        batchMat.color.setHex(0xffffff);
+        batchMat.vertexColors = true;
+        batchMat.needsUpdate = true;
+      }
+
+      const batchMesh = new THREE.Mesh(merged, batchMat);
+      batchMesh.castShadow = bucket.castShadow;
+      batchMesh.receiveShadow = bucket.receiveShadow;
+      batchMesh.userData.isStaticBatch = true;
+      worldGroup.add(batchMesh);
+
+      for (let i = 0; i < list.length; i++) {
+        const old = list[i];
+        if (old.parent) old.parent.remove(old);
+      }
+      mergedMeshes += list.length;
+      batches++;
+    });
+
+    return { mergedMeshes, batches };
   }
 
   LS.ghibli = {
@@ -1110,6 +1536,9 @@ window.LailaSalma = window.LailaSalma || {};
     },
     getToonRamp: getToonRamp,
     getPaintedTex: getPaintedTex,
+    getMicroDetailMaps: getMicroDetailMaps,
+    applyStylizedShader: applyStylizedShader,
+    batchStaticWorldMeshes: batchStaticWorldMeshes,
     getLeafBrushTexture: getLeafBrushTexture,
     getLeafCutoutTexture: getLeafCutoutTexture,
     getBarkTexture: getBarkTexture,

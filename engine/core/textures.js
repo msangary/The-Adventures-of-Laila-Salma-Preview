@@ -7,11 +7,18 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.isHD) {
       tex.anisotropy = LS.maxAnisotropy || 8;
     }
+    const gCfg = LS.GRAPHICS_CONFIG;
+    if (!gCfg || !gCfg.renderer || gCfg.renderer.outputSRGB !== false) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
     return tex;
   }
 
   LS.makeToonMat = function (color, opts) {
     const cfg = Object.assign({ color: color }, opts || {});
+    if (cfg.map && cfg.map.encoding !== THREE.sRGBEncoding) {
+      cfg.map.encoding = THREE.sRGBEncoding;
+    }
     if (LS.ghibli && LS.ghibli.createGhibliMat) {
       return LS.ghibli.createGhibliMat(color, cfg);
     }
@@ -32,6 +39,9 @@ window.LailaSalma = window.LailaSalma || {};
   };
 
   LS.makeSurfaceMat = function (tex, opts) {
+    if (tex && tex.encoding !== THREE.sRGBEncoding) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
     const cfg = Object.assign({ map: tex }, opts || {});
     if (LS.ghibli && LS.ghibli.createGhibliMat) {
       return LS.ghibli.createGhibliMat(cfg.color !== undefined ? cfg.color : 0xffffff, Object.assign({
@@ -51,6 +61,18 @@ window.LailaSalma = window.LailaSalma || {};
     }
     delete cfg.roughness; delete cfg.metalness; delete cfg.bumpMap; delete cfg.bumpScale; delete cfg.envMapIntensity;
     return new THREE.MeshLambertMaterial(cfg);
+  };
+
+  // Stylized PBR Material with Procedural Micro-Detail Normal/Roughness Maps & Optional Rim/Wind
+  LS.makeStylizedPBRMat = function (color, opts) {
+    const cfg = Object.assign({ standard: true }, opts || {});
+    if (cfg.map && cfg.map.encoding !== THREE.sRGBEncoding) {
+      cfg.map.encoding = THREE.sRGBEncoding;
+    }
+    if (LS.ghibli && LS.ghibli.createGhibliMat) {
+      return LS.ghibli.createGhibliMat(color, cfg);
+    }
+    return LS.makeToonMat(color, cfg);
   };
 
   LS.makeWaterMat = function (opacity, side) {
