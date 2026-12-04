@@ -2728,19 +2728,19 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 1. ENTRY (North-Center: x -3.6..-0.6, z -8.6..-4.8)
-    // Dark walnut front door, warm sconce, welcome mat & exit zone!
+    // Studio Ghibli Charcoal Front Door w/ Warm-Oak Frame, Lever/Deadbolt,
+    // Keys & Umbrella, 2-Tier Shoe Rack, Wall Calendar, Peg Rail & Canvas Tote!
     // -----------------------------------------------------------------------
-    const fDoor = new THREE.Mesh(new THREE.BoxGeometry(1.62, 2.52, 0.16), espressoMat);
-    fDoor.position.set(-2.1, 1.26, -8.44); worldGroup.add(fDoor);
-    const fDoorP1 = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.92, 0.18), walnutMat);
-    fDoorP1.position.set(-2.1, 1.82, -8.44); worldGroup.add(fDoorP1);
-    const fDoorP2 = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.84, 0.18), walnutMat);
-    fDoorP2.position.set(-2.1, 0.72, -8.44); worldGroup.add(fDoorP2);
-    const fKnob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), brassMat);
-    fKnob.position.set(-1.46, 1.18, -8.32); worldGroup.add(fKnob);
-    const exitMat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.03, 0.9), LS.makeToonMat(0x2a9d8f));
-    exitMat.position.set(-2.1, 0.015, -7.85); worldGroup.add(exitMat);
-    addWallSconce(-3.44, 2.05, -7.2);
+    const AF = LS.aptFurniture;
+    if (AF && AF.buildGhibliFrontDoorEntry) {
+      const frontEntry = AF.buildGhibliFrontDoorEntry();
+      frontEntry.position.set(-2.1, 0, -8.46);
+      frontEntry.scale.set(0.94, 1.0, 1.0);
+      worldGroup.add(frontEntry);
+    }
+    const exitMat = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.03, 0.85), LS.makeToonMat(0x2a9d8f));
+    exitMat.position.set(-2.1, 0.015, -7.82); worldGroup.add(exitMat);
+    addWallSconce(-3.44, 2.05, -7.15);
     W.zones.push({
       id: 'exit_interior',
       label: 'Step Outside to Gated Community 🚪🏡',
@@ -2750,9 +2750,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 2. LIVING ROOM (West Wing: x -12.0..-3.6, z -6.2..+3.2)
-    // Plush Taupe L-Shaped Sectional Sofa w/ Mom & Dad, Coffee Table on Rug,
-    // Family Portrait Gallery + Warm Wall Sconces, Tall Corner Plant,
-    // Upright Mahogany Piano right beside the SW Sliding Glass Balcony Doors!
+    // Sculpted Grey L-Sectional Sofa w/ Mom & 3D Dad, Round Oak Coffee Table,
+    // Arch Floor Lamp, Vinyl Turntable Stand, Boho Rug w/ Sleeping Ginger Cat,
+    // Potted Monstera, Family Portrait Gallery, & Sculpted Upright Walnut Piano!
     // -----------------------------------------------------------------------
     const livingRug = new THREE.Mesh(
       new THREE.PlaneGeometry(5.2, 4.2),
@@ -2763,74 +2763,51 @@ window.LailaSalma = window.LailaSalma || {};
     livingRug.receiveShadow = true;
     worldGroup.add(livingRug);
 
-    // PLUSH TAUPE-GREY L-SHAPED SECTIONAL SOFA (NW Living Room Corner!)
-    // North leg: x -11.4..-5.6, z -5.25 (facing South!) | West leg: x -10.85, z -5.2..-1.3 (facing East!)
-    const secG = new THREE.Group();
-    // North Main Section (realistic 0.44m seat height matching 3D mocap sit pose!)
-    const nBase = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.30, 1.10), sofaDarkMat);
-    nBase.position.set(-8.45, 0.15, -5.25); nBase.castShadow = true; secG.add(nBase);
-    const nBack = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.86, 0.24), sofaDarkMat);
-    nBack.position.set(-8.45, 0.43, -5.74); nBack.castShadow = true; secG.add(nBack);
-    [-10.45, -9.15, -7.85, -6.55].forEach(cx => {
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.90), sofaTaupeMat);
-      seat.position.set(cx, 0.37, -5.18); seat.castShadow = true; secG.add(seat);
-      const bk = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.54, 0.22), sofaTaupeMat);
-      bk.position.set(cx, 0.68, -5.54); bk.rotation.x = 0.08; secG.add(bk);
-    });
-    const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 1.12), sofaDarkMat);
-    rArm.position.set(-5.78, 0.29, -5.25); secG.add(rArm);
-
-    // West L-Return Section
-    const wBase = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.30, 3.2), sofaDarkMat);
-    wBase.position.set(-10.82, 0.15, -3.15); wBase.castShadow = true; secG.add(wBase);
-    const wBack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.86, 3.2), sofaDarkMat);
-    wBack.position.set(-11.30, 0.43, -3.15); wBack.castShadow = true; secG.add(wBack);
-    [-3.95, -2.65].forEach(cz => {
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.14, 1.22), sofaTaupeMat);
-      seat.position.set(-10.74, 0.37, cz); seat.castShadow = true; secG.add(seat);
-      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.54, 1.22), sofaTaupeMat);
-      bk.position.set(-11.08, 0.68, cz); bk.rotation.z = -0.08; secG.add(bk);
-    });
-    const fArm = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.58, 0.24), sofaDarkMat);
-    fArm.position.set(-10.82, 0.29, -1.62); secG.add(fArm);
-
-    // Plush Throw Pillows tucked in L-corner & arms
-    [[-10.65, -5.32, pillowTaupeMat], [-6.12, -5.32, pillowCreamMat], [-10.85, -2.05, pillowNavyMat]].forEach(p => {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.16), p[2]);
-      pil.position.set(p[0], 0.74, p[1]); pil.rotation.y = 0.35; secG.add(pil);
-    });
-    worldGroup.add(secG);
+    if (AF && AF.buildSculptedGreySectional) {
+      worldGroup.add(AF.buildSculptedGreySectional());
+    }
     addCol(-8.45, -5.32, 2.75, 0.56);
     addCol(-10.85, -3.20, 0.56, 1.65);
 
-    // DARK WALNUT LIVING ROOM COFFEE TABLE (Centered on Rug w/ Steaming Coffee Mugs & Books!)
-    const ctG = new THREE.Group();
-    ctG.position.set(-7.6, 0, -2.25);
-    const ctTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 1.05), espressoMat);
-    ctTop.position.y = 0.44; ctTop.castShadow = true; ctG.add(ctTop);
-    const ctShelf = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.04, 0.88), walnutMat);
-    ctShelf.position.y = 0.18; ctG.add(ctShelf);
-    [[-0.78, -0.44], [0.78, -0.44], [-0.78, 0.44], [0.78, 0.44]].forEach(lp => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.07), espressoMat);
-      leg.position.set(lp[0], 0.21, lp[1]); ctG.add(leg);
-    });
-    const ctVase = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.22, 10), LS.makeToonMat(0xd4a373));
-    ctVase.position.set(0, 0.59, 0); ctG.add(ctVase);
-    const ctLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 1), LS.makeToonMat(0x4b8f4c));
-    ctLeaf.position.set(0, 0.76, 0); ctG.add(ctLeaf);
-    const mugMat = LS.makeToonMat(0xfff7ed);
-    [[-0.48, -0.12], [0.48, -0.12]].forEach((m, idx) => {
-      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.11, 10), mugMat);
-      mug.position.set(m[0], 0.54, m[1]); ctG.add(mug);
-      const cof = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), espressoMat);
-      cof.position.set(m[0], 0.60, m[1]); ctG.add(cof);
-      const steam = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), LS.makeToonMat(0xffffff, { transparent: true, opacity: 0.46 }));
-      steam.position.set(-7.6 + m[0], 0.74, -2.25 + m[1]);
-      steam.userData = { baseY: 0.74, phase: idx * 2.1 };
+    // Sculpted Round Warm-Oak Coffee Table (Centered on Rug w/ Steaming Coffee Mugs & Open Book!)
+    if (AF && AF.buildRoundOakCoffeeTable) {
+      const ctG = AF.buildRoundOakCoffeeTable({ radius: 0.68, height: 0.44, mugs: true });
+      ctG.position.set(-7.6, 0, -2.25);
+      worldGroup.add(ctG);
+    }
+    [[-0.36, -0.22], [0.34, 0.18]].forEach((m, idx) => {
+      const steam = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), LS.makeToonMat(0xffffff, { transparent: true, opacity: 0.44 }));
+      steam.position.set(-7.6 + m[0], 0.66, -2.25 + m[1]);
+      steam.userData = { baseY: 0.66, phase: idx * 2.1 };
       worldGroup.add(steam); W.coffeeSteams.push(steam);
     });
-    worldGroup.add(ctG);
-    addCol(-7.6, -2.25, 0.88, 0.54);
+    W.colliders.push({ type: 'circle', x: -7.6, z: -2.25, r: 0.72 });
+
+    // Curved Arch Floor Lamp beside NE corner of the Living Room Sectional!
+    if (AF && AF.buildArchFloorLamp) {
+      const lamp = AF.buildArchFloorLamp();
+      lamp.position.set(-5.15, 0, -5.45);
+      lamp.rotation.y = Math.PI * 0.85;
+      worldGroup.add(lamp);
+      W.colliders.push({ type: 'circle', x: -5.15, z: -5.45, r: 0.24 });
+    }
+
+    // Vintage Wooden Vinyl Turntable Stand + Record Sleeves along the East Living Wall!
+    if (AF && AF.buildVinylTurntableStand) {
+      const vinylStand = AF.buildVinylTurntableStand();
+      vinylStand.position.set(-4.30, 0, -4.45);
+      vinylStand.rotation.y = -0.65;
+      worldGroup.add(vinylStand);
+      W.colliders.push({ type: 'circle', x: -4.30, z: -4.45, r: 0.36 });
+    }
+
+    // Round Boho Rug w/ Curled-Up Sleeping Ginger Tabby Cat listening near Laila's Piano!
+    if (AF && AF.buildBohoRugWithSleepingCat) {
+      const catRug = AF.buildBohoRugWithSleepingCat();
+      catRug.position.set(-5.55, 0, 1.35);
+      catRug.rotation.y = 0.45;
+      worldGroup.add(catRug);
+    }
 
     // Framed Family Portraits & Warm Wall Sconces above Living Room L-Sectional & Piano!
     addPortraitFrame(-8.2, 2.25, -6.04, 0, 1.35, 0.95, 'assets/ghibli_showcase/portraits/laila_card.jpg');
@@ -2840,38 +2817,23 @@ window.LailaSalma = window.LailaSalma || {};
     addPortraitFrame(-11.84, 2.25, -3.5, Math.PI / 2, 1.45, 0.95, 'assets/ghibli_showcase/portraits/mom_card.jpg');
     addPortraitFrame(-11.84, 2.25, 1.35, Math.PI / 2, 1.15, 0.85, 'assets/ghibli_showcase/portraits/dad_card.jpg');
 
-    // Tall Lush Potted Plant between L-Sectional & Piano!
-    addPlant(-11.2, -0.35, 'lemon', 1.12);
-    W.colliders.push({ type: 'circle', x: -11.2, z: -0.35, r: 0.42 });
-
-    // LAILA'S UPRIGHT ESPRESSO/MAHOGANY PIANO (SW Living Wall right next to Balcony — exact blueprint spot!)
-    const pianoG = new THREE.Group();
-    pianoG.position.set(-11.35, 0, 1.35);
-    pianoG.rotation.y = Math.PI / 2; // Faces East into Living Room!
-    const pBody = new THREE.Mesh(new THREE.BoxGeometry(2.10, 1.48, 0.72), espressoMat);
-    pBody.position.y = 0.74; pBody.castShadow = true; pianoG.add(pBody);
-    const pCrown = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.10, 0.80), espressoMat);
-    pCrown.position.y = 1.50; pianoG.add(pCrown);
-    const pKeyBed = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.14, 0.44), espressoMat);
-    pKeyBed.position.set(0, 0.80, 0.44); pianoG.add(pKeyBed);
-    const whiteKeys = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.06, 0.28), LS.makeToonMat(0xfffdf8));
-    whiteKeys.position.set(0, 0.89, 0.46); pianoG.add(whiteKeys);
-    for (let k = -0.76; k <= 0.76; k += 0.24) {
-      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.18), LS.makeToonMat(0x1a1a1a));
-      bk.position.set(k, 0.92, 0.40); pianoG.add(bk);
+    // Lush Potted Monstera Plant between L-Sectional & Piano!
+    if (AF && AF.buildSculptedHouseplant) {
+      const monstera = AF.buildSculptedHouseplant('monstera');
+      monstera.position.set(-11.25, 0, -0.35);
+      monstera.scale.setScalar(1.15);
+      worldGroup.add(monstera);
     }
-    [-0.16, 0, 0.16].forEach(px => {
-      const ped = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.16), brassMat);
-      ped.position.set(px, 0.08, 0.36); pianoG.add(ped);
-    });
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.44, 0.04), LS.makeToonMat(0xfffaf0));
-    sheet.position.set(0, 1.26, 0.38); sheet.rotation.x = -0.18; pianoG.add(sheet);
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.46, 0.42), espressoMat);
-    bench.position.set(0, 0.23, 0.96); pianoG.add(bench);
-    const bCush = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 0.38), sofaTaupeMat);
-    bCush.position.set(0, 0.50, 0.96); pianoG.add(bCush);
-    worldGroup.add(pianoG);
-    addCol(-11.1, 1.35, 0.68, 1.08);
+    W.colliders.push({ type: 'circle', x: -11.25, z: -0.35, r: 0.38 });
+
+    // LAILA'S SCULPTED UPRIGHT WALNUT PIANO + BENCH + SHEET MUSIC + METRONOME!
+    if (AF && AF.buildSculptedUprightPiano) {
+      const pianoG = AF.buildSculptedUprightPiano();
+      pianoG.position.set(-11.30, 0, 1.35);
+      pianoG.rotation.y = Math.PI / 2; // Faces East into Living Room!
+      worldGroup.add(pianoG);
+    }
+    addCol(-11.05, 1.35, 0.66, 0.96);
     W.zones.push({
       id: 'home_piano',
       label: "Play Laila's Piano for Mom & Dad 🎹✨",
@@ -2925,9 +2887,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 3. OPEN-SKY SOUTH-WEST BALCONY (x -12.0..-6.2, z +3.2..+6.8)
-    // Open sliding glass doors, 2 cozy lounge armchairs + round coffee table, 2 plants!
+    // Open sliding glass doors, 2 Sculpted Wooden Mid-Century Armchairs,
+    // Round Oak Bistro Table, Potted Monstera & Variegated Snake Plant!
     // -----------------------------------------------------------------------
-    // Slim dark-bronze open sliding glass balcony door panels parked neatly on the edges
     [-10.45, -7.95].forEach(gx => {
       const fTop = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.06), ironMat);
       fTop.position.set(gx, 2.86, 3.24); worldGroup.add(fTop);
@@ -2937,36 +2899,33 @@ window.LailaSalma = window.LailaSalma || {};
       gPane.position.set(gx, 1.46, 3.24); worldGroup.add(gPane);
     });
 
-    function addLoungeChair(x, z, rotY) {
-      const cg = new THREE.Group();
-      cg.position.set(x, 0, z); cg.rotation.y = rotY;
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.80), walnutMat);
-      base.position.y = 0.28; base.castShadow = true; cg.add(base);
-      const cush = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.72), sofaTaupeMat);
-      cush.position.y = 0.44; cg.add(cush);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.56, 0.18), sofaTaupeMat);
-      back.position.set(0, 0.72, -0.28); back.rotation.x = -0.14; cg.add(back);
-      [-0.38, 0.38].forEach(ax => {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 0.78), walnutMat);
-        arm.position.set(ax, 0.38, 0); cg.add(arm);
+    if (AF && AF.buildWoodenArmchair) {
+      [[-10.15, 5.15, 0.62, 0xe7d8c2], [-8.05, 5.15, -0.62, 0xd8c3a5]].forEach(ch => {
+        const arm = AF.buildWoodenArmchair(ch[3]);
+        arm.position.set(ch[0], 0, ch[1]);
+        arm.rotation.y = ch[2];
+        worldGroup.add(arm);
+        W.colliders.push({ type: 'circle', x: ch[0], z: ch[1], r: 0.44 });
       });
-      worldGroup.add(cg);
-      W.colliders.push({ type: 'circle', x, z, r: 0.45 });
     }
-    addLoungeChair(-10.15, 5.15, 0.65);
-    addLoungeChair(-8.05, 5.15, -0.65);
-    const balTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.06, 14), walnutMat);
-    balTbl.position.set(-9.10, 0.52, 5.25); worldGroup.add(balTbl);
-    const balStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 0.50, 8), ironMat);
-    balStem.position.set(-9.10, 0.25, 5.25); worldGroup.add(balStem);
-    W.colliders.push({ type: 'circle', x: -9.10, z: 5.25, r: 0.38 });
-    addPlant(-11.35, 5.75, 'flowers', 0.92);
-    addPlant(-6.85, 5.75, 'flowers', 0.92);
+    if (AF && AF.buildRoundOakCoffeeTable) {
+      const balTbl = AF.buildRoundOakCoffeeTable({ radius: 0.42, height: 0.48 });
+      balTbl.position.set(-9.10, 0, 5.25);
+      worldGroup.add(balTbl);
+    }
+    W.colliders.push({ type: 'circle', x: -9.10, z: 5.25, r: 0.40 });
+    if (AF && AF.buildSculptedHouseplant) {
+      const bMon = AF.buildSculptedHouseplant('monstera');
+      bMon.position.set(-11.35, 0, 5.75); worldGroup.add(bMon);
+      const bSnk = AF.buildSculptedHouseplant('snake');
+      bSnk.position.set(-6.85, 0, 5.75); worldGroup.add(bSnk);
+    }
 
     // -----------------------------------------------------------------------
     // 4. TV ROOM ALCOVE (South-Center-West: x -5.8..+0.6, z +1.8..+8.4)
-    // Wall-mounted Animated TV + Low Media Console flanked by TWO Tall Enchanted
-    // Storybook Bookshelves, Taupe Rug, Coffee Table, 3-Seat Sofa, Sunny Window!
+    // Wall-mounted Animated TV + Mid-Century Oak Media Console flanked by TWO
+    // Industrial-Oak Enchanted Bookshelves w/ Pothos, Glass Coffee Table,
+    // Mustard-Gold 3-Seat Cozy Sofa w/ Sage Throw, Snake Plant & Sunny Window!
     // -----------------------------------------------------------------------
     const tvRug = new THREE.Mesh(
       new THREE.PlaneGeometry(4.2, 3.8),
@@ -2974,11 +2933,12 @@ window.LailaSalma = window.LailaSalma || {};
     );
     tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.6, 0.014, 5.1); worldGroup.add(tvRug);
 
-    // Low Walnut Media Console + Wall-Mounted Animated Ghibli TV (West TV Wall, facing East!)
-    const tvStand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 2.35), espressoMat);
-    tvStand.position.set(-5.36, 0.28, 4.75); tvStand.castShadow = true; worldGroup.add(tvStand);
-    const soundBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 1.35), ironMat);
-    soundBar.position.set(-5.18, 0.60, 4.75); worldGroup.add(soundBar);
+    if (AF && AF.buildMidCenturyMediaConsole) {
+      const tvStand = AF.buildMidCenturyMediaConsole();
+      tvStand.position.set(-5.36, 0, 4.75);
+      tvStand.rotation.y = Math.PI / 2;
+      worldGroup.add(tvStand);
+    }
     const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.36, 2.24), ironMat);
     tvFrame.position.set(-5.60, 1.56, 4.75); worldGroup.add(tvFrame);
     const tvC = document.createElement('canvas');
@@ -2995,33 +2955,19 @@ window.LailaSalma = window.LailaSalma || {};
       radius: 2.2
     });
 
-    // TWO TALL DARK-WALNUT ENCHANTED STORYBOOK BOOKSHELVES flanking the TV (exact blueprint match!)
-    const bCols = [0xe63946, 0xf4a261, 0x2a9d8f, 0x457b9d, 0xa855f7, 0xffd166, 0xc8645c];
-    [2.85, 6.65].forEach((bz, bsIdx) => {
-      const bsG = new THREE.Group();
-      bsG.position.set(-5.38, 0, bz);
-      bsG.rotation.y = Math.PI / 2; // Faces East into TV Room!
-      const bsBody = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.65, 0.52), espressoMat);
-      bsBody.position.y = 1.325; bsBody.castShadow = true; bsG.add(bsBody);
-      [0.48, 1.02, 1.56, 2.10].forEach((by, bi) => {
-        const sh = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.04, 0.48), walnutMat);
-        sh.position.set(0, by - 0.22, 0.02); bsG.add(sh);
-        for (let i = 0; i < 4; i++) {
-          const isMagic = (bsIdx === 0 && bi === 2 && (i === 1 || i === 2));
-          const bMat = isMagic
-            ? LS.makeEmissiveMat(i === 1 ? 0xffd166 : 0x7dd3fc, i === 1 ? 0xffaa00 : 0x38bdf8, 0.85)
-            : LS.makeToonMat(bCols[(i + bi * 2 + bsIdx) % bCols.length]);
-          const bk = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.34 + (i % 2) * 0.08, 0.32), bMat);
-          bk.position.set(-0.38 + i * 0.25, by, isMagic ? 0.22 : 0.14);
-          bsG.add(bk);
-        }
+    // TWO SCULPTED INDUSTRIAL-OAK ENCHANTED STORYBOOK BOOKSHELVES w/ Trailing Pothos!
+    if (AF && AF.buildSculptedIndustrialBookshelf) {
+      [2.85, 6.65].forEach((bz, bsIdx) => {
+        const bsG = AF.buildSculptedIndustrialBookshelf(bsIdx === 0);
+        bsG.position.set(-5.38, 0, bz);
+        bsG.rotation.y = Math.PI / 2; // Faces East into TV Room!
+        worldGroup.add(bsG);
+        addCol(-5.38, bz, 0.30, 0.64);
       });
-      worldGroup.add(bsG);
-      addCol(-5.38, bz, 0.32, 0.64);
-    });
+    }
     if (LS.createGlowSprite) {
       const bHalo = LS.createGlowSprite(0xffd166, 2.0);
-      bHalo.position.set(-4.95, 1.56, 2.85); worldGroup.add(bHalo);
+      bHalo.position.set(-4.95, 1.48, 2.85); worldGroup.add(bHalo);
     }
     for (let s = 0; s < 5; s++) {
       const st = new THREE.Mesh(
@@ -3038,33 +2984,31 @@ window.LailaSalma = window.LailaSalma || {};
       radius: 2.2
     });
 
-    // TV Room Coffee Table & Plush 3-Seat Taupe Sofa facing TV!
-    const tvCt = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.40, 1.32), espressoMat);
-    tvCt.position.set(-2.95, 0.20, 5.15); tvCt.castShadow = true; worldGroup.add(tvCt);
-    [[-2.95, 4.78, 0xff5d8f], [-2.95, 5.48, 0x38bdf8]].forEach(gp => {
-      const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.26), LS.makeToonMat(gp[2]));
-      ctrl.position.set(gp[0], 0.43, gp[1]); worldGroup.add(ctrl);
+    // Glass-Top Mid-Century Coffee Table + Colorful Game Controllers!
+    if (AF && AF.buildGlassCoffeeTable) {
+      const tvCt = AF.buildGlassCoffeeTable();
+      tvCt.position.set(-2.95, 0, 5.15);
+      worldGroup.add(tvCt);
+    }
+    [[-2.95, 4.82, 0xff5d8f], [-2.95, 5.46, 0x38bdf8]].forEach(gp => {
+      const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.24), LS.makeToonMat(gp[2]));
+      ctrl.position.set(gp[0], 0.445, gp[1]); worldGroup.add(ctrl);
     });
-    addCol(-2.95, 5.15, 0.40, 0.68);
+    addCol(-2.95, 5.15, 0.46, 0.68);
 
-    const tvSofaG = new THREE.Group();
-    tvSofaG.position.set(-0.35, 0, 5.35);
-    const tsb = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.42, 2.95), sofaDarkMat);
-    tsb.position.y = 0.21; tsb.castShadow = true; tvSofaG.add(tsb);
-    const tsBk = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.88, 2.95), sofaDarkMat);
-    tsBk.position.set(0.44, 0.46, 0); tvSofaG.add(tsBk);
-    [-0.92, 0, 0.92].forEach(cz => {
-      const sc = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.16, 0.88), sofaTaupeMat);
-      sc.position.set(-0.06, 0.48, cz); tvSofaG.add(sc);
-      const bc = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.88), sofaTaupeMat);
-      bc.position.set(0.24, 0.76, cz); tvSofaG.add(bc);
-    });
-    [-1.42, 1.42].forEach(az => {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.64, 0.20), sofaDarkMat);
-      arm.position.set(0, 0.32, az); tvSofaG.add(arm);
-    });
-    worldGroup.add(tvSofaG);
+    // Cheerful Mustard-Gold 3-Seat Cozy Sofa w/ Sage-Green Knit Throw facing the TV!
+    if (AF && AF.buildMustardCozySofa) {
+      const tvSofaG = AF.buildMustardCozySofa();
+      tvSofaG.position.set(-0.35, 0, 5.35);
+      tvSofaG.rotation.y = -Math.PI / 2;
+      worldGroup.add(tvSofaG);
+    }
     addCol(-0.35, 5.35, 0.54, 1.48);
+
+    if (AF && AF.buildSculptedHouseplant) {
+      const tvSnake = AF.buildSculptedHouseplant('snake');
+      tvSnake.position.set(-0.42, 0, 7.65); worldGroup.add(tvSnake);
+    }
 
     // Wide Sunny South Picture Window in TV Room!
     const vistaTex = (LS.aptFurniture && LS.aptFurniture.createGhibliWindowVistaTex)
