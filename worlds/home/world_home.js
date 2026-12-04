@@ -3120,40 +3120,86 @@ window.LailaSalma = window.LailaSalma || {};
     });
 
     // -----------------------------------------------------------------------
-    // 7. MASTER BEDROOM + PRIVATE ENSUITE (NE: x +5.0..+13.0, z -8.4..-1.6)
-    // Sculpted Walnut Sleigh Bed w/ Tufted Headboard & Draped Duvet, 2 Sculpted
-    // Nightstands w/ Ceramic Lamps, Woven Rug, & Sculpted Ensuite Bathroom!
+    // 7. PARENTS' MASTER BEDROOM + PRIVATE ENSUITE (NE: x +5.0..+13.0, z -8.4..-1.6)
+    // Earthy Ghibli Parents' Suite: Walnut & Olive-Sage Master Bed, 2 Nightstands
+    // w/ Lamps, Open-Center Oak Wardrobe w/ Hanging Clothes & Ivy, 6-Drawer Credenza
+    // Dresser, Tall Vanity Chest w/ Tilt Mirror & Macrame, Leaning Floor Mirror &
+    // Blanket Basket, Reading Armchair + Stump Side Table, Kilim Rug w/ Sleeping Cat,
+    // Potted Rubber Plant, & Private Sculpted Ensuite Bathroom!
     // -----------------------------------------------------------------------
-    const masterRug = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.8, 3.2),
-      LS.makeSurfaceMat(LS.createWovenRugTexture('#8c7a6b', '#5e5046', '#cbb8a3'))
-    );
-    masterRug.rotation.x = -Math.PI / 2;
-    masterRug.position.set(7.95, 0.014, -5.65);
-    masterRug.receiveShadow = true;
-    worldGroup.add(masterRug);
+    if (AF && AF.buildParentsKilimRugWithCat) {
+      const kilimCat = AF.buildParentsKilimRugWithCat();
+      kilimCat.position.set(7.95, 0, -4.35);
+      worldGroup.add(kilimCat);
+    }
 
     if (AF && AF.buildSculptedMasterBed) {
       const mbG = AF.buildSculptedMasterBed();
-      mbG.position.set(7.95, 0, -6.15);
+      mbG.position.set(7.95, 0, -6.92);
       worldGroup.add(mbG);
     }
-    addCol(7.95, -6.15, 1.12, 1.16);
+    addCol(7.95, -6.92, 1.15, 1.15);
 
     // Two Sculpted Walnut Nightstands w/ Lathe-Turned Ceramic Lamps flanking Master Bed!
-    [6.32, 9.58].forEach(nx => {
+    [6.30, 9.60].forEach(nx => {
       if (AF && AF.buildSculptedNightstandWithLamp) {
         const ns = AF.buildSculptedNightstandWithLamp(false);
-        ns.position.set(nx, 0, -7.55);
+        ns.position.set(nx, 0, -7.86);
         worldGroup.add(ns);
       }
-      addCol(nx, -7.55, 0.34, 0.32);
+      addCol(nx, -7.86, 0.34, 0.30);
     });
-    if (AF && AF.buildSculptedHouseplant) {
-      const mbPlant = AF.buildSculptedHouseplant('monstera');
-      mbPlant.position.set(5.55, 0, -7.65);
-      mbPlant.scale.setScalar(0.95);
-      worldGroup.add(mbPlant);
+
+    // NW Corner Lush Potted Rubber Plant!
+    if (AF && AF.buildRubberPlant) {
+      const rub = AF.buildRubberPlant();
+      rub.position.set(5.48, 0, -7.84);
+      worldGroup.add(rub);
+    }
+
+    // West Wall: Open-Center Oak Sliding Wardrobe w/ Hanging Clothes & Cascading Ivy!
+    if (AF && AF.buildParentsWardrobe) {
+      const pWard = AF.buildParentsWardrobe();
+      pWard.position.set(5.46, 0, -5.65);
+      pWard.rotation.y = Math.PI / 2;
+      worldGroup.add(pWard);
+      addCol(5.46, -5.65, 0.34, 0.96);
+    }
+
+    // West Reading Corner (clear of South hallway doorway!): Wooden Armchair + Tree-Stump Side Table!
+    if (AF && AF.buildParentsReadingNook) {
+      const nook = AF.buildParentsReadingNook();
+      nook.position.set(5.68, 0, -3.55);
+      nook.rotation.y = Math.PI * 0.42;
+      worldGroup.add(nook);
+      W.colliders.push({ type: 'circle', x: 5.75, z: -3.55, r: 0.52 });
+    }
+
+    // East Wall (North of Ensuite Doorway): Tall 4-Drawer Vanity Chest w/ Tilt Mirror, Perfumes & Macrame!
+    if (AF && AF.buildParentsVanityChest) {
+      const vChest = AF.buildParentsVanityChest();
+      vChest.position.set(10.36, 0, -5.55);
+      vChest.rotation.y = -Math.PI / 2;
+      worldGroup.add(vChest);
+      addCol(10.36, -5.55, 0.30, 0.58);
+    }
+
+    // South Wall: Wide 6-Drawer Mid-Century Walnut Credenza Dresser w/ Books & Dried-Branch Vase!
+    if (AF && AF.buildParentsCredenzaDresser) {
+      const cred = AF.buildParentsCredenzaDresser();
+      cred.position.set(8.35, 0, -2.06);
+      cred.rotation.y = Math.PI;
+      worldGroup.add(cred);
+      addCol(8.35, -2.06, 0.86, 0.30);
+    }
+
+    // SE Corner: Full-Length Leaning Walnut Floor Mirror + Woven Blanket Basket!
+    if (AF && AF.buildParentsFloorMirrorAndBasket) {
+      const fMir = AF.buildParentsFloorMirrorAndBasket();
+      fMir.position.set(9.92, 0, -2.14);
+      fMir.rotation.y = Math.PI * 0.85;
+      worldGroup.add(fMir);
+      W.colliders.push({ type: 'circle', x: 9.95, z: -2.14, r: 0.38 });
     }
 
     // Private ENSUITE Bathroom (x +10.8..+13.0, z -8.4..-1.6) — All Sculpted!
