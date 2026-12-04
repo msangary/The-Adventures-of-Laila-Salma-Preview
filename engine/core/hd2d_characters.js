@@ -51,7 +51,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.encoding = THREE.sRGBEncoding;
     tex.repeat.set(0.25, 1.0);
     tex.offset.set(0.0, 0.0);
-    tex.needsUpdate = true;
+    if (base.image) tex.needsUpdate = true;
 
     // Ensure cloned texture uploads once base image finishes loading
     if (!base.image) {

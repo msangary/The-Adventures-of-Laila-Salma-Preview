@@ -20,13 +20,11 @@ window.LailaSalma = window.LailaSalma || {};
 
   /**
    * Active .glb character manifest.
-   * Keep entries `null` until real .glb files are placed under `assets/models/`
-   * so the game never issues 404 requests. Once `assets/models/laila.glb` and
-   * `assets/models/salma.glb` are saved, set their paths here to upgrade them
-   * across every world automatically.
+   * Characters with a .glb path upgrade seamlessly to full 3D rigged models across
+   * every world; entries set to `null` remain Animated HD-2D until their .glb is ready.
    */
   LS.GLB_CHARACTER_MANIFEST = {
-    laila: null,
+    laila: 'assets/models/laila.glb',
     salma: null,
     mom: null,
     dad: null,
@@ -73,7 +71,6 @@ window.LailaSalma = window.LailaSalma || {};
       box.getSize(sz);
       if (sz.y > 0.001 && Number.isFinite(sz.y)) return box;
     }
-    // Fallback: measure mesh geometry bounding boxes directly
     const fallback = new THREE.Box3();
     object3D.traverse(node => {
       if (node.isMesh && node.geometry) {
@@ -86,6 +83,278 @@ window.LailaSalma = window.LailaSalma || {};
       }
     });
     return fallback;
+  }
+
+  /**
+   * Anatomically calibrated 60 FPS Mixamo / Humanoid Procedural Bone Animator.
+   * Uses rest-pose world-to-parent-local axis projection so every shoulder, elbow,
+   * thigh, knee, spine, and head bends along exact character-space axes (+X left,
+   * +Y up, +Z forward) on ANY Tripo3D / Mixamo rigged .glb!
+   */
+  function createHumanoidBoneAnimator(model) {
+    const bones = {};
+    const names = {
+      hips: /hips$/i,
+      spine: /spine$/i,
+      spine1: /spine1$/i,
+      spine2: /spine2$/i,
+      neck: /neck$/i,
+      head: /head$/i,
+      lShoulder: /leftshoulder$/i,
+      lArm: /leftarm$/i,
+      lForeArm: /leftforearm$/i,
+      lHand: /lefthand$/i,
+      rShoulder: /rightshoulder$/i,
+      rArm: /rightarm$/i,
+      rForeArm: /rightforearm$/i,
+      rHand: /righthand$/i,
+      lUpLeg: /leftupleg$/i,
+      lLeg: /leftleg$/i,
+      lFoot: /leftfoot$/i,
+      rUpLeg: /rightupleg$/i,
+      rLeg: /rightleg$/i,
+      rFoot: /rightfoot$/i
+    };
+
+    model.updateMatrixWorld(true);
+    const modelInvWorld = new THREE.Quaternion();
+    model.getWorldQuaternion(modelInvWorld).invert();
+
+    const entries = {};
+    model.traverse(node => {
+      if (!node.isBone) return;
+      const cleanName = String(node.name || '').replace(/^mixamorig[:_]?/i, '');
+      Object.keys(names).forEach(key => {
+        if (!entries[key] && names[key].test(cleanName)) {
+          const parentWorldQ = new THREE.Quaternion();
+          if (node.parent) node.parent.getWorldQuaternion(parentWorldQ);
+          // Parent orientation in model-root space
+          const parentInModel = modelInvWorld.clone().multiply(parentWorldQ);
+          const parentInModelInv = parentInModel.clone().invert();
+          entries[key] = {
+            bone: node,
+            restQ: node.quaternion.clone(),
+            restPos: node.position.clone(),
+            parentInModelInv
+          };
+          bones[key] = node;
+        }
+      });
+    });
+
+    if (!entries.hips || !entries.lArm || !entries.rArm || !entries.lUpLeg || !entries.rUpLeg) {
+      return null;
+    }
+
+    const _axis = new THREE.Vector3();
+    const _qStep = new THREE.Quaternion();
+    const _qTotal = new THREE.Quaternion();
+    const _targetQ = new THREE.Quaternion();
+
+    // Rotate bone by sequential character-space (rx, ry, rz) angles around (+X left, +Y up, +Z forward)
+    // and smoothly slerp into place for silky transitions between Idle / Walk / Run / Jump / Sit / Wave!
+    function poseBone(key, rx, ry, rz, lerpAlpha) {
+      const e = entries[key];
+      if (!e) return;
+      _qTotal.identity();
+
+      // Apply Z (roll/arm-lower), then X (pitch/swing), then Y (twist) in model-root space
+      if (rz) {
+        _axis.set(0, 0, 1).applyQuaternion(e.parentInModelInv).normalize();
+        _qStep.setFromAxisAngle(_axis, rz);
+        _qTotal.premultiply(_qStep);
+      }
+      if (rx) {
+        _axis.set(1, 0, 0).applyQuaternion(e.parentInModelInv).normalize();
+        _qStep.setFromAxisAngle(_axis, rx);
+        _qTotal.premultiply(_qStep);
+      }
+      if (ry) {
+        _axis.set(0, 1, 0).applyQuaternion(e.parentInModelInv).normalize();
+        _qStep.setFromAxisAngle(_axis, ry);
+        _qTotal.premultiply(_qStep);
+      }
+
+      _targetQ.copy(_qTotal).multiply(e.restQ);
+      if (lerpAlpha >= 0.999) {
+        e.bone.quaternion.copy(_targetQ);
+      } else {
+        e.bone.quaternion.slerp(_targetQ, lerpAlpha);
+      }
+    }
+
+    let walkPhase = 0;
+    let firstFrame = true;
+
+    return {
+      bones,
+      update(dt, elapsed, stateName, speed) {
+        const safeDt = Math.min(dt || 0.016, 0.05);
+        const t = elapsed !== undefined ? elapsed : performance.now() * 0.001;
+        const alpha = firstFrame ? 1.0 : Math.min(1, safeDt * 12.5);
+        firstFrame = false;
+
+        const isSitChair = stateName === 'chair_sit' || stateName === 'sit';
+        const isSitFloor = stateName === 'floor_sit';
+        const isJump = stateName === 'jump';
+        const isWave = stateName === 'wave';
+        const isBike = stateName === 'bike_pedal';
+        const isMoving = !isSitChair && !isSitFloor && !isJump && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
+        const isRun = isMoving && (speed > 2.9 || stateName === 'run');
+
+        // Natural relaxed arm drop from Tripo/Mixamo 38° A-Pose down toward sides
+        const RELAX_ARM_Z = 0.50; // LeftArm uses -RELAX_ARM_Z, RightArm uses +RELAX_ARM_Z
+
+        // Reset hip height subtly by default
+        let hipDropY = 0;
+        let hipSwayX = 0;
+
+        if (isSitChair) {
+          hipDropY = -0.15;
+          poseBone('hips', 0.04, 0, 0, alpha);
+          poseBone('spine', -0.04, 0, 0, alpha);
+          poseBone('spine1', 0.02 + Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
+          poseBone('spine2', Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
+          poseBone('head', 0.03, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.03, alpha);
+          poseBone('lUpLeg', -1.18, 0.06, 0.04, alpha);
+          poseBone('rUpLeg', -1.18, -0.06, -0.04, alpha);
+          poseBone('lLeg', 1.22, 0, 0, alpha);
+          poseBone('rLeg', 1.22, 0, 0, alpha);
+          poseBone('lArm', -0.34, 0, -RELAX_ARM_Z - 0.05, alpha);
+          poseBone('rArm', -0.34, 0, RELAX_ARM_Z + 0.05, alpha);
+          poseBone('lForeArm', -0.58, 0.28, -0.22, alpha);
+          poseBone('rForeArm', -0.58, -0.28, 0.22, alpha);
+        } else if (isSitFloor) {
+          hipDropY = -0.34;
+          poseBone('hips', -0.06, 0, 0, alpha);
+          poseBone('spine', 0.08, 0, 0, alpha);
+          poseBone('spine1', 0.04, 0, 0, alpha);
+          poseBone('head', 0.05, Math.sin(t * 0.7) * 0.08, 0, alpha);
+          poseBone('lUpLeg', -1.48, 0.42, 0.25, alpha);
+          poseBone('rUpLeg', -1.48, -0.42, -0.25, alpha);
+          poseBone('lLeg', 1.65, 0, 0, alpha);
+          poseBone('rLeg', 1.65, 0, 0, alpha);
+          poseBone('lArm', -0.32, 0, -RELAX_ARM_Z + 0.08, alpha);
+          poseBone('rArm', -0.32, 0, RELAX_ARM_Z - 0.08, alpha);
+          poseBone('lForeArm', -0.48, 0.22, 0, alpha);
+          poseBone('rForeArm', -0.48, -0.22, 0, alpha);
+        } else if (isJump) {
+          hipDropY = 0.03;
+          poseBone('hips', 0.08, 0, 0, alpha);
+          poseBone('spine', -0.06, 0, 0, alpha);
+          poseBone('spine1', -0.04, 0, 0, alpha);
+          poseBone('head', -0.08, 0, 0, alpha);
+          poseBone('lUpLeg', -0.58, 0, 0.05, alpha);
+          poseBone('rUpLeg', -0.32, 0, -0.05, alpha);
+          poseBone('lLeg', 0.85, 0, 0, alpha);
+          poseBone('rLeg', 0.55, 0, 0, alpha);
+          poseBone('lArm', -0.45, 0, 0.55, alpha);
+          poseBone('rArm', -0.45, 0, -0.55, alpha);
+          poseBone('lForeArm', -0.55, 0, 0, alpha);
+          poseBone('rForeArm', -0.55, 0, 0, alpha);
+        } else if (isBike) {
+          walkPhase += safeDt * 8.5;
+          const p = Math.sin(walkPhase);
+          hipDropY = -0.10;
+          poseBone('hips', 0.14, 0, 0, alpha);
+          poseBone('spine', 0.12, 0, 0, alpha);
+          poseBone('head', -0.16, 0, 0, alpha);
+          poseBone('lUpLeg', -0.95 + p * 0.42, 0, 0.08, alpha);
+          poseBone('rUpLeg', -0.95 - p * 0.42, 0, -0.08, alpha);
+          poseBone('lLeg', 0.95 - p * 0.42, 0, 0, alpha);
+          poseBone('rLeg', 0.95 + p * 0.42, 0, 0, alpha);
+          poseBone('lArm', -0.78, 0, -0.35, alpha);
+          poseBone('rArm', -0.78, 0, 0.35, alpha);
+          poseBone('lForeArm', -0.32, 0, 0, alpha);
+          poseBone('rForeArm', -0.32, 0, 0, alpha);
+        } else if (isMoving) {
+          const rate = isRun ? 11.4 : 7.8;
+          walkPhase += safeDt * rate;
+          const s = Math.sin(walkPhase);
+          const c = Math.cos(walkPhase);
+          const strideAmp = isRun ? 0.66 : 0.44;
+          const armAmp = isRun ? 0.72 : 0.42;
+
+          // Natural double-frequency vertical stride bob + subtle hip sway
+          hipDropY = -Math.abs(s) * (isRun ? 0.036 : 0.020) + (isRun ? 0.015 : 0.008);
+          hipSwayX = s * (isRun ? 0.014 : 0.010);
+
+          const leanFwd = isRun ? 0.14 : 0.05;
+          poseBone('hips', leanFwd * 0.5, -s * 0.08, s * 0.035, alpha);
+          poseBone('spine', leanFwd * 0.5, s * 0.07, -s * 0.025, alpha);
+          poseBone('spine1', 0.02, s * 0.06, 0, alpha);
+          poseBone('spine2', 0.0, s * 0.04, 0, alpha);
+          poseBone('head', -leanFwd * 0.7, -s * 0.04, 0, alpha);
+
+          // Articulated human stride: thigh swings forward (-rx), knee bends backward (+rx) during swing phase!
+          const lThigh = -s * strideAmp;
+          const rThigh = s * strideAmp;
+          const lKnee = Math.max(0.06, (-c * 0.55 + 0.42) * (isRun ? 1.15 : 0.78));
+          const rKnee = Math.max(0.06, (c * 0.55 + 0.42) * (isRun ? 1.15 : 0.78));
+
+          poseBone('lUpLeg', lThigh, 0, 0.02, alpha);
+          poseBone('rUpLeg', rThigh, 0, -0.02, alpha);
+          poseBone('lLeg', lKnee, 0, 0, alpha);
+          poseBone('rLeg', rKnee, 0, 0, alpha);
+          poseBone('lFoot', -lKnee * 0.35 + s * 0.16, 0, 0, alpha);
+          poseBone('rFoot', -rKnee * 0.35 - s * 0.16, 0, 0, alpha);
+
+          // Counter-swinging arms with natural bent elbows!
+          const lArmSwing = s * armAmp;
+          const rArmSwing = -s * armAmp;
+          const lElbow = isRun ? (-0.95 - Math.max(0, -s) * 0.35) : (-0.28 - Math.max(0, -s) * 0.32);
+          const rElbow = isRun ? (-0.95 - Math.max(0, s) * 0.35) : (-0.28 - Math.max(0, s) * 0.32);
+
+          poseBone('lShoulder', 0, 0, -0.04, alpha);
+          poseBone('rShoulder', 0, 0, 0.04, alpha);
+          poseBone('lArm', lArmSwing, 0, -RELAX_ARM_Z + (isRun ? 0.08 : 0.04), alpha);
+          poseBone('rArm', rArmSwing, 0, RELAX_ARM_Z - (isRun ? 0.08 : 0.04), alpha);
+          poseBone('lForeArm', lElbow, 0.08, 0, alpha);
+          poseBone('rForeArm', rElbow, -0.08, 0, alpha);
+        } else {
+          // Alive relaxed Studio Ghibli Idle (arms gently lowered from A-Pose, soft breathing & warm head motion)
+          const breath = Math.sin(t * 2.1);
+          const sway = Math.sin(t * 0.85);
+
+          poseBone('hips', 0, sway * 0.02, sway * 0.012, alpha);
+          poseBone('spine', breath * 0.015, -sway * 0.015, -sway * 0.01, alpha);
+          poseBone('spine1', breath * 0.020, 0, 0, alpha);
+          poseBone('spine2', breath * 0.015, 0, 0, alpha);
+          poseBone('neck', -breath * 0.01, Math.sin(t * 0.55) * 0.05, 0, alpha);
+          poseBone('head', -breath * 0.015, Math.sin(t * 0.55) * 0.08, Math.sin(t * 0.72) * 0.035, alpha);
+
+          poseBone('lUpLeg', 0.02, 0.04, 0.02, alpha);
+          poseBone('rUpLeg', -0.02, -0.04, -0.02, alpha);
+          poseBone('lLeg', 0.04, 0, 0, alpha);
+          poseBone('rLeg', 0.04, 0, 0, alpha);
+          poseBone('lFoot', -0.03, 0, 0, alpha);
+          poseBone('rFoot', -0.03, 0, 0, alpha);
+
+          poseBone('lShoulder', 0, 0, -0.05 - breath * 0.012, alpha);
+          poseBone('rShoulder', 0, 0, 0.05 + breath * 0.012, alpha);
+          poseBone('lArm', 0.04 + sway * 0.02, 0, -RELAX_ARM_Z - breath * 0.015, alpha);
+          poseBone('lForeArm', -0.18, 0.06, 0, alpha);
+
+          if (isWave) {
+            poseBone('rShoulder', 0, 0, -0.18, alpha);
+            poseBone('rArm', -0.25, 0, -1.08, alpha);
+            poseBone('rForeArm', -0.22, 0, -1.25 + Math.sin(t * 9.5) * 0.34, alpha);
+            poseBone('head', -0.04, 0.12, -0.06, alpha);
+          } else {
+            poseBone('rArm', 0.04 - sway * 0.02, 0, RELAX_ARM_Z + breath * 0.015, alpha);
+            poseBone('rForeArm', -0.18, -0.06, 0, alpha);
+          }
+        }
+
+        // Apply subtle hip vertical bob & sway cleanly relative to bind rest position
+        const h = entries.hips;
+        h.bone.position.set(
+          h.restPos.x + hipSwayX,
+          h.restPos.y + hipDropY,
+          h.restPos.z
+        );
+      }
+    };
   }
 
   function prepareMaterials(modelRoot, ghibliMatteDefault) {
@@ -123,7 +392,7 @@ window.LailaSalma = window.LailaSalma || {};
         };
         if (mat.map) {
           mat.map.encoding = THREE.sRGBEncoding;
-          mat.map.needsUpdate = true;
+          if (mat.map.image) mat.map.needsUpdate = true;
         }
         records.push(orig);
       });
@@ -134,21 +403,21 @@ window.LailaSalma = window.LailaSalma || {};
         const m = rec.mat;
         if (enabled) {
           // Official "Studio Ghibli × Breath of the Wild Sunlit" Look:
-          // Soft hand-painted matte Ghibli surface (kills plastic glare) + warm bright
-          // sunlit shadow lift + subtle BotW golden rim-glow along hair & shoulders!
-          if (m.roughness !== undefined) m.roughness = Math.max(rec.roughness, 0.86);
+          // Rich hand-painted matte Ghibli surface + gentle warm shadow lift +
+          // subtle golden BotW Fresnel rim-glow along hair & shoulders!
+          if (m.roughness !== undefined) m.roughness = Math.max(rec.roughness, 0.84);
           if (m.metalness !== undefined) m.metalness = Math.min(rec.metalness, 0.03);
-          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.65;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.58;
           if (m.color) m.color.setHex(rec.colorHex);
           if (m.emissive && m.emissive.setHex) {
-            m.emissive.setHex(0x2a1f16);
-            m.emissiveIntensity = 0.14;
+            m.emissive.setHex(0x261b12);
+            m.emissiveIntensity = 0.06;
           }
           if (m.isMeshStandardMaterial && !m.userData._botwRimPatched && typeof m.onBeforeCompile === 'function') {
             m.userData._botwRimPatched = true;
             m.userData._botwRimActive = true;
             m.onBeforeCompile = shader => {
-              shader.uniforms.uBotwRimStrength = { value: m.userData._botwRimActive ? 0.28 : 0.0 };
+              shader.uniforms.uBotwRimStrength = { value: m.userData._botwRimActive ? 0.20 : 0.0 };
               m.userData._botwRimUniform = shader.uniforms.uBotwRimStrength;
               shader.fragmentShader = shader.fragmentShader.replace(
                 '#include <common>',
@@ -156,14 +425,14 @@ window.LailaSalma = window.LailaSalma || {};
               ).replace(
                 '#include <dithering_fragment>',
                 `vec3 botwViewDir = normalize(vViewPosition);
-                float botwRim = pow(1.0 - max(dot(normalize(normal), botwViewDir), 0.0), 2.8);
+                float botwRim = pow(1.0 - max(dot(normalize(normal), botwViewDir), 0.0), 2.9);
                 gl_FragColor.rgb += vec3(1.0, 0.93, 0.72) * botwRim * uBotwRimStrength;
                 #include <dithering_fragment>`
               );
             };
-            m.customProgramCacheKey = () => 'ls_ghibli_botw_sunlit_v1';
+            m.customProgramCacheKey = () => 'ls_ghibli_botw_sunlit_v2';
           }
-          if (m.userData._botwRimUniform) m.userData._botwRimUniform.value = 0.28;
+          if (m.userData._botwRimUniform) m.userData._botwRimUniform.value = 0.20;
           m.userData._botwRimActive = true;
         } else {
           if (m.roughness !== undefined) m.roughness = rec.roughness;
@@ -209,7 +478,6 @@ window.LailaSalma = window.LailaSalma || {};
     modelPivot.add(model);
     group.add(modelPivot);
 
-    // Measure natural unscaled bounding box
     const rawBox = computeModelBounds(model);
     const rawSize = new THREE.Vector3();
     const rawCenter = new THREE.Vector3();
@@ -223,7 +491,6 @@ window.LailaSalma = window.LailaSalma || {};
     function applyNormalization() {
       const s = currentTargetHeight / rawHeight;
       model.scale.setScalar(s);
-      // Center X/Z at 0 and place feet flush on y = 0
       model.position.set(
         -rawCenter.x * s,
         -rawBox.min.y * s,
@@ -233,6 +500,9 @@ window.LailaSalma = window.LailaSalma || {};
     }
     applyNormalization();
 
+    // Detect standard Mixamo / Humanoid skeleton for 60 FPS procedural animation when clips aren't baked!
+    const humanoidAnimator = createHumanoidBoneAnimator(model);
+
     const animations = gltf.animations || [];
     const mixer = animations.length ? new THREE.AnimationMixer(model) : null;
     const clipMap = buildClipStateMap(animations);
@@ -241,6 +511,11 @@ window.LailaSalma = window.LailaSalma || {};
     let currentState = 'idle';
     let manualClipIndex = -1;
     let isGhibliMatte = ghibliMatte;
+
+    const _worldPos = new THREE.Vector3();
+    let lastX = null;
+    let lastZ = null;
+    let smoothSpeed = 0;
 
     function getAction(clip) {
       if (!mixer || !clip) return null;
@@ -279,9 +554,11 @@ window.LailaSalma = window.LailaSalma || {};
       mixer,
       animations,
       clipMap,
+      bones: humanoidAnimator ? humanoidAnimator.bones : null,
       stats: Object.assign({}, matInfo.stats, {
         clipCount: animations.length,
         clipNames: animations.map((c, idx) => c.name || ('Clip ' + (idx + 1))),
+        proceduralHumanoid: Boolean(humanoidAnimator),
         rawHeight: Number(rawHeight.toFixed(3)),
         targetHeight: currentTargetHeight
       }),
@@ -319,20 +596,38 @@ window.LailaSalma = window.LailaSalma || {};
       },
       update(dt, elapsed, moveSpeed) {
         const safeDt = Math.min(dt || 0.016, 0.05);
-        if (mixer) {
-          mixer.update(safeDt);
-        }
-        // Gentle Ghibli procedural motion fallback when testing static/unrigged GLBs
-        // or when a model lacks a dedicated walk/run clip
-        const hasWalkClip = Boolean(clipMap.walk);
-        const speed = moveSpeed !== undefined ? moveSpeed : (
-          currentState === 'run' ? 4.2 : currentState === 'walk' ? 2.4 : 0
-        );
         const t = elapsed !== undefined ? elapsed : performance.now() * 0.001;
 
-        if (!mixer || (manualClipIndex < 0 && !hasWalkClip && speed > 0.15)) {
-          if (speed > 0.15) {
-            const freq = speed > 3.2 ? 12.0 : 8.5;
+        // Measure actual world movement speed automatically if not explicitly provided
+        group.getWorldPosition(_worldPos);
+        let speed = 0;
+        if (moveSpeed !== undefined && moveSpeed !== null) {
+          speed = moveSpeed;
+        } else if (lastX !== null && safeDt > 0.0001) {
+          speed = Math.min(8.0, Math.hypot(_worldPos.x - lastX, _worldPos.z - lastZ) / safeDt);
+        }
+        lastX = _worldPos.x;
+        lastZ = _worldPos.z;
+        smoothSpeed += (speed - smoothSpeed) * Math.min(1, safeDt * 12);
+
+        if (mixer && (manualClipIndex >= 0 || clipMap[currentState])) {
+          mixer.update(safeDt);
+          modelPivot.position.y = 0;
+          modelPivot.rotation.z = 0;
+          modelPivot.rotation.x = 0;
+          modelPivot.scale.set(1, 1, 1);
+        } else if (humanoidAnimator) {
+          // Real 60 FPS articulated Mixamo skeleton animation!
+          humanoidAnimator.update(safeDt, t, currentState, smoothSpeed);
+          modelPivot.position.y = 0;
+          modelPivot.rotation.z = 0;
+          modelPivot.rotation.x = 0;
+          modelPivot.scale.set(1, 1, 1);
+        } else {
+          // Gentle fallback for unrigged static test GLBs
+          const spd = smoothSpeed > 0.15 ? smoothSpeed : (currentState === 'run' ? 4.2 : currentState === 'walk' ? 2.4 : 0);
+          if (spd > 0.15) {
+            const freq = spd > 3.2 ? 12.0 : 8.5;
             modelPivot.position.y = Math.abs(Math.sin(t * freq)) * 0.065;
             modelPivot.rotation.z = Math.sin(t * freq) * 0.045;
             modelPivot.rotation.x = 0.04;
@@ -340,14 +635,8 @@ window.LailaSalma = window.LailaSalma || {};
             modelPivot.position.y = 0;
             modelPivot.rotation.z *= 0.85;
             modelPivot.rotation.x *= 0.85;
-            const breath = 1.0 + Math.sin(t * 2.2) * 0.008;
-            modelPivot.scale.set(1, breath, 1);
+            modelPivot.scale.set(1, 1.0 + Math.sin(t * 2.2) * 0.008, 1);
           }
-        } else {
-          modelPivot.position.y = 0;
-          modelPivot.rotation.z = 0;
-          modelPivot.rotation.x = 0;
-          modelPivot.scale.set(1, 1, 1);
         }
       },
       dispose() {
@@ -367,13 +656,14 @@ window.LailaSalma = window.LailaSalma || {};
       }
     };
 
+    // Pose immediately on first load so character starts in natural relaxed Idle (not stiff A-Pose!)
+    if (humanoidAnimator && !mixer) {
+      humanoidAnimator.update(0.016, 0, 'idle', 0);
+    }
+
     return rig;
   }
 
-  /**
-   * Load a .glb character from either a URL string or an ArrayBuffer / File / Blob.
-   * Returns a Promise resolving to a RigController.
-   */
   LS.loadGLBCharacter = function (source, opts) {
     return new Promise((resolve, reject) => {
       if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
@@ -408,17 +698,16 @@ window.LailaSalma = window.LailaSalma || {};
     });
   };
 
-  /**
-   * Upgrade an existing procedural game character object (from LS.createAnimeCharacter)
-   * with a loaded .glb rig while preserving root transforms, contact shadows, and bubbles.
-   */
   LS.attachGLBRigToCharacter = function (charObj, rig, portraitStyle) {
     if (!charObj || !charObj.root || !rig) return null;
     if (charObj.glbRig && charObj.glbRig.group && charObj.glbRig.group.parent) {
       charObj.glbRig.group.parent.remove(charObj.glbRig.group);
       charObj.glbRig.dispose();
     }
-    // Compensate for root.scale so the GLB renders at its exact calibrated world height
+    if (charObj.hd2dRig && charObj.hd2dRig.group && charObj.hd2dRig.group.parent) {
+      charObj.hd2dRig.group.parent.remove(charObj.hd2dRig.group);
+      charObj.hd2dRig = null;
+    }
     const rootScale = charObj.root.scale.x > 0.01 ? charObj.root.scale.x : 1.0;
     rig.group.scale.setScalar(1.0 / rootScale);
     charObj.root.add(rig.group);
@@ -431,10 +720,6 @@ window.LailaSalma = window.LailaSalma || {};
     return rig;
   };
 
-  /**
-   * Automatically attaches a configured .glb from LS.GLB_CHARACTER_MANIFEST if non-null.
-   * Safe no-op (zero network requests) when manifest entry is null.
-   */
   LS.attachGLBIfConfigured = function (charObj, portraitStyle) {
     if (!charObj || !portraitStyle) return null;
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
@@ -443,14 +728,12 @@ window.LailaSalma = window.LailaSalma || {};
     return LS.loadGLBCharacter(url, { targetHeight, ghibliMatte: true })
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
-        console.warn('[GLB] Falling back to built-in character for', portraitStyle, err);
+        console.warn('[GLB] Falling back to HD-2D character for', portraitStyle, err);
+        if (LS.attachHD2DIfConfigured) LS.attachHD2DIfConfigured(charObj, portraitStyle);
         return null;
       });
   };
 
-  /**
-   * Tick all active in-game GLB character AnimationMixers.
-   */
   LS.updateGLBCharacters = function (dt, elapsed) {
     activeRigs.forEach(rig => {
       if (rig && rig.group && rig.group.parent) {

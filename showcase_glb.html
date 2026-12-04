@@ -101,7 +101,7 @@
       border-radius: 999px; background: #f3e4c4; color: #6e4a19; white-space: nowrap;
     }
 
-    .ref-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 8px; }
+    .ref-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
     .ref-item {
       background: #fff; border: 1.5px solid #e2d2b8; border-radius: 10px;
       padding: 5px; text-align: center;
@@ -335,7 +335,7 @@
             '<span class="height-chip">' + c.meta + '</span>' +
           '</div>' +
           '<div class="ref-grid">' +
-            ['front', 'side', 'back'].map(v =>
+            ['front', 'left', 'right', 'back'].map(v =>
               '<div class="ref-item">' +
                 '<img loading="lazy" src="assets/models/refs/' + c.key + '_' + v + '.png" alt="' + c.name + ' ' + v + ' A-Pose" />' +
                 '<div class="ref-label">' + v.charAt(0).toUpperCase() + v.slice(1) + '</div>' +
@@ -558,24 +558,47 @@
           document.getElementById('stat-rig').textContent = rig.stats.hasSkinnedMesh ? 'Yes (Rigged)' : 'Static';
 
           const autoBtn = document.createElement('button');
-          autoBtn.className = 'clip-chip active'; autoBtn.textContent = '✨ Auto (Idle/Walk)';
+          autoBtn.className = 'clip-chip active'; autoBtn.textContent = '✨ Auto (WASD)';
           autoBtn.onclick = () => {
+            slot.forcedPose = null;
             rig.playState('idle');
             clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
             autoBtn.classList.add('active');
           };
           clipWrap.appendChild(autoBtn);
 
-          rig.stats.clipNames.forEach((cname, idx) => {
-            const btn = document.createElement('button');
-            btn.className = 'clip-chip'; btn.textContent = cname;
-            btn.onclick = () => {
-              rig.playClipByIndex(idx);
-              clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
-              btn.classList.add('active');
-            };
-            clipWrap.appendChild(btn);
-          });
+          if (rig.stats.clipNames.length) {
+            rig.stats.clipNames.forEach((cname, idx) => {
+              const btn = document.createElement('button');
+              btn.className = 'clip-chip'; btn.textContent = cname;
+              btn.onclick = () => {
+                slot.forcedPose = null;
+                rig.playClipByIndex(idx);
+                clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+              };
+              clipWrap.appendChild(btn);
+            });
+          } else if (rig.stats.proceduralHumanoid) {
+            [
+              ['idle', '🧍 Idle'],
+              ['walk', '🚶 Walk'],
+              ['run', '🏃 Run'],
+              ['jump', '🦘 Jump'],
+              ['chair_sit', '🪑 Sit'],
+              ['wave', '👋 Wave']
+            ].forEach(([stateId, label]) => {
+              const btn = document.createElement('button');
+              btn.className = 'clip-chip'; btn.textContent = label;
+              btn.onclick = () => {
+                slot.forcedPose = stateId;
+                rig.playState(stateId);
+                clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+              };
+              clipWrap.appendChild(btn);
+            });
+          }
         } else {
           document.getElementById('stat-tris').textContent = '—';
           document.getElementById('stat-bones').textContent = '—';
@@ -752,11 +775,17 @@
         }
 
         if (active.glbRig) {
-          if (!active.grounded) active.glbRig.playState('jump');
-          else if (moveSpeed > 2.6) active.glbRig.playState('run');
-          else if (moveSpeed > 0.15) active.glbRig.playState('walk');
-          else active.glbRig.playState('idle');
-          active.glbRig.update(dt, elapsed, moveSpeed);
+          if (active.forcedPose && moveSpeed < 0.15 && active.grounded) {
+            active.glbRig.playState(active.forcedPose);
+            active.glbRig.update(dt, elapsed, active.forcedPose === 'run' ? 3.6 : active.forcedPose === 'walk' ? 2.0 : 0);
+          } else {
+            if (moveSpeed > 0.15) active.forcedPose = null;
+            if (!active.grounded) active.glbRig.playState('jump');
+            else if (moveSpeed > 2.6) active.glbRig.playState('run');
+            else if (moveSpeed > 0.15) active.glbRig.playState('walk');
+            else active.glbRig.playState('idle');
+            active.glbRig.update(dt, elapsed, moveSpeed);
+          }
         }
 
         if (active.standee.mesh.visible) {
@@ -786,6 +815,16 @@
 
       refreshInspectorUI();
       animate();
+
+      // Auto-load any .glb already active in LS.GLB_CHARACTER_MANIFEST (e.g., Laila.glb!)
+      if (LS.GLB_CHARACTER_MANIFEST) {
+        Object.keys(LS.GLB_CHARACTER_MANIFEST).forEach(k => {
+          const url = LS.GLB_CHARACTER_MANIFEST[k];
+          if (url && slots[k]) {
+            loadGLBIntoSlot(k, url, url.split('/').pop());
+          }
+        });
+      }
     })();
   </script>
 </body>
