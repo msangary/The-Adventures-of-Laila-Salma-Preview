@@ -33,9 +33,9 @@ window.LailaSalma = window.LailaSalma || {};
     home_apartment: {
       id: 'home_apartment',
       wave: 'home',
-      title: "Sisters' Apartment",
-      subtitle: 'Kitchen • Piano • TV • Bedroom',
-      emoji: '🎹',
+      title: "Laila & Salma's Apartment",
+      subtitle: 'Living Room • Balcony • Kitchen • Twin Bedroom',
+      emoji: '🏡',
       badgeColor: '#e07a5f',
       unlocked: true,
       isInterior: true,
@@ -44,12 +44,12 @@ window.LailaSalma = window.LailaSalma || {};
       collectibleLabel: 'Puppies',
       collectibleEmoji: '🐶',
       collectibleTotal: 5,
-      bounds: { minX: -9.3, maxX: 9.3, minZ: -7.3, maxZ: 7.3 },
-      mapBounds: { minX: -10.2, maxX: 10.2, minZ: -8.2, maxZ: 8.2 },
-      spawn: { x: 0, y: 0, z: 5.4, rotY: Math.PI },
-      arrivalSpawn: { x: 0, y: 0, z: 5.4, rotY: Math.PI },
-      fogNear: 30,
-      fogFar: 85
+      bounds: { minX: -10.65, maxX: 10.65, minZ: -6.95, maxZ: 7.45 },
+      mapBounds: { minX: -11.4, maxX: 11.4, minZ: -7.8, maxZ: 8.2 },
+      spawn: { x: 2.4, y: 0, z: 4.85, rotY: Math.PI },
+      arrivalSpawn: { x: 2.4, y: 0, z: 4.85, rotY: Math.PI },
+      fogNear: 38,
+      fogFar: 110
     },
     tokyo: {
       id: 'tokyo',

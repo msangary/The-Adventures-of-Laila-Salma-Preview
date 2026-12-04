@@ -56,6 +56,7 @@ window.LailaSalma = window.LailaSalma || {};
   LS.activeWorld = null;
   LS.getScene = function () { return scene; };
   LS.getCamera = function () { return camera; };
+  LS.getRenderer = function () { return renderer; };
   LS.getEngineStats = function () {
     return {
       zoneBeacons: zoneBeacons.length,
@@ -661,7 +662,7 @@ window.LailaSalma = window.LailaSalma || {};
     LS.playSFX('door');
     LS.loadWorld(roomId, false);
     const toastMap = {
-      home_apartment: "🏡 Welcome inside Laila & Salma's 4-Room Home Apartment!",
+      home_apartment: "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!",
       safari_tent: "⛺ Welcome inside Laila & Salma's Safari Glamping Tent!",
       kyoto_room: "🏮 Welcome inside Laila & Salma's Kyoto Ryokan Suite!",
       egypt_chamber: '👑 Welcome inside the Golden Pyramid Chamber! Watch for glowing torches & treasure!',
@@ -2785,7 +2786,19 @@ window.LailaSalma = window.LailaSalma || {};
       if (dir.z > 1e-4) safeDist = Math.min(safeDist, (b.maxZ - 0.15 - origin.z) / dir.z);
       else if (dir.z < -1e-4) safeDist = Math.min(safeDist, (b.minZ + 0.15 - origin.z) / dir.z);
       if (dir.y > 1e-4) safeDist = Math.min(safeDist, (4.1 - origin.y) / dir.y);
-      return Math.max(1.4, safeDist);
+      const wallBoxes = LS.activeWorld && LS.activeWorld.camWallBoxes;
+      if (wallBoxes && wallBoxes.length > 0) {
+        camRay.set(origin, dir);
+        for (let i = 0; i < wallBoxes.length; i++) {
+          const box = wallBoxes[i];
+          if (box.containsPoint(origin)) continue;
+          if (camRay.intersectBox(box, camRayHit)) {
+            const hitDist = origin.distanceTo(camRayHit) - 0.28;
+            if (hitDist < safeDist) safeDist = hitDist;
+          }
+        }
+      }
+      return Math.max(1.35, safeDist);
     }
     if (camOccluderBoxes.length > 0) {
       camRay.set(origin, dir);
