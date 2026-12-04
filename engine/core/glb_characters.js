@@ -8,13 +8,13 @@ window.LailaSalma = window.LailaSalma || {};
   LS.GLB_TARGET_HEIGHTS = {
     laila: 1.24,
     salma: 1.04,
-    mom: 1.58,
-    dad: 1.72,
+    mom: 1.54,
+    dad: 1.76,
     gedo_mahmoud: 1.68,
-    nana_omaima: 1.54,
+    nana_omaima: 1.6,
     bibo: 0.99,
     nouzi: 1.22,
-    mai: 1.56,
+    mai: 1.6,
     mostafa: 1.72
   };
 

@@ -2325,7 +2325,7 @@ window.LailaSalma = window.LailaSalma || {};
         pos: new THREE.Vector3(gmX, 0.02, gmZ),
         baseRot: chairPos.rotY,
         seated: true,
-        char: { scale: 0.98, portraitStyle: 'gedo_mahmoud' }
+        char: { scale: 0.95, portraitStyle: 'gedo_mahmoud' }
       },
       {
         name: 'Nana Omaima 🍲💛',
@@ -2333,7 +2333,7 @@ window.LailaSalma = window.LailaSalma || {};
         pos: new THREE.Vector3(4.2, 0, -4.1),
         baseRot: 0,
         waveOnNear: true,
-        char: { scale: 0.90, portraitStyle: 'nana_omaima' }
+        char: { scale: 0.92, portraitStyle: 'nana_omaima' }
       }
     ]);
 

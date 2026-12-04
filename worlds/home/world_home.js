@@ -1557,7 +1557,7 @@ window.LailaSalma = window.LailaSalma || {};
           pos: new THREE.Vector3(24.2, 0, -5.8),
           baseRot: -Math.PI / 2,
           waveOnNear: true,
-          char: { scale: 0.90, portraitStyle: 'nana_omaima' }
+          char: { scale: 0.92, portraitStyle: 'nana_omaima' }
         },
         {
           name: 'Uncle Tariq (Gate)',
@@ -2392,7 +2392,7 @@ window.LailaSalma = window.LailaSalma || {};
         baseRot: 0.48,
         seated: true,
         char: {
-          scale: 0.93,
+          scale: 0.88,
           portraitStyle: 'mom',
           topColor: 0xeba0ab,
           bottomColor: 0x3d5a80,

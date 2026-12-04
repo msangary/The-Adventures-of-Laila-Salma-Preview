@@ -16,13 +16,13 @@ window.LailaSalma = window.LailaSalma || {};
   LS.HD2D_CHARACTER_CONFIG = {
     laila:        { strip: 'assets/ghibli_showcase/hd2d/laila_strip.png',        height: 1.24, ready: true },
     salma:        { strip: 'assets/ghibli_showcase/hd2d/salma_strip.png',        height: 1.04, ready: true },
-    mom:          { strip: 'assets/ghibli_showcase/hd2d/mom_strip.png',          height: 1.58, ready: true },
-    dad:          { strip: 'assets/ghibli_showcase/hd2d/dad_strip.png',          height: 1.72, ready: true },
+    mom:          { strip: 'assets/ghibli_showcase/hd2d/mom_strip.png',          height: 1.54, ready: true },
+    dad:          { strip: 'assets/ghibli_showcase/hd2d/dad_strip.png',          height: 1.76, ready: true },
     gedo_mahmoud: { strip: 'assets/ghibli_showcase/hd2d/gedo_mahmoud_strip.png', height: 1.68, ready: true },
-    nana_omaima:  { strip: 'assets/ghibli_showcase/hd2d/nana_omaima_strip.png',  height: 1.54, ready: true },
+    nana_omaima:  { strip: 'assets/ghibli_showcase/hd2d/nana_omaima_strip.png',  height: 1.6,  ready: true },
     bibo:         { strip: 'assets/ghibli_showcase/hd2d/bibo_strip.png',         height: 0.99, ready: true },
     nouzi:        { strip: 'assets/ghibli_showcase/hd2d/nouzi_strip.png',        height: 1.22, ready: true },
-    mai:          { strip: 'assets/ghibli_showcase/hd2d/mai_strip.png',          height: 1.56, ready: true },
+    mai:          { strip: 'assets/ghibli_showcase/hd2d/mai_strip.png',          height: 1.6,  ready: true },
     mostafa:      { strip: 'assets/ghibli_showcase/hd2d/mostafa_strip.png',      height: 1.72, ready: true }
   };
 

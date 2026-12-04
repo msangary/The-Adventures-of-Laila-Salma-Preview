@@ -2382,14 +2382,14 @@ window.LailaSalma = window.LailaSalma || {};
       face: { eyeColor: '#3b2416', eyeHighlight: '#8c5834', eyeScale: 1.08, lashStyle: 'graceful', mouthStyle: 'sweet_small' }
     },
     mom: {
-      scale: 0.90, headR: 0.194, isChild: false, skinHex: 0xf3d0b0,
+      scale: 0.88, headR: 0.194, isChild: false, skinHex: 0xf3d0b0,
       hairPalette: ['#151418', '#2a2830', '#484552'], browColor: '#221f22',
       topHex: 0xefa2ae, bottomHex: 0x3b587e, shoeHex: 0x8b4c56,
       sleeves: 'long_cuff', bottomType: 'skirt', collar: 'button_v', necklace: 'silver_medallion', torsoW: 0.98,
       face: { eyeColor: '#342016', eyeHighlight: '#7c4d30', eyeScale: 0.88, lashStyle: 'graceful', mouthStyle: 'gentle' }
     },
     dad: {
-      scale: 0.97, headR: 0.194, isChild: false, skinHex: 0xf0cca9,
+      scale: 1.00, headR: 0.194, isChild: false, skinHex: 0xf0cca9,
       hairPalette: ['#1c1b1f', '#323038', '#4f4d57'], browColor: '#242124',
       topHex: 0xf0ece3, bottomHex: 0x2b3b4e, shoeHex: 0x4c3426,
       sleeves: 'long_cuff', bottomType: 'pants', collar: 'button_v', torsoW: 1.08,
@@ -2403,7 +2403,7 @@ window.LailaSalma = window.LailaSalma || {};
       face: { eyeColor: '#412e20', eyeHighlight: '#856244', eyeScale: 0.84, lashStyle: 'soft', elder: true, glasses: 'rect_thin', mouthStyle: 'gentle' }
     },
     nana_omaima: {
-      scale: 0.88, headR: 0.192, isChild: false, skinHex: 0xf1ceb0,
+      scale: 0.92, headR: 0.192, isChild: false, skinHex: 0xf1ceb0,
       hairPalette: ['#e6e2da', '#f3f0e8', '#ffffff'], browColor: '#5c4d45',
       topHex: 0xc93c32, shirtHex: 0x2d2c30, bottomHex: 0x2e333c, shoeHex: 0x46322d,
       sleeves: 'long_cuff', bottomType: 'skirt', collar: 'blazer', torsoW: 0.98,
@@ -2424,7 +2424,7 @@ window.LailaSalma = window.LailaSalma || {};
       face: { eyeColor: '#3b2416', eyeHighlight: '#8a5632', eyeScale: 1.02, lashStyle: 'graceful', glasses: 'round_burgundy', mouthStyle: 'gentle' }
     },
     mai: {
-      scale: 0.89, headR: 0.194, isChild: false, skinHex: 0xf4d2b6,
+      scale: 0.92, headR: 0.194, isChild: false, skinHex: 0xf4d2b6,
       hairPalette: ['#3b2418', '#5d3b29', '#8a5b40'], browColor: '#4c3020',
       topHex: 0xb83c34, bottomHex: 0xa2302a, shoeHex: 0x6b453a,
       sleeves: 'sleeveless', bottomType: 'skirt', pleatedTop: true, torsoW: 0.94,
