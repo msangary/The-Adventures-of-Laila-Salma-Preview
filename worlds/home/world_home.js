@@ -2960,114 +2960,124 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 9. BEDROOM 2 — LAILA & SALMA'S TWIN BEDROOM (SE: x +3.4..+12.4, z +1.2..+8.6)
-    // Open Double Walnut Wardrobe on North wall, TWO Side-by-Side Twin Beds w/
-    // Navy Throws & Nightstand Lamp between them, Study/Computer Desk & Chair
-    // on West wall, Toy Shelf & Spinning Magic World Globe!
+    // Sculpted Studio Ghibli Bespoke Furniture (zero cubes!):
+    //  - Two Matching Two-Tone Natural Oak & Taupe-Grey Wardrobes (North Wall)
+    //  - Salma's Slatted-Headboard Oak Twin Bed w/ Patchwork Quilt, Rainbow
+    //    Fringed Throw & Floppy-Eared Plush Bunny!
+    //  - Laila's Low-Profile Oak Platform Bed w/ Rumpled Cream Duvet & Pillows!
+    //  - Hairpin-Leg Laptop Study Desk & Tufted Cushioned Oak Chair (West Wall)
+    //  - Creative iMac Desktop Computer Desk w/ Sticky Notes & Cat Sketches!
+    //  - Cozy Oak Craft Side Table & Sage-Green Upholstered Chair!
+    //  - Sculpted Oak Toy Cubby Shelf w/ Woven Baskets & Pleated Window Curtains!
     // -----------------------------------------------------------------------
-    // Open Double Walnut Wardrobe/Closet with Hanging Clothes (North Wall — exact blueprint!)
-    const wardG = new THREE.Group();
-    wardG.position.set(5.95, 0, 1.62);
-    const wBox = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.38, 0.62), espressoMat);
-    wBox.position.y = 1.19; wBox.castShadow = true; wardG.add(wBox);
-    const wDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.28, 0.58), walnutMat);
-    wDiv.position.y = 1.18; wardG.add(wDiv);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.38, 6), steelMat);
-    rod.rotation.z = Math.PI / 2; rod.position.set(0, 1.98, 0.08); wardG.add(rod);
-    const hangCols = [0xff8fab, 0xffd166, 0x72c8f5, 0xfff3d6, 0xb5e48c, 0xc8645c, 0x457b9d, 0xf4a261];
-    for (let h = 0; h < 8; h++) {
-      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.86, 0.36), LS.makeToonMat(hangCols[h]));
-      cloth.position.set(-0.98 + h * 0.28, 1.50, 0.14); wardG.add(cloth);
-    }
-    worldGroup.add(wardG);
-    addCol(5.95, 1.62, 1.30, 0.34);
+    const F = LS.aptFurniture;
 
-    // TWO SIDE-BY-SIDE TWIN BEDS WITH NIGHTSTAND & GLOWING LAMP BETWEEN THEM (exact blueprint!)
-    function addBlueprintTwinBed(x, z, plushHex, isBunny) {
-      const bg = new THREE.Group();
-      bg.position.set(x, 0, z);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.40, 2.15), walnutMat);
-      frame.position.y = 0.20; frame.castShadow = true; bg.add(frame);
-      const headb = new THREE.Mesh(new THREE.BoxGeometry(1.44, 1.08, 0.14), espressoMat);
-      headb.position.set(0, 0.54, -1.04); bg.add(headb);
-      const quilt = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.26, 1.64), pillowCreamMat);
-      quilt.position.set(0, 0.47, 0.18); bg.add(quilt);
-      const navyThrow = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.28, 0.62), pillowNavyMat);
-      navyThrow.position.set(0, 0.48, 0.66); bg.add(navyThrow);
-      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.18, 0.42), LS.makeToonMat(0xfffdf8));
-      pillow.position.set(0, 0.54, -0.74); bg.add(pillow);
-      const navyPil = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.24), pillowNavyMat);
-      navyPil.position.set(0, 0.58, -0.46); bg.add(navyPil);
-      // Cute plushie sitting on pillow!
-      const pl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 7), LS.makeToonMat(plushHex));
-      pl.position.set(0.28, 0.68, -0.68); bg.add(pl);
-      const plH = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 7), LS.makeToonMat(plushHex));
-      plH.position.set(0.28, 0.83, -0.68); bg.add(plH);
-      [-0.045, 0.045].forEach(ex => {
-        const ear = new THREE.Mesh(isBunny ? new THREE.CylinderGeometry(0.024, 0.028, 0.13, 6) : new THREE.ConeGeometry(0.036, 0.075, 4), LS.makeToonMat(plushHex));
-        ear.position.set(0.28 + ex, isBunny ? 0.95 : 0.91, -0.68); bg.add(ear);
-      });
-      worldGroup.add(bg);
-      addCol(x, z, 0.72, 1.10);
-    }
-    addBlueprintTwinBed(8.85, 3.65, 0xf4a261, false);  // Laila's Twin Bed
-    addBlueprintTwinBed(11.30, 3.65, 0xfff0f5, true);  // Salma's Twin Bed
+    // Cozy Woven Pastel Area Rug tying together the sleeping & craft spaces
+    const b2Rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 3.0),
+      LS.makeSurfaceMat(LS.createWovenRugTexture('#e6d9c8', '#d3c1aa', '#b49e84'))
+    );
+    b2Rug.rotation.x = -Math.PI / 2;
+    b2Rug.position.set(8.65, 0.014, 4.95);
+    b2Rug.receiveShadow = true;
+    worldGroup.add(b2Rug);
 
-    // Nightstand + Warm Glowing Lamp right between Laila & Salma's Twin Beds!
-    const bNs = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.54, 0.52), espressoMat);
-    bNs.position.set(10.08, 0.27, 2.85); worldGroup.add(bNs);
-    const bLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.26, 10), LS.makeEmissiveMat(0xfff5dc, 0xffd170, 0.88));
-    bLamp.position.set(10.08, 0.76, 2.85); worldGroup.add(bLamp);
+    // TWO MATCHING TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBES (North Wall!)
+    if (F && F.buildTwoToneWardrobe) {
+      const wardL = F.buildTwoToneWardrobe(false);
+      wardL.position.set(5.10, 0, 1.66);
+      worldGroup.add(wardL);
+      const wardR = F.buildTwoToneWardrobe(true);
+      wardR.position.set(6.36, 0, 1.66);
+      worldGroup.add(wardR);
+      addCol(5.73, 1.66, 1.24, 0.36);
+    }
+
+    // SALMA'S SLATTED OAK TWIN BED (Patchwork Quilt, Rainbow Throw & Plush Bunny!)
+    if (F && F.buildSalmaSlattedBed) {
+      const salmaBed = F.buildSalmaSlattedBed();
+      salmaBed.position.set(8.92, 0, 2.66);
+      worldGroup.add(salmaBed);
+      addCol(8.92, 2.66, 0.72, 1.10);
+    }
+
+    // LAILA'S MODERN LOW-PROFILE OAK TWIN BED (Rumpled Cream Duvet & Stacked Pillows!)
+    if (F && F.buildLailaPlatformBed) {
+      const lailaBed = F.buildLailaPlatformBed();
+      lailaBed.position.set(11.30, 0, 2.66);
+      worldGroup.add(lailaBed);
+      addCol(11.30, 2.66, 0.72, 1.10);
+    }
+
+    // Warm Oak Nightstand + Glowing Lamp right between Laila & Salma's Twin Beds!
+    const bNs = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.48), warmWoodMat);
+    bNs.position.set(10.12, 0.24, 1.98); bNs.castShadow = true; worldGroup.add(bNs);
+    const bLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.18, 12), LS.makeToonMat(0xd6c3ab));
+    bLampBase.position.set(10.12, 0.57, 1.98); worldGroup.add(bLampBase);
+    const bLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.17, 0.24, 12), LS.makeEmissiveMat(0xfff6df, 0xffd275, 0.88));
+    bLamp.position.set(10.12, 0.76, 1.98); worldGroup.add(bLamp);
     if (LS.createGlowSprite) {
       const blh = LS.createGlowSprite(0xffd28a, 1.2);
-      blh.position.set(10.08, 0.76, 2.85); worldGroup.add(blh);
+      blh.position.set(10.12, 0.76, 1.98); worldGroup.add(blh);
     }
-    addCol(10.08, 2.85, 0.32, 0.30);
+    addCol(10.12, 1.98, 0.30, 0.28);
 
-    // Study & Computer/Art Desk + Swivel Chair along West Wall of Bedroom 2 (exact blueprint!)
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.74, 1.95), walnutMat);
-    desk.position.set(4.02, 0.37, 6.25); desk.castShadow = true; worldGroup.add(desk);
-    const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.74), ironMat);
-    monitor.position.set(3.82, 1.06, 6.25); worldGroup.add(monitor);
-    const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), ironMat);
-    monStand.position.set(3.82, 0.82, 6.25); worldGroup.add(monStand);
-    const keyb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.44), ironMat);
-    keyb.position.set(4.14, 0.76, 6.25); worldGroup.add(keyb);
-    const dChairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.48), ironMat);
-    dChairSeat.position.set(4.82, 0.44, 6.25); worldGroup.add(dChairSeat);
-    const dChairBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.46), ironMat);
-    dChairBack.position.set(5.04, 0.74, 6.25); worldGroup.add(dChairBack);
-    const dChairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.22, 0.42, 8), ironMat);
-    dChairBase.position.set(4.82, 0.21, 6.25); worldGroup.add(dChairBase);
-    addCol(4.25, 6.25, 0.72, 1.02);
+    // HAIRPIN-LEG LAPTOP STUDY DESK & CUSHIONED OAK CHAIR (West Wall, North Study Spot!)
+    if (F && F.buildHairpinLaptopDesk) {
+      const lapDesk = F.buildHairpinLaptopDesk();
+      lapDesk.position.set(4.02, 0, 5.05);
+      lapDesk.rotation.y = Math.PI / 2;
+      worldGroup.add(lapDesk);
+      addCol(4.24, 5.05, 0.68, 0.80);
+    }
 
-    // Sunny South Bedroom 2 Picture Window & Framed Sisters' Portraits!
+    // CREATIVE DESKTOP COMPUTER DESK & STICKY-NOTE STATION (West Wall, South Study Spot!)
+    if (F && F.buildCreativeDesktopDesk) {
+      const compDesk = F.buildCreativeDesktopDesk();
+      compDesk.position.set(4.02, 0, 7.22);
+      compDesk.rotation.y = Math.PI / 2;
+      worldGroup.add(compDesk);
+      addCol(4.08, 7.22, 0.48, 0.80);
+    }
+
+    // COZY OAK CRAFT SIDE TABLE & SAGE-GREEN UPHOLSTERED CHAIR (Center-South Study Nook!)
+    if (F && F.buildCraftTableAndSageChair) {
+      const craftSet = F.buildCraftTableAndSageChair();
+      craftSet.position.set(6.95, 0, 5.45);
+      craftSet.rotation.y = -0.18;
+      worldGroup.add(craftSet);
+      addCol(6.95, 5.45, 0.78, 0.42);
+    }
+
+    // Sunny South Bedroom 2 Picture Window + Soft Pleated Linen Curtains & Framed Portraits!
     const b2Win = createDetailedWindow(2.65, 1.75, vistaMat, espressoMat, null);
-    b2Win.position.set(6.25, 2.25, 8.44); b2Win.rotation.y = Math.PI; worldGroup.add(b2Win);
+    b2Win.position.set(6.65, 2.25, 8.44); b2Win.rotation.y = Math.PI; worldGroup.add(b2Win);
+    if (F && F.buildPleatedCurtains) {
+      const curtains = F.buildPleatedCurtains(2.65, 3.05, 0xd8c3a8);
+      curtains.position.set(6.65, 1.65, 8.26);
+      worldGroup.add(curtains);
+    }
     addPortraitFrame(12.24, 2.22, 3.65, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/laila_card.jpg');
     addPortraitFrame(12.24, 2.22, 5.15, -Math.PI / 2, 0.82, 0.96, 'assets/ghibli_showcase/portraits/salma_card.jpg');
 
-    // TOY SHELF & STICKER ALBUM (South-East Bedroom 2 Wall — matching blueprint console!)
-    const penCols = [0xff8fab, 0xffd166, 0x72c8f5, 0xb5e48c, 0xc77dff];
-    const toyShelf = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.05, 0.52), walnutMat);
-    toyShelf.position.set(10.65, 0.525, 8.12); toyShelf.castShadow = true; worldGroup.add(toyShelf);
-    [9.95, 10.65, 11.35].forEach((tx, ti) => {
-      const toy = new THREE.Mesh(
-        ti % 2 === 0 ? new THREE.SphereGeometry(0.15, 8, 6) : new THREE.BoxGeometry(0.24, 0.28, 0.20),
-        LS.makeToonMat(penCols[ti])
-      );
-      toy.position.set(tx, 1.20, 8.12); worldGroup.add(toy);
-    });
-    addCol(10.65, 8.12, 1.08, 0.30);
+    // SCULPTED OAK TOY CUBBY SHELF & STICKER ALBUM (South-East Bedroom 2 Wall!)
+    if (F && F.buildSculptedToyCubby) {
+      const toyCubby = F.buildSculptedToyCubby();
+      toyCubby.position.set(10.85, 0, 8.12);
+      toyCubby.rotation.y = Math.PI;
+      worldGroup.add(toyCubby);
+    }
+    addCol(10.85, 8.12, 1.08, 0.30);
     W.zones.push({
       id: 'toy_shelf_view',
       label: 'View Toy Shelf & Sticker Album 🎁',
-      pos: new THREE.Vector3(10.65, 0, 6.95),
+      pos: new THREE.Vector3(10.85, 0, 6.95),
       radius: 2.0
     });
 
     // GLOWING SPINNING 3D MAGIC WORLD GLOBE + ORBITING GOLDEN STARS (Bedroom 2 Spotlight!)
     const globeStandG = new THREE.Group();
-    globeStandG.position.set(7.65, 0, 7.25);
+    globeStandG.position.set(9.10, 0, 7.25);
     const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.14, 14), espressoMat);
     pedBase.position.y = 0.07; globeStandG.add(pedBase);
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.80, 12), walnutMat);
@@ -3105,11 +3115,11 @@ window.LailaSalma = window.LailaSalma || {};
     worldGroup.add(globeStandG);
     W.magicGlobe = globeMesh;
     W.globeRing = brassRing;
-    W.colliders.push({ type: 'circle', x: 7.65, z: 7.25, r: 0.44 });
+    W.colliders.push({ type: 'circle', x: 9.10, z: 7.25, r: 0.44 });
     W.zones.push({
       id: 'magic_globe',
       label: 'Spin the Magic World Globe 🌍✨',
-      pos: new THREE.Vector3(7.65, 0, 6.05),
+      pos: new THREE.Vector3(9.10, 0, 6.05),
       radius: 2.1
     });
 
