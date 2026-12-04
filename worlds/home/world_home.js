@@ -2178,12 +2178,12 @@ window.LailaSalma = window.LailaSalma || {};
       }
 
       if (!cfg.noCollider) {
-        addCol(cx, cz, w * 0.5 + 0.14, d * 0.5 + 0.14);
+        addCol(cx, cz, horiz ? w * 0.5 : (t * 0.5 + 0.04), horiz ? (t * 0.5 + 0.04) : d * 0.5);
       }
-      if (!cfg.noCamBlock && h >= 2.2) {
+      if (!cfg.noCamBlock && h >= 2.2 && len >= 1.35) {
         W.camWallBoxes.push(new THREE.Box3(
-          new THREE.Vector3(cx - w * 0.5 - 0.08, 0, cz - d * 0.5 - 0.08),
-          new THREE.Vector3(cx + w * 0.5 + 0.08, h, cz + d * 0.5 + 0.08)
+          new THREE.Vector3(cx - w * 0.5 - 0.04, 0, cz - d * 0.5 - 0.04),
+          new THREE.Vector3(cx + w * 0.5 + 0.04, h, cz + d * 0.5 + 0.04)
         ));
       }
       return mesh;
@@ -2531,7 +2531,7 @@ window.LailaSalma = window.LailaSalma || {};
     const throwBlanket = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.34, 0.54), LS.makeToonMat(0xc96f4d));
     throwBlanket.position.set(0.18, 0.52, 1.24); sofaG.add(throwBlanket);
     worldGroup.add(sofaG);
-    addCol(-3.62, -1.25, 0.64, 1.54);
+    addCol(-3.62, -1.25, 0.54, 1.44);
 
     // Side Table + Warm Glowing Table Lamp beside Sofa (NW corner of Living Room)
     const sideTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.64, 12), oakMat);
@@ -2540,7 +2540,7 @@ window.LailaSalma = window.LailaSalma || {};
     lampBase.position.set(-3.75, 0.78, -3.0); worldGroup.add(lampBase);
     const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.28, 12), LS.makeEmissiveMat(0xfff5dc, 0xffd680, 0.72));
     lampShade.position.set(-3.75, 1.05, -3.0); worldGroup.add(lampShade);
-    addCol(-3.75, -3.0, 0.38, 0.38);
+    W.colliders.push({ type: 'circle', x: -3.75, z: -3.0, r: 0.34 });
 
     // REAL FRAMED STUDIO GHIBLI FAMILY PORTRAIT GALLERY WALL ABOVE SOFA!
     addPortraitFrame(-4.24, 2.38, -1.25, Math.PI / 2, 0.88, 1.04, 'assets/ghibli_showcase/portraits/laila_card.jpg');
@@ -2551,17 +2551,17 @@ window.LailaSalma = window.LailaSalma || {};
 
     // WOODEN COFFEE TABLE centered on Burgundy Rug (Teapot, Steaming Mugs, Tray & Books!)
     const ctG = new THREE.Group();
-    ctG.position.set(-1.55, 0, -1.25);
-    const ctTop = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 1.56), warmWoodMat);
+    ctG.position.set(-1.15, 0, -1.25);
+    const ctTop = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.08, 1.46), warmWoodMat);
     ctTop.position.y = 0.46; ctTop.castShadow = true; ctG.add(ctTop);
-    const ctShelf = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 1.38), oakMat);
+    const ctShelf = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.04, 1.28), oakMat);
     ctShelf.position.y = 0.18; ctG.add(ctShelf);
-    [[-0.38, -0.68], [0.38, -0.68], [-0.38, 0.68], [0.38, 0.68]].forEach(lp => {
+    [[-0.35, -0.64], [0.35, -0.64], [-0.35, 0.64], [0.35, 0.64]].forEach(lp => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.44, 0.07), darkOakMat);
       leg.position.set(lp[0], 0.22, lp[1]); ctG.add(leg);
     });
     // Serving tray, teapot, 2 steaming mugs, & stacked coffee-table art books
-    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 0.66), creamTrimMat);
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.64), creamTrimMat);
     tray.position.set(0.0, 0.51, -0.18); ctG.add(tray);
     const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), LS.makeToonMat(0xd96f4d));
     teapot.position.set(-0.08, 0.62, -0.22); ctG.add(teapot);
@@ -2572,7 +2572,7 @@ window.LailaSalma = window.LailaSalma || {};
       const cof = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), LS.makeToonMat(0x4a2c1d));
       cof.position.set(m[0], 0.64, m[1]); ctG.add(cof);
       const steam = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), LS.makeToonMat(0xffffff, { transparent: true, opacity: 0.46 }));
-      steam.position.set(-1.55 + m[0], 0.78, -1.25 + m[1]);
+      steam.position.set(-1.15 + m[0], 0.78, -1.25 + m[1]);
       steam.userData = { baseY: 0.78, phase: idx * 2.1 };
       worldGroup.add(steam);
       W.coffeeSteams.push(steam);
@@ -2580,7 +2580,7 @@ window.LailaSalma = window.LailaSalma || {};
     const ctBook = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.42), LS.makeToonMat(0x3a6b8c));
     ctBook.position.set(-0.04, 0.53, 0.42); ctBook.rotation.y = 0.18; ctG.add(ctBook);
     worldGroup.add(ctG);
-    addCol(-1.55, -1.25, 0.55, 0.86);
+    addCol(-1.15, -1.25, 0.45, 0.74);
 
     // MOM & DAD SEATED COMFORTABLY TOGETHER ON THE LIVING ROOM SOFA!
     LS.spawnWorldNPCs(worldGroup, [
@@ -2788,7 +2788,7 @@ window.LailaSalma = window.LailaSalma || {};
     tvScreen.rotation.y = Math.PI; // Faces North into Living Room!
     tvScreen.position.set(-0.2, 1.56, 3.08);
     worldGroup.add(tvScreen);
-    addCol(-0.2, 2.94, 1.34, 0.44);
+    addCol(-0.2, 3.00, 1.15, 0.34);
     W.zones.push({
       id: 'home_tv_room',
       label: 'Watch Cozy TV or Play Video Games 📺🎮',
@@ -2830,23 +2830,23 @@ window.LailaSalma = window.LailaSalma || {};
     });
     // Cozy Wicker Bistro Table & Chair on West Balcony nook
     const bTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.40, 0.06, 14), warmWoodMat);
-    bTbl.position.set(-2.95, 0.68, -5.25); worldGroup.add(bTbl);
+    bTbl.position.set(-3.05, 0.68, -5.25); worldGroup.add(bTbl);
     const bStem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.66, 8), ironMat);
-    bStem.position.set(-2.95, 0.34, -5.25); worldGroup.add(bStem);
-    addCol(-2.95, -5.25, 0.46, 0.46);
+    bStem.position.set(-3.05, 0.34, -5.25); worldGroup.add(bStem);
+    W.colliders.push({ type: 'circle', x: -3.05, z: -5.25, r: 0.40 });
 
     // -----------------------------------------------------------------------
     // ROOM 4: KITCHEN & COZY DINING AREA (East Wing: x +4.6..+11.0, z -3.4..+5.6)
     // + Sunlit Kitchen Terrace (x +4.6..+11.0, z -7.0..-3.4)
     // -----------------------------------------------------------------------
-    // Square Wooden Dining Table + 4 Spindle-Back Chairs (x = +6.85, z = +0.55)
+    // Square Wooden Dining Table + 4 Spindle-Back Chairs (x = +6.95, z = +0.25)
     const dTblG = new THREE.Group();
-    dTblG.position.set(6.85, 0, 0.55);
-    const dtTop = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 1.56), warmWoodMat);
+    dTblG.position.set(6.95, 0, 0.25);
+    const dtTop = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 1.36), warmWoodMat);
     dtTop.position.y = 0.76; dtTop.castShadow = true; dTblG.add(dtTop);
-    const dtRunner = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 1.58), creamTrimMat);
+    const dtRunner = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 1.38), creamTrimMat);
     dtRunner.position.y = 0.805; dTblG.add(dtRunner);
-    [[-0.66, -0.66], [0.66, -0.66], [-0.66, 0.66], [0.66, 0.66]].forEach(lp => {
+    [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]].forEach(lp => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.74, 0.08), darkOakMat);
       leg.position.set(lp[0], 0.37, lp[1]); dTblG.add(leg);
     });
@@ -2858,23 +2858,23 @@ window.LailaSalma = window.LailaSalma || {};
       f.position.set(fr[0], 0.89, fr[1]); dTblG.add(f);
     });
     const dPot = new THREE.Mesh(new THREE.SphereGeometry(0.10, 9, 8), LS.makeToonMat(0x4cc9f0));
-    dPot.position.set(0.32, 0.88, -0.26); dTblG.add(dPot);
-    // 4 Wooden Dining Chairs tucked around all 4 sides!
-    [[0, -0.96, 0], [0, 0.96, Math.PI], [-0.96, 0, Math.PI / 2], [0.96, 0, -Math.PI / 2]].forEach(ch => {
+    dPot.position.set(0.30, 0.88, -0.24); dTblG.add(dPot);
+    // 4 Wooden Dining Chairs neatly tucked around all 4 sides!
+    [[0, -0.78, 0], [0, 0.78, Math.PI], [-0.78, 0, Math.PI / 2], [0.78, 0, -Math.PI / 2]].forEach(ch => {
       const cg = new THREE.Group();
       cg.position.set(ch[0], 0, ch[1]); cg.rotation.y = ch[2];
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.46), oakMat);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.42), oakMat);
       seat.position.y = 0.46; cg.add(seat);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 0.06), oakMat);
-      back.position.set(0, 0.72, -0.20); cg.add(back);
-      [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].forEach(lp => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.45, 6), darkOakMat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.06), oakMat);
+      back.position.set(0, 0.72, -0.18); cg.add(back);
+      [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]].forEach(lp => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.02, 0.45, 6), darkOakMat);
         leg.position.set(lp[0], 0.225, lp[1]); cg.add(leg);
       });
       dTblG.add(cg);
     });
     worldGroup.add(dTblG);
-    addCol(6.85, 0.55, 1.15, 1.15);
+    addCol(6.95, 0.25, 0.86, 0.86);
 
     // Kitchen Wall Chalkboard & Framed Postcard on West Kitchen Wall (above dining area)
     const kitchenSign = new THREE.Mesh(
@@ -3128,29 +3128,29 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(pen);
     }
 
-    // POPULATED 3D TOY SHELF & STICKER ALBUM (South Bedroom Wall, x = -6.65, z = +5.38)
-    const toyShelf = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.98, 0.52), oakMat);
-    toyShelf.position.set(-6.65, 0.99, 5.38); toyShelf.castShadow = true; worldGroup.add(toyShelf);
+    // POPULATED 3D TOY SHELF & STICKER ALBUM (South Bedroom Wall, x = -7.35, z = +5.42)
+    const toyShelf = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.98, 0.48), oakMat);
+    toyShelf.position.set(-7.35, 0.99, 5.42); toyShelf.castShadow = true; worldGroup.add(toyShelf);
     [0.58, 1.15, 1.70].forEach((sy, si) => {
-      [-7.28, -6.65, -6.02].forEach((tx, ti) => {
+      [-7.90, -7.35, -6.80].forEach((tx, ti) => {
         const toy = new THREE.Mesh(
           (si + ti) % 2 === 0 ? new THREE.SphereGeometry(0.14, 8, 6) : new THREE.BoxGeometry(0.22, 0.26, 0.18),
           LS.makeToonMat(penCols[(si + ti) % penCols.length])
         );
-        toy.position.set(tx, sy, 5.10); worldGroup.add(toy);
+        toy.position.set(tx, sy, 5.15); worldGroup.add(toy);
       });
     });
-    addCol(-6.65, 5.38, 1.12, 0.36);
+    addCol(-7.35, 5.42, 0.94, 0.28);
     W.zones.push({
       id: 'toy_shelf_view',
       label: 'View Toy Shelf & Sticker Album 🎁',
-      pos: new THREE.Vector3(-6.65, 0, 4.18),
-      radius: 2.05
+      pos: new THREE.Vector3(-7.35, 0, 4.35),
+      radius: 1.95
     });
 
-    // GLOWING SPINNING 3D MAGIC WORLD GLOBE + ORBITING GOLDEN STARS (x = -6.0, z = +2.55)
+    // GLOWING SPINNING 3D MAGIC WORLD GLOBE + ORBITING GOLDEN STARS (SE Bedroom Corner, x = -5.35, z = +4.45)
     const globeStandG = new THREE.Group();
-    globeStandG.position.set(-6.0, 0, 2.55);
+    globeStandG.position.set(-5.35, 0, 4.45);
     const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.54, 0.14, 14), darkOakMat);
     pedBase.position.y = 0.07; globeStandG.add(pedBase);
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.80, 12), oakMat);
@@ -3190,12 +3190,12 @@ window.LailaSalma = window.LailaSalma || {};
     worldGroup.add(globeStandG);
     W.magicGlobe = globeMesh;
     W.globeRing = brassRing;
-    addCol(-6.0, 2.55, 0.58, 0.58);
+    W.colliders.push({ type: 'circle', x: -5.35, z: 4.45, r: 0.44 });
     W.zones.push({
       id: 'magic_globe',
       label: 'Spin the Magic World Globe 🌍✨',
-      pos: new THREE.Vector3(-6.0, 0, 1.42),
-      radius: 2.2
+      pos: new THREE.Vector3(-5.65, 0, 3.25),
+      radius: 2.1
     });
 
     // -----------------------------------------------------------------------

@@ -238,18 +238,24 @@ window.LailaSalma = window.LailaSalma || {};
       LS.chars.laila.root.rotation.y = sp.rotY;
     }
     if (LS.chars.salma) {
-      LS.chars.salma.root.position.set(sp.x - 1.1, baseH, sp.z + 1.1);
+      LS.chars.salma.root.position.set(
+        sp.x - (meta.isInterior ? 0.65 : 1.1),
+        baseH,
+        sp.z + (meta.isInterior ? 0.55 : 1.1)
+      );
       LS.chars.salma.root.rotation.y = sp.rotY;
     }
     camYaw = sp.rotY;
     targetCamYaw = sp.rotY;
-    camPitch = meta.isInterior ? 0.38 : 0.30;
+    camPitch = meta.isInterior ? 0.36 : 0.30;
     targetCamPitch = camPitch;
-    camDist = meta.isInterior ? 4.8 : 6.8;
+    camDist = meta.isInterior ? 3.6 : 6.8;
     targetCamDist = camDist;
     camSnapNext = true;
     LS.playSFX('levelup');
-    LS.showToast("🌸 Welcome home, Laila & Salma! Explore your Apartment, School, Gedo Mahmoud's House & Gray Qashqai!");
+    LS.showToast(LS.state.currentWorld === 'home_apartment'
+      ? "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!"
+      : "🌸 Welcome home, Laila & Salma! Explore your Apartment, School, Gedo Mahmoud's House & Gray Qashqai!");
   };
 
   function initSparklesAndStars() {
@@ -549,7 +555,7 @@ window.LailaSalma = window.LailaSalma || {};
     const baseH = LS.activeWorld.getGroundHeight ? LS.activeWorld.getGroundHeight(sp.x, sp.z) : 0;
     LS.chars.laila.root.position.set(sp.x, baseH, sp.z);
     LS.chars.laila.root.rotation.y = sp.rotY;
-    LS.chars.salma.root.position.set(sp.x - (meta.isInterior ? 1.25 : 1.1), baseH, sp.z + (meta.isInterior ? -0.45 : 1.1));
+    LS.chars.salma.root.position.set(sp.x - (meta.isInterior ? 0.65 : 1.1), baseH, sp.z + (meta.isInterior ? 0.55 : 1.1));
     LS.chars.salma.root.rotation.y = sp.rotY;
     grounded = true;
     salmaGrounded = true;
@@ -565,9 +571,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     camYaw = sp.rotY;
     targetCamYaw = sp.rotY;
-    camPitch = meta.isInterior ? 0.38 : 0.30;
+    camPitch = meta.isInterior ? 0.36 : 0.30;
     targetCamPitch = camPitch;
-    camDist = meta.isInterior ? 5.2 : 6.8;
+    camDist = meta.isInterior ? 3.6 : 6.8;
     targetCamDist = camDist;
     effectiveCamDist = camDist;
     manualCamCooldown = 0;
@@ -1639,7 +1645,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     const getZoomBounds = () => {
       const meta = LS.WORLDS[LS.state.currentWorld];
-      return (meta && meta.isInterior) ? { min: 2.8, max: 7.4 } : { min: 3.2, max: 13.5 };
+      return (meta && meta.isInterior) ? { min: 1.8, max: 5.6 } : { min: 3.2, max: 13.5 };
     };
 
     const releasePointer = pointerId => {
@@ -1828,7 +1834,7 @@ window.LailaSalma = window.LailaSalma || {};
     pos.z = Math.max(b.minZ, Math.min(b.maxZ, pos.z));
     const r = radius || 0.45;
     const cols = LS.activeWorld ? LS.activeWorld.colliders : [];
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
         if (c.type === 'circle') {
@@ -1866,16 +1872,30 @@ window.LailaSalma = window.LailaSalma || {};
             pos.x = c.x + lx * cos + lz * sin;
             pos.z = c.z - lx * sin + lz * cos;
           }
-        } else if (pos.x + r > c.minX && pos.x - r < c.maxX && pos.z + r > c.minZ && pos.z - r < c.maxZ) {
-          const dL = Math.abs((pos.x + r) - c.minX);
-          const dR = Math.abs(c.maxX - (pos.x - r));
-          const dT = Math.abs((pos.z + r) - c.minZ);
-          const dB = Math.abs(c.maxZ - (pos.z - r));
-          const m = Math.min(dL, dR, dT, dB);
-          if (m === dL) pos.x = c.minX - r;
-          else if (m === dR) pos.x = c.maxX + r;
-          else if (m === dT) pos.z = c.minZ - r;
-          else pos.z = c.maxZ + r;
+        } else {
+          // True Circle-vs-AABB rounded-corner sliding so characters glide smoothly past doorways & furniture!
+          const nearX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+          const nearZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+          const dx = pos.x - nearX;
+          const dz = pos.z - nearZ;
+          const distSq = dx * dx + dz * dz;
+          if (distSq < r * r) {
+            if (distSq > 1e-8) {
+              const dist = Math.sqrt(distSq);
+              pos.x = nearX + (dx / dist) * r;
+              pos.z = nearZ + (dz / dist) * r;
+            } else {
+              const dL = Math.abs(pos.x - c.minX);
+              const dR = Math.abs(c.maxX - pos.x);
+              const dT = Math.abs(pos.z - c.minZ);
+              const dB = Math.abs(c.maxZ - pos.z);
+              const m = Math.min(dL, dR, dT, dB);
+              if (m === dL) pos.x = c.minX - r;
+              else if (m === dR) pos.x = c.maxX + r;
+              else if (m === dT) pos.z = c.minZ - r;
+              else pos.z = c.maxZ + r;
+            }
+          }
         }
       }
       pos.x = Math.max(b.minX, Math.min(b.maxX, pos.x));
@@ -1906,8 +1926,10 @@ window.LailaSalma = window.LailaSalma || {};
       return;
     }
 
-    const sideOffset = LS.runtime.poseTimer > 0 ? 1.05 : 0.68;
-    const backOffset = LS.runtime.poseTimer > 0 ? 0.15 : 1.15;
+    const meta = LS.WORLDS[LS.state.currentWorld];
+    const inRoom = !!(meta && meta.isInterior);
+    const sideOffset = LS.runtime.poseTimer > 0 ? 1.05 : (inRoom ? 0.52 : 0.68);
+    const backOffset = LS.runtime.poseTimer > 0 ? 0.15 : (inRoom ? 0.86 : 1.15);
 
     const behindX = -Math.sin(leader.root.rotation.y) * backOffset - Math.cos(leader.root.rotation.y) * sideOffset;
     const behindZ = -Math.cos(leader.root.rotation.y) * backOffset + Math.sin(leader.root.rotation.y) * sideOffset;
@@ -1918,14 +1940,15 @@ window.LailaSalma = window.LailaSalma || {};
     const dz = targetZ - sp.z;
     const dist = Math.hypot(dx, dz);
 
-    if (dist > 12) {
+    if (dist > (inRoom ? 5.2 : 12)) {
       sp.set(targetX, getGroundH(targetX, targetZ), targetZ);
+      resolveCollisions(sp, inRoom ? 0.24 : 0.36);
     } else if (dist > 0.25) {
       const followSpeed = Math.max(speed * 1.04, dist * 3.4);
       const step = Math.min(dist, followSpeed * dt);
       sp.x += (dx / dist) * step;
       sp.z += (dz / dist) * step;
-      resolveCollisions(sp, 0.36);
+      resolveCollisions(sp, inRoom ? 0.24 : 0.36);
 
       const targetRot = Math.atan2(dx, dz);
       let diff = targetRot - follower.root.rotation.y;
@@ -1976,6 +1999,17 @@ window.LailaSalma = window.LailaSalma || {};
 
     // LIVE 3D TITLE SCREEN ATTRACT MODE: Laila & Salma happily running & waving around the sunny Ghibli plaza!
     if (LS.runtime.titleScreenActive) {
+      if (LS.state.currentWorld === 'home_apartment') {
+        laila.root.position.set(-0.15, 0, 0.35);
+        laila.root.rotation.y = 0.55;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(laila, 0, 'wave', elapsed);
+        if (salma) {
+          salma.root.position.set(0.75, 0, 0.55);
+          salma.root.rotation.y = 0.35;
+          if (LS.applyArticulatedPose) LS.applyArticulatedPose(salma, 0, 'wave', elapsed + 0.35);
+        }
+        return;
+      }
       const cx = 0;
       const cz = LS.state.currentWorld === 'home_neighborhood' ? 3.0 : 12.0;
       const rad = LS.state.currentWorld === 'home_neighborhood' ? 5.6 : 4.2;
@@ -2556,6 +2590,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     if (moving) {
       const len = Math.hypot(inX, inZ);
+      const analogMag = Math.min(1, len);
       inX /= len; inZ /= len;
       _fwd.set(Math.sin(camYaw), 0, Math.cos(camYaw));
       _right.set(-_fwd.z, 0, _fwd.x);
@@ -2564,8 +2599,9 @@ window.LailaSalma = window.LailaSalma || {};
         .addScaledVector(_right, inX)
         .normalize();
 
-      leader.root.position.addScaledVector(_moveVec, speed * dt);
-      resolveCollisions(leader.root.position, 0.45);
+      const curMeta = LS.WORLDS[LS.state.currentWorld];
+      leader.root.position.addScaledVector(_moveVec, speed * analogMag * dt);
+      resolveCollisions(leader.root.position, (curMeta && curMeta.isInterior) ? 0.28 : 0.45);
 
       const targetRot = Math.atan2(_moveVec.x, _moveVec.z);
       let diff = targetRot - leader.root.rotation.y;
@@ -2842,8 +2878,8 @@ window.LailaSalma = window.LailaSalma || {};
 
     const leader = getLeader();
     const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
-    const minDist = meta.isInterior ? 2.8 : 3.2;
-    const maxDist = meta.isInterior ? 7.4 : 13.5;
+    const minDist = meta.isInterior ? 1.8 : 3.2;
+    const maxDist = meta.isInterior ? 5.6 : 13.5;
 
     if (!LS.runtime.modalOpen && !LS.runtime.eating) {
       const yawKey = (keys['j'] || keys['['] ? 1 : 0) - (keys['l'] || keys[']'] ? 1 : 0);
@@ -2866,7 +2902,9 @@ window.LailaSalma = window.LailaSalma || {};
         activePointers.size === 0 && manualCamCooldown <= 0 &&
         lastMoveInput.moving && Math.abs(lastMoveInput.x) > 0.15 && lastMoveInput.z < 0.72) {
       const followDelta = wrapAngleDelta(targetCamYaw, leader.root.rotation.y);
-      const followRate = 0.95 + Math.min(1, Math.abs(lastMoveInput.x)) * 0.85;
+      const baseFollow = 0.95 + Math.min(1, Math.abs(lastMoveInput.x)) * 0.85;
+      // Gentle auto-follow indoors so thumbstick steering through doorways stays rock-steady!
+      const followRate = meta.isInterior ? (baseFollow * 0.25) : baseFollow;
       targetCamYaw += followDelta * Math.min(1, dt * followRate);
     }
 
@@ -2969,7 +3007,7 @@ window.LailaSalma = window.LailaSalma || {};
     ).normalize();
 
     const safeDist = computeSafeCamDist(camTarget, camRayDir, camDist, meta);
-    const armRate = safeDist < effectiveCamDist ? 18.0 : 5.5;
+    const armRate = safeDist < effectiveCamDist ? (meta.isInterior ? 10.0 : 18.0) : (meta.isInterior ? 4.0 : 5.5);
     effectiveCamDist += (safeDist - effectiveCamDist) * Math.min(1, dt * armRate);
 
     const camX = camTarget.x + camRayDir.x * effectiveCamDist;
