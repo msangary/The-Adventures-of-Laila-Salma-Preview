@@ -2592,7 +2592,7 @@ window.LailaSalma = window.LailaSalma || {};
           'Isn\'t the morning sunshine pouring through our balcony doors so cozy, {leader}? ☀️☕',
           'Grab a healthy snack from the kitchen whenever you feel hungry, {leader}! 🍎💛'
         ],
-        pos: new THREE.Vector3(-3.36, 0.14, -1.78),
+        pos: new THREE.Vector3(-3.16, 0.16, -1.78),
         baseRot: Math.PI / 2 - 0.12,
         seated: true,
         char: {
@@ -2612,7 +2612,7 @@ window.LailaSalma = window.LailaSalma || {};
           'Best coffee spot in the house right here on the sofa with Mom, {leader}! ☕☀️',
           'I can\'t wait to hear your next piano recital, {leader}! 🎹💛'
         ],
-        pos: new THREE.Vector3(-3.36, 0.12, -0.72),
+        pos: new THREE.Vector3(-3.16, 0.14, -0.72),
         baseRot: Math.PI / 2 + 0.12,
         seated: true,
         char: {

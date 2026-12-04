@@ -2798,7 +2798,7 @@ window.LailaSalma = window.LailaSalma || {};
           }
         }
       }
-      return Math.max(1.35, safeDist);
+      return Math.max(0.55, safeDist);
     }
     if (camOccluderBoxes.length > 0) {
       camRay.set(origin, dir);
@@ -2821,6 +2821,14 @@ window.LailaSalma = window.LailaSalma || {};
 
     // Sweeping Studio Ghibli Title Screen Camera overlooking Laila & Salma running around!
     if (LS.runtime.titleScreenActive) {
+      if (LS.state.currentWorld === 'home_apartment') {
+        const t = (elapsed || 0) * 0.18;
+        camera.position.set(2.4 + Math.sin(t) * 0.9, 2.35 + Math.sin(t * 1.2) * 0.12, 2.3 + Math.cos(t) * 0.5);
+        camTarget.set(-1.6, 1.15, -1.3);
+        camera.lookAt(camTarget);
+        camSnapNext = true;
+        return;
+      }
       const cz = LS.state.currentWorld === 'home_neighborhood' ? 3.0 : 12.0;
       const t = (elapsed || 0) * 0.22;
       const cx = Math.sin(t) * 6.4;
@@ -3279,12 +3287,24 @@ window.LailaSalma = window.LailaSalma || {};
     });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qCfg.maxDpr));
+    renderer.setClearColor(0x9edaf8, 1);
+    renderer.clear();
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     LS.maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
     document.getElementById('game-container').appendChild(renderer.domElement);
+
+    renderer.domElement.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      console.warn('[WebGL] Context lost — waiting to restore...');
+    }, false);
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      console.warn('[WebGL] Context restored!');
+      if (LS.hdPost) LS.hdPost.enabled = false;
+      renderer.setClearColor(0x9edaf8, 1);
+    }, false);
 
     // STRICT 4-LIGHT WEBGL BUDGET!
     hemiLight = new THREE.HemisphereLight(0xbbe2ff, 0x74855c, 0.72);
@@ -3336,8 +3356,11 @@ window.LailaSalma = window.LailaSalma || {};
       }
     }
 
-    const startWorld = LS.WORLDS[LS.state.currentWorld] && !LS.WORLDS[LS.state.currentWorld].isInterior
-      ? LS.state.currentWorld : 'home_neighborhood';
+    const urlWorldParam = (typeof URLSearchParams !== 'undefined') ? new URLSearchParams(window.location.search).get('world') : null;
+    const startWorld = (urlWorldParam && LS.WORLDS[urlWorldParam])
+      ? urlWorldParam
+      : (LS.WORLDS[LS.state.currentWorld] && !LS.WORLDS[LS.state.currentWorld].isInterior
+        ? LS.state.currentWorld : 'home_neighborhood');
 
     let animStarted = false;
     function animate() {
@@ -3371,7 +3394,10 @@ window.LailaSalma = window.LailaSalma || {};
       }
     }
 
+    let worldBooted = false;
     const bootWorld = () => {
+      if (worldBooted) return;
+      worldBooted = true;
       if (LS.refreshMochiHD) LS.refreshMochiHD();
       LS.loadWorld(startWorld, false);
       if (!animStarted) {
@@ -3388,14 +3414,20 @@ window.LailaSalma = window.LailaSalma || {};
       if (LS.hdPost) LS.hdPost.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
     });
 
-    const coreReady = LS.waitForCoreGLBs ? LS.waitForCoreGLBs(15000) : Promise.resolve();
+    // Prioritize Laila & Salma GLBs briefly (max 2.5s), then preload HD props (max 2.5s) — NEVER leave a black screen!
+    const coreReady = LS.waitForCoreGLBs ? LS.waitForCoreGLBs(2500) : Promise.resolve();
     coreReady.then(() => {
       if (LS.hdAssets && LS.hdAssets.preloadAll) {
-        LS.hdAssets.preloadAll().then(bootWorld);
+        Promise.race([
+          LS.hdAssets.preloadAll(),
+          new Promise(resolve => setTimeout(resolve, 2500))
+        ]).then(bootWorld);
       } else {
         bootWorld();
       }
     });
+    // Hard safety net: guarantee the 3D sunlit world renders within 3.5s on ANY connection!
+    setTimeout(bootWorld, 3500);
   }
 
   async function sha256Hex(str) {

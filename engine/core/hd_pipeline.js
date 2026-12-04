@@ -355,20 +355,25 @@ window.LailaSalma = window.LailaSalma || {};
       const loader = new THREE.GLTFLoader();
       const keys = Object.keys(ASSET_MANIFEST);
       const promises = keys.map(key => new Promise(resolve => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(); } };
+        const timer = setTimeout(finish, 8000);
         loader.load(
           ASSET_MANIFEST[key],
           gltf => {
+            clearTimeout(timer);
             const root = gltf.scene || gltf.scenes[0];
             if (root) {
               stylizeLoadedGLB(root);
               cache[key] = root;
             }
-            resolve();
+            finish();
           },
           undefined,
           err => {
+            clearTimeout(timer);
             console.warn('[HD GLB] Failed to load ' + key, err);
-            resolve();
+            finish();
           }
         );
       }));
@@ -1068,8 +1073,14 @@ window.LailaSalma = window.LailaSalma || {};
 
     render: function () {
       if (LS.hdPost.composer && LS.hdPost.enabled) {
-        LS.hdPost.composer.render();
-        return true;
+        try {
+          LS.hdPost.composer.render();
+          return true;
+        } catch (err) {
+          console.warn('[HD Post] Falling back to direct render:', err);
+          LS.hdPost.enabled = false;
+          return false;
+        }
       }
       return false;
     }
