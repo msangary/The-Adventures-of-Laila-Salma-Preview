@@ -1987,7 +1987,9 @@ window.LailaSalma = window.LailaSalma || {};
       medCore.position.z = 0.004;
       medG.add(medCore);
       bodyPivot.add(medG);
+    }
 
+    if (isMom && !cfg.pants) {
       // Mom's tailored 3D radial-pleated navy/denim skirt + cream sash
       if (!buildRealisticHDCharacter._npcSkirtGeo) {
         buildRealisticHDCharacter._npcSkirtGeo = createPleatedSkirtMeshGeo([
@@ -2006,9 +2008,9 @@ window.LailaSalma = window.LailaSalma || {};
       waistBand.rotation.x = Math.PI / 2; waistBand.scale.set(1.0, 0.84, 1.0); waistBand.position.y = 0.888;
       bodyPivot.add(waistBand);
     } else {
-      // Dad's tailored trousers pelvis + dark leather belt & brass buckle
+      // Tailored trousers pelvis + belt
       const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.158, 18, 12), bottomMat);
-      pelvis.scale.set(1.04, 0.72, 0.72); pelvis.position.y = 0.815; pelvis.castShadow = true;
+      pelvis.scale.set(isMom ? 0.98 : 1.04, 0.72, 0.72); pelvis.position.y = 0.815; pelvis.castShadow = true;
       addOut(pelvis, 0.024);
       bodyPivot.add(pelvis);
       const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.150, 0.153, 0.036, 20), LS.makeToonMat(0x3a261a));
@@ -2443,7 +2445,8 @@ window.LailaSalma = window.LailaSalma || {};
   // Unified Stylized 3D Studio Ghibli / Nintendo Character Builder (warm, charming, slimmed world scale, ZERO uncanny photo-stickers!)
   function buildUnifiedWatercolorCharacter(cfg) {
     const style = cfg.portraitStyle;
-    const P = PORTRAIT_PROFILES[style] || PORTRAIT_PROFILES.laila;
+    const P0 = PORTRAIT_PROFILES[style] || PORTRAIT_PROFILES.laila;
+    const P = cfg.pants ? Object.assign({}, P0, { bottomType: 'pants' }) : P0;
     const root = new THREE.Group();
     const s = cfg.scale !== undefined ? cfg.scale : P.scale;
     const addOut = (LS.ghibli && LS.ghibli.addInkOutline) ? LS.ghibli.addInkOutline : function () {};
@@ -3226,10 +3229,11 @@ window.LailaSalma = window.LailaSalma || {};
   LS.createAnimeCharacter = function (cfg) {
     if (cfg && cfg.portraitStyle && PORTRAIT_PROFILES[cfg.portraitStyle]) {
       const charObj = buildUnifiedWatercolorCharacter(cfg);
-      const glbPromise = LS.attachGLBIfConfigured ? LS.attachGLBIfConfigured(charObj, cfg.portraitStyle) : null;
-      if (!glbPromise && LS.attachHD2DIfConfigured) {
+      const glbPromise = (!cfg.use3DSeated && LS.attachGLBIfConfigured) ? LS.attachGLBIfConfigured(charObj, cfg.portraitStyle) : null;
+      if (!cfg.use3DSeated && !glbPromise && LS.attachHD2DIfConfigured) {
         LS.attachHD2DIfConfigured(charObj, cfg.portraitStyle);
       }
+      if (cfg.seatPose) charObj.seatPose = cfg.seatPose;
       return charObj;
     }
     if (LS.isHD) return buildRealisticHDCharacter(cfg);
@@ -3785,8 +3789,8 @@ window.LailaSalma = window.LailaSalma || {};
       model.root.position.copy(cfg.pos);
       if (cfg.baseRot !== undefined) model.root.rotation.y = cfg.baseRot;
       if (cfg.seated) {
-        model.leftLeg.rotation.x = -1.55;
-        model.rightLeg.rotation.x = -1.55;
+        model.leftLeg.rotation.x = model.seatPose ? -model.seatPose.thigh : -1.55;
+        model.rightLeg.rotation.x = model.seatPose ? -model.seatPose.thigh : -1.55;
         model.leftArm.rotation.x = -0.26;
         model.rightArm.rotation.x = -0.26;
         model.leftArm.rotation.z = -0.06;
@@ -4081,10 +4085,14 @@ window.LailaSalma = window.LailaSalma || {};
       charObj.bodyPivot.scale.y = 1.0;
     } else if (mode === 'chair_sit') {
       charObj.leftKnee.rotation.x = 1.55;
-      charObj.rightKnee.rotation.x = 1.55;
+      const sp = charObj.seatPose;
+      charObj.leftLeg.rotation.x = sp ? -sp.thigh : charObj.leftLeg.rotation.x;
+      charObj.rightLeg.rotation.x = sp ? -sp.thigh : charObj.rightLeg.rotation.x;
+      charObj.leftKnee.rotation.x = sp ? sp.thigh : 1.55;
+      charObj.rightKnee.rotation.x = sp ? sp.thigh : 1.55;
       charObj.leftElbow.rotation.x = -0.82;
       charObj.rightElbow.rotation.x = -0.82;
-      charObj.bodyPivot.position.y = -0.382;
+      charObj.bodyPivot.position.y = sp ? sp.bodyY : -0.382;
       if (elapsed !== undefined) {
         charObj.bodyPivot.scale.y = 1.0 + Math.sin(elapsed * 1.8) * 0.005;
       }
@@ -4147,8 +4155,8 @@ window.LailaSalma = window.LailaSalma || {};
 
       if (npc.seated) {
         npc.bubble.visible = dist < 4.5;
-        npc.model.leftLeg.rotation.x = -1.55;
-        npc.model.rightLeg.rotation.x = -1.55;
+        npc.model.leftLeg.rotation.x = npc.model.seatPose ? -npc.model.seatPose.thigh : -1.55;
+        npc.model.rightLeg.rotation.x = npc.model.seatPose ? -npc.model.seatPose.thigh : -1.55;
         npc.model.leftArm.rotation.x = -0.26;
         npc.model.rightArm.rotation.x = -0.28 + Math.sin(elapsed * 1.4 + idx) * 0.06;
         npc.model.leftArm.rotation.z = -0.06;

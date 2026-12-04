@@ -2847,12 +2847,15 @@ window.LailaSalma = window.LailaSalma || {};
           'Our new apartment looks so warm and cozy, {leader}! ☀️☕',
           'Grab a healthy snack at the marble kitchen island whenever you want! 🍎💛'
         ],
-        pos: new THREE.Vector3(-6.95, 0.34, -4.80),
+        pos: new THREE.Vector3(-6.95, 0.0, -5.10),
         baseRot: -0.15,
         seated: true,
         char: {
           scale: 1.04,
           portraitStyle: 'mom',
+          use3DSeated: true,
+          seatPose: { thigh: 1.1, bodyY: -0.17 },
+          pants: true,
           topColor: 0xeba0ab,
           bottomColor: 0x3d5a80,
           shoeColor: 0x8b4c56,

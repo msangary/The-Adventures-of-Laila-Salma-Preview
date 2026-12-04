@@ -163,71 +163,43 @@
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 768;
     const ctx = c.getContext('2d');
-    // Warm cream braided outer fringe border
-    ctx.fillStyle = '#f5ead6'; ctx.fillRect(0, 0, 1024, 768);
-    // Clean double rose-blush & cream woven border (zero rainbow!)
-    ctx.fillStyle = '#d9899e'; ctx.fillRect(30, 30, 964, 708);
-    ctx.fillStyle = '#f6ecdc'; ctx.fillRect(54, 54, 916, 660);
-
-    // Cheerful soft periwinkle-lavender woven rug field
-    const bgGrad = ctx.createRadialGradient(512, 384, 50, 512, 384, 540);
-    bgGrad.addColorStop(0, '#8d88cc');
-    bgGrad.addColorStop(0.6, '#7674bd');
-    bgGrad.addColorStop(1, '#6462a8');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(74, 74, 876, 620);
-
-    // Subtle woven cream diamond lattice
-    const stepX = 88, stepY = 78;
-    ctx.strokeStyle = 'rgba(255, 248, 236, 0.30)';
-    ctx.lineWidth = 3.5;
-    for (let gx = 74; gx <= 950; gx += stepX) {
-      for (let gy = 74; gy <= 694; gy += stepY) {
-        ctx.beginPath();
-        ctx.moveTo(gx, gy - stepY * 0.5);
-        ctx.lineTo(gx + stepX * 0.5, gy);
-        ctx.lineTo(gx, gy + stepY * 0.5);
-        ctx.lineTo(gx - stepX * 0.5, gy);
-        ctx.closePath();
-        ctx.stroke();
-
-        // Dainty alternating blush-pink blossoms & warm cream stars
-        const isStar = (Math.round(gx / stepX) + Math.round(gy / stepY)) % 2 === 0;
-        if (isStar) {
-          ctx.fillStyle = '#f8df9c';
-          ctx.beginPath(); ctx.arc(gx, gy, 8, 0, Math.PI * 2); ctx.fill();
-        } else {
-          ctx.fillStyle = '#f2a2b6';
-          for (let p = 0; p < 5; p++) {
-            const a = (p / 5) * Math.PI * 2;
-            ctx.beginPath(); ctx.arc(gx + Math.cos(a) * 8, gy + Math.sin(a) * 8, 5, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.fillStyle = '#fff5d6';
-          ctx.beginPath(); ctx.arc(gx, gy, 4.5, 0, Math.PI * 2); ctx.fill();
-        }
+    // Warm cream braided outer border
+    ctx.fillStyle = '#f5e8d2'; ctx.fillRect(0, 0, 1024, 768);
+    // Decorative scalloped fringe trim around edges
+    ctx.fillStyle = '#e88b9c'; ctx.fillRect(28, 28, 968, 712);
+    ctx.fillStyle = '#f7d16c'; ctx.fillRect(48, 48, 928, 672);
+    ctx.fillStyle = '#6ec2b8'; ctx.fillRect(64, 64, 896, 640);
+    // Joyful woven rainbow-pastel bands across the center!
+    const bands = ['#f28da4', '#f7b267', '#fae178', '#78c99e', '#6cb8e6', '#a98fe0', '#f28da4', '#f7b267', '#fae178'];
+    const innerY = 82, innerH = 604;
+    const bh = innerH / bands.length;
+    bands.forEach((hex, idx) => {
+      const y = innerY + idx * bh;
+      ctx.fillStyle = hex;
+      ctx.fillRect(82, y, 860, bh + 1);
+      // Woven yarn texture horizontal stitches
+      ctx.fillStyle = 'rgba(255,252,244,0.22)';
+      for (let x = 88; x < 934; x += 22) {
+        ctx.fillRect(x, y + 6, 12, 4);
+        ctx.fillRect(x + 8, y + bh - 12, 12, 4);
       }
-    }
-
-    // Soft Cream & Blush Floral Center Medallion (zero rainbow!)
-    ctx.fillStyle = '#f8efe0';
-    ctx.beginPath(); ctx.ellipse(512, 384, 148, 110, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#d9899e'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.ellipse(512, 384, 132, 96, 0, 0, Math.PI * 2); ctx.stroke();
-    for (let p = 0; p < 8; p++) {
-      const a = (p / 8) * Math.PI * 2;
-      ctx.fillStyle = p % 2 === 0 ? '#e392a8' : '#8d88cc';
-      ctx.beginPath();
-      ctx.ellipse(512 + Math.cos(a) * 42, 384 + Math.sin(a) * 32, 22, 11, a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#f5d27a';
-    ctx.beginPath(); ctx.arc(512, 384, 18, 0, Math.PI * 2); ctx.fill();
-
-    // Soft woven yarn horizontal texture & stitched outer border
-    ctx.fillStyle = 'rgba(255,250,240,0.11)';
-    for (let y = 78; y < 690; y += 10) ctx.fillRect(76, y, 872, 2);
-    ctx.strokeStyle = 'rgba(92,62,48,0.24)'; ctx.lineWidth = 3;
-    ctx.setLineDash([10, 6]); ctx.strokeRect(16, 16, 992, 736); ctx.setLineDash([]);
+      // Cheerful repeating cream diamonds & little stars on alternating stripes!
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.72)';
+      for (let x = 128; x < 910; x += 72) {
+        const cy = y + bh * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - 11); ctx.lineTo(x + 11, cy); ctx.lineTo(x, cy + 11); ctx.lineTo(x - 11, cy);
+        ctx.closePath(); ctx.fill();
+      }
+    });
+    // Plain soft cream center medallion (rainbow symbol removed)
+    ctx.fillStyle = 'rgba(255, 249, 238, 0.92)';
+    ctx.beginPath(); ctx.ellipse(512, 384, 150, 112, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(232, 139, 156, 0.55)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(512, 384, 134, 98, 0, 0, Math.PI * 2); ctx.stroke();
+    // Cute woven border stitch lines
+    ctx.strokeStyle = 'rgba(92,62,48,0.25)'; ctx.lineWidth = 3;
+    ctx.setLineDash([10, 6]); ctx.strokeRect(18, 18, 988, 732); ctx.setLineDash([]);
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = LS.maxAnisotropy || 8;
