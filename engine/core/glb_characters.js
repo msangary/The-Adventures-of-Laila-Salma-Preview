@@ -27,7 +27,7 @@ window.LailaSalma = window.LailaSalma || {};
     laila: 'assets/models/laila.glb?v=3',
     salma: 'assets/models/salma.glb?v=3',
     mom: null,
-    dad: null,
+    dad: 'assets/models/dad.glb?v=1',
     gedo_mahmoud: null,
     nana_omaima: null,
     bibo: null,

@@ -2612,7 +2612,7 @@ window.LailaSalma = window.LailaSalma || {};
           'Best coffee spot in the house right here on the sofa with Mom, {leader}! ☕☀️',
           'I can\'t wait to hear your next piano recital, {leader}! 🎹💛'
         ],
-        pos: new THREE.Vector3(-3.16, 0.14, -0.72),
+        pos: new THREE.Vector3(-3.26, 0.0, -0.72),
         baseRot: Math.PI / 2 + 0.12,
         seated: true,
         char: {
