@@ -24,8 +24,8 @@ window.LailaSalma = window.LailaSalma || {};
    * every world; entries set to `null` remain Animated HD-2D until their .glb is ready.
    */
   LS.GLB_CHARACTER_MANIFEST = {
-    laila: 'assets/models/laila.glb',
-    salma: null,
+    laila: 'assets/models/laila.glb?v=3',
+    salma: 'assets/models/salma.glb?v=3',
     mom: null,
     dad: null,
     gedo_mahmoud: null,
@@ -52,13 +52,17 @@ window.LailaSalma = window.LailaSalma || {};
   function buildClipStateMap(animations) {
     const map = {};
     if (!animations || !animations.length) return map;
-    map.idle = matchClip(animations, [/idle/i, /stand/i, /breath/i, /wait/i, /rest/i]) || animations[0];
-    map.walk = matchClip(animations, [/walk/i, /stride/i, /stroll/i, /move/i, /locomot/i]) || null;
-    map.run = matchClip(animations, [/run/i, /sprint/i, /jog/i, /dash/i]) || map.walk || null;
-    map.jump = matchClip(animations, [/jump/i, /hop/i, /leap/i, /air/i]) || null;
-    map.sit = matchClip(animations, [/sit/i, /chair/i, /seat/i]) || map.idle;
-    map.chair_sit = map.sit;
-    map.wave = matchClip(animations, [/wave/i, /greet/i, /hello/i, /cheer/i, /happy/i, /dance/i]) || map.idle;
+    map.idle = matchClip(animations, [/^idle$/i, /idle/i, /stand/i, /breath/i, /rest/i]) || animations[0];
+    map.wait = matchClip(animations, [/^wait$/i, /wait/i]) || null;
+    map.look_around = matchClip(animations, [/look.?around/i, /look/i]) || null;
+    map.walk = matchClip(animations, [/^walk$/i, /walk/i, /stride/i, /stroll/i, /move/i, /locomot/i]) || null;
+    map.run = matchClip(animations, [/^run$/i, /run/i, /sprint/i, /jog/i, /dash/i]) || map.walk || null;
+    map.jump = matchClip(animations, [/^jump$/i, /jump/i, /hop/i, /leap/i, /air/i]) || null;
+    const sitClip = matchClip(animations, [/^sit$/i, /sit/i, /chair/i, /seat/i]) || null;
+    map.sit = sitClip;
+    map.chair_sit = sitClip;
+    map.floor_sit = sitClip;
+    map.wave = matchClip(animations, [/wave/i, /goodbye/i, /greet/i, /hello/i, /cheer/i, /happy/i, /dance/i]) || map.idle;
     return map;
   }
 
@@ -531,6 +535,9 @@ window.LailaSalma = window.LailaSalma || {};
     let currentState = 'idle';
     let manualClipIndex = -1;
     let isGhibliMatte = ghibliMatte;
+    let idleElapsed = 0;
+    let idleVariantIdx = 0;
+    const idleVariants = [clipMap.idle, clipMap.look_around, clipMap.idle, clipMap.wait].filter(Boolean);
 
     const _worldPos = new THREE.Vector3();
     let lastX = null;
@@ -546,13 +553,16 @@ window.LailaSalma = window.LailaSalma || {};
       return actions.get(clip);
     }
 
-    function fadeToClip(clip, fadeSec) {
+    function fadeToClip(clip, fadeSec, timeScale) {
       const next = getAction(clip);
       if (!next) return;
-      if (activeAction === next) return;
+      if (activeAction === next) {
+        if (timeScale !== undefined) next.setEffectiveTimeScale(timeScale);
+        return;
+      }
       next.reset();
       next.enabled = true;
-      next.setEffectiveTimeScale(1.0);
+      next.setEffectiveTimeScale(timeScale !== undefined ? timeScale : 1.0);
       next.setEffectiveWeight(1.0);
       if (activeAction) {
         next.play();
@@ -564,7 +574,7 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     if (clipMap.idle) {
-      fadeToClip(clipMap.idle, 0.01);
+      fadeToClip(clipMap.idle, 0.01, 1.0);
     }
 
     const rig = {
@@ -585,15 +595,28 @@ window.LailaSalma = window.LailaSalma || {};
       playState(stateName) {
         manualClipIndex = -1;
         const normalized = stateName || 'idle';
+        const stateChanged = normalized !== currentState;
         currentState = normalized;
         if (!mixer) return;
-        const clip = clipMap[normalized] || clipMap.idle;
-        if (clip) fadeToClip(clip, normalized === 'jump' ? 0.12 : 0.22);
+        if (normalized !== 'idle') {
+          idleElapsed = 0;
+          idleVariantIdx = 0;
+        }
+        const clip = clipMap[normalized];
+        if (clip) {
+          if (normalized === 'idle' && !stateChanged && activeAction && idleVariants.includes(activeAction.getClip())) {
+            return;
+          }
+          const ts = normalized === 'jump' ? 1.65 : 1.0;
+          fadeToClip(clip, normalized === 'jump' ? 0.10 : 0.24, ts);
+        } else if (!humanoidAnimator && clipMap.idle) {
+          fadeToClip(clipMap.idle, 0.22, 1.0);
+        }
       },
       playClipByIndex(idx) {
         if (!mixer || idx < 0 || idx >= animations.length) return;
         manualClipIndex = idx;
-        fadeToClip(animations[idx], 0.18);
+        fadeToClip(animations[idx], 0.18, 1.0);
       },
       setGhibliMatte(enabled) {
         isGhibliMatte = Boolean(enabled);
@@ -631,13 +654,34 @@ window.LailaSalma = window.LailaSalma || {};
         smoothSpeed += (speed - smoothSpeed) * Math.min(1, safeDt * 12);
 
         if (mixer && (manualClipIndex >= 0 || clipMap[currentState])) {
+          // Alive idle variety: softly cycle idle -> look_around -> idle -> wait when standing still
+          if (manualClipIndex < 0 && currentState === 'idle' && idleVariants.length > 1) {
+            idleElapsed += safeDt;
+            const curClip = activeAction ? activeAction.getClip() : clipMap.idle;
+            const cycleDur = curClip === clipMap.wait ? 6.0 : 12.0;
+            if (idleElapsed >= cycleDur) {
+              idleElapsed = 0;
+              idleVariantIdx = (idleVariantIdx + 1) % idleVariants.length;
+              fadeToClip(idleVariants[idleVariantIdx], 0.45, 1.0);
+            }
+          }
+          // Keep mocap walk/run playback speed smoothly locked to ground speed
+          if (manualClipIndex < 0 && activeAction) {
+            if (currentState === 'walk') {
+              const walkScale = smoothSpeed > 0.3 ? Math.max(0.85, Math.min(1.55, smoothSpeed / 2.6)) : 1.05;
+              activeAction.setEffectiveTimeScale(walkScale);
+            } else if (currentState === 'run') {
+              const runScale = smoothSpeed > 0.5 ? Math.max(0.95, Math.min(1.45, smoothSpeed / 5.4)) : 1.08;
+              activeAction.setEffectiveTimeScale(runScale);
+            }
+          }
           mixer.update(safeDt);
           modelPivot.position.y = 0;
           modelPivot.rotation.z = 0;
           modelPivot.rotation.x = 0;
           modelPivot.scale.set(1, 1, 1);
         } else if (humanoidAnimator) {
-          // Real 60 FPS articulated Mixamo skeleton animation!
+          // Real 60 FPS articulated Mixamo skeleton fallback (e.g. bike_pedal or unbaked GLBs)
           humanoidAnimator.update(safeDt, t, currentState, smoothSpeed);
           modelPivot.position.y = 0;
           modelPivot.rotation.z = 0;

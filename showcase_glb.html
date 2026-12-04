@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="engine/core/glb_characters.js?v=202604f"></script>
+  <script src="engine/core/glb_characters.js?v=202604g"></script>
   <style>
     :root {
       --cream: rgba(253, 248, 238, 0.94);
@@ -561,6 +561,7 @@
           autoBtn.className = 'clip-chip active'; autoBtn.textContent = '✨ Auto (WASD)';
           autoBtn.onclick = () => {
             slot.forcedPose = null;
+            slot.forcedClipIndex = null;
             rig.playState('idle');
             clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
             autoBtn.classList.add('active');
@@ -573,6 +574,7 @@
               btn.className = 'clip-chip'; btn.textContent = cname;
               btn.onclick = () => {
                 slot.forcedPose = null;
+                slot.forcedClipIndex = idx;
                 rig.playClipByIndex(idx);
                 clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -592,6 +594,7 @@
               btn.className = 'clip-chip'; btn.textContent = label;
               btn.onclick = () => {
                 slot.forcedPose = stateId;
+                slot.forcedClipIndex = null;
                 rig.playState(stateId);
                 clipWrap.querySelectorAll('.clip-chip').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
@@ -608,19 +611,23 @@
         }
       }
 
-      async function loadGLBIntoSlot(slotKey, source, displayName) {
+      async function loadGLBIntoSlot(slotKey, source, displayName, silent) {
         const slot = slots[slotKey];
         if (!slot) return null;
         try {
           const rig = await LS.loadGLBCharacter(source, { targetHeight: slot.defaultHeight, ghibliMatte: true });
           if (slot.glbRig) { slot.root.remove(slot.glbRig.group); slot.glbRig.dispose(); }
           slot.glbRig = rig;
-          slot.fileName = displayName || (slotKey + '.glb');
+          slot.fileName = (displayName || (slotKey + '.glb')).split('?')[0];
           slot.root.add(rig.group);
-          selectCharacter(slotKey);
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'tester'));
-          document.querySelectorAll('.panel-body').forEach(p => p.classList.toggle('active', p.id === 'tab-tester'));
-          showToast('✨ Loaded ' + slot.fileName + ' for ' + slot.name + ' (' + rig.stats.triangleCount.toLocaleString() + ' tris)');
+          if (!silent) {
+            selectCharacter(slotKey);
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'tester'));
+            document.querySelectorAll('.panel-body').forEach(p => p.classList.toggle('active', p.id === 'tab-tester'));
+            showToast('✨ Loaded ' + slot.fileName + ' for ' + slot.name + ' (' + rig.stats.triangleCount.toLocaleString() + ' tris, ' + rig.stats.clipCount + ' clips)');
+          } else {
+            refreshInspectorUI();
+          }
           return rig;
         } catch (err) {
           console.error(err);
@@ -775,11 +782,13 @@
         }
 
         if (active.glbRig) {
-          if (active.forcedPose && moveSpeed < 0.15 && active.grounded) {
+          if (active.forcedClipIndex !== null && active.forcedClipIndex !== undefined && moveSpeed < 0.15 && active.grounded) {
+            active.glbRig.update(dt, elapsed, 0);
+          } else if (active.forcedPose && moveSpeed < 0.15 && active.grounded) {
             active.glbRig.playState(active.forcedPose);
             active.glbRig.update(dt, elapsed, active.forcedPose === 'run' ? 3.6 : active.forcedPose === 'walk' ? 2.0 : 0);
           } else {
-            if (moveSpeed > 0.15) active.forcedPose = null;
+            if (moveSpeed > 0.15) { active.forcedPose = null; active.forcedClipIndex = null; }
             if (!active.grounded) active.glbRig.playState('jump');
             else if (moveSpeed > 2.6) active.glbRig.playState('run');
             else if (moveSpeed > 0.15) active.glbRig.playState('walk');
@@ -816,12 +825,12 @@
       refreshInspectorUI();
       animate();
 
-      // Auto-load any .glb already active in LS.GLB_CHARACTER_MANIFEST (e.g., Laila.glb!)
+      // Auto-load any .glb already active in LS.GLB_CHARACTER_MANIFEST (Laila & Salma!)
       if (LS.GLB_CHARACTER_MANIFEST) {
         Object.keys(LS.GLB_CHARACTER_MANIFEST).forEach(k => {
           const url = LS.GLB_CHARACTER_MANIFEST[k];
           if (url && slots[k]) {
-            loadGLBIntoSlot(k, url, url.split('/').pop());
+            loadGLBIntoSlot(k, url, url.split('/').pop(), k !== activeKey);
           }
         });
       }
