@@ -554,28 +554,61 @@ window.LailaSalma = window.LailaSalma || {};
       return actions.get(clip);
     }
 
+    let lastTransitionTime = -1;
+
     function fadeToClip(clip, fadeSec, timeScale) {
       const next = getAction(clip);
       if (!next) return;
+      const dur = Math.max(0.06, Math.min(0.45, fadeSec !== undefined ? fadeSec : 0.20));
+      const ts = timeScale !== undefined ? timeScale : 1.0;
+
       if (activeAction === next) {
-        if (timeScale !== undefined) next.setEffectiveTimeScale(timeScale);
+        next.paused = false;
+        next.enabled = true;
+        if (!next.isRunning()) next.play();
+        if (next.getEffectiveWeight() < 0.99) {
+          next.stopFading();
+          next.setEffectiveWeight(1.0);
+        }
+        next.setEffectiveTimeScale(ts);
         return;
       }
+
+      const prev = activeAction;
+      // Stop any 3rd+ stale action so overlapping fade interpolants NEVER fight or zero-out bones!
+      actions.forEach(act => {
+        if (act !== next && act !== prev) {
+          act.stopFading();
+          act.stop();
+          act.setEffectiveWeight(0.0);
+        }
+      });
+
+      next.stopFading();
       next.reset();
+      next.paused = false;
       next.enabled = true;
-      next.setEffectiveTimeScale(timeScale !== undefined ? timeScale : 1.0);
+      next.setEffectiveTimeScale(ts);
       next.setEffectiveWeight(1.0);
-      if (activeAction) {
-        next.play();
-        activeAction.crossFadeTo(next, fadeSec !== undefined ? fadeSec : 0.22, false);
-      } else {
-        next.play();
+      next.play();
+
+      if (prev) {
+        prev.stopFading();
+        prev.paused = false;
+        prev.enabled = true;
+        if (!prev.isRunning()) {
+          prev.stop();
+          prev.setEffectiveWeight(0.0);
+        } else {
+          prev.crossFadeTo(next, dur, false);
+        }
       }
       activeAction = next;
+      lastTransitionTime = performance.now() * 0.001;
     }
 
     if (clipMap.idle) {
-      fadeToClip(clipMap.idle, 0.01, 1.0);
+      fadeToClip(clipMap.idle, 0.06, 1.0);
     }
 
     const rig = {
@@ -597,8 +630,17 @@ window.LailaSalma = window.LailaSalma || {};
         manualClipIndex = -1;
         const normalized = stateName || 'idle';
         const stateChanged = normalized !== currentState;
+        if (!mixer) {
+          currentState = normalized;
+          return;
+        }
+        // Prevent rapid sub-100ms locomotion ping-ponging (walk <-> idle <-> run) from thrashing crossfades
+        const nowSec = performance.now() * 0.001;
+        const isLoco = (s) => s === 'idle' || s === 'walk' || s === 'run';
+        if (stateChanged && isLoco(normalized) && isLoco(currentState) && (nowSec - lastTransitionTime) < 0.11) {
+          return;
+        }
         currentState = normalized;
-        if (!mixer) return;
         if (normalized !== 'idle') {
           idleElapsed = 0;
           idleVariantIdx = 0;
@@ -609,9 +651,9 @@ window.LailaSalma = window.LailaSalma || {};
             return;
           }
           const ts = normalized === 'jump' ? 1.65 : 1.0;
-          fadeToClip(clip, normalized === 'jump' ? 0.10 : 0.24, ts);
+          fadeToClip(clip, normalized === 'jump' ? 0.10 : 0.20, ts);
         } else if (!humanoidAnimator && clipMap.idle) {
-          fadeToClip(clipMap.idle, 0.22, 1.0);
+          fadeToClip(clipMap.idle, 0.20, 1.0);
         }
       },
       playClipByIndex(idx) {
@@ -819,10 +861,8 @@ window.LailaSalma = window.LailaSalma || {};
   function ensureInterimCharacterVisible(charObj, portraitStyle) {
     if (!charObj || charObj.glbRig) return;
     if (charObj.root) charObj.root.visible = true;
-    if (!charObj.hd2dRig && LS.attachHD2DIfConfigured) {
-      LS.attachHD2DIfConfigured(charObj, portraitStyle);
-    }
-    if (!charObj.hd2dRig && charObj.bodyPivot) {
+    // Always keep procedural 3D character visible immediately (zero network latency!)
+    if (charObj.bodyPivot) {
       charObj.bodyPivot.visible = true;
     }
   }
@@ -832,16 +872,14 @@ window.LailaSalma = window.LailaSalma || {};
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
     if (!url) return null;
 
-    // Briefly hide the procedural mesh while GLB fetches on fast connections,
-    // but guarantee an interim visible rig after 1.4s so Salma/Laila/Dad are NEVER invisible on 4G+!
-    if (charObj.bodyPivot) {
-      charObj.bodyPivot.visible = false;
-    }
-    if (charObj._glbFallbackTimer) clearTimeout(charObj._glbFallbackTimer);
-    charObj._glbFallbackTimer = setTimeout(() => {
+    // Keep the character immediately visible from Frame 1 while the Tripo3D .glb downloads,
+    // then swap cleanly to glbRig the instant it finishes — Laila, Salma & Dad are NEVER invisible!
+    if (charObj.root) charObj.root.visible = true;
+    if (charObj.bodyPivot) charObj.bodyPivot.visible = true;
+    if (charObj._glbFallbackTimer) {
+      clearTimeout(charObj._glbFallbackTimer);
       charObj._glbFallbackTimer = null;
-      ensureInterimCharacterVisible(charObj, portraitStyle);
-    }, 1400);
+    }
 
     const targetHeight = LS.GLB_TARGET_HEIGHTS[portraitStyle] || 1.24;
     const loadWithRetry = (attempt) => {
@@ -858,11 +896,7 @@ window.LailaSalma = window.LailaSalma || {};
     const p = loadWithRetry(0)
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
-        if (charObj._glbFallbackTimer) {
-          clearTimeout(charObj._glbFallbackTimer);
-          charObj._glbFallbackTimer = null;
-        }
-        console.warn('[GLB] Falling back to visible character for', portraitStyle, err);
+        console.warn('[GLB] Keeping visible fallback character for', portraitStyle, err);
         ensureInterimCharacterVisible(charObj, portraitStyle);
         return null;
       });
@@ -888,5 +922,22 @@ window.LailaSalma = window.LailaSalma || {};
         activeRigs.delete(rig);
       }
     });
+    // Per-frame Visibility Watchdog: guarantee Laila & Salma ALWAYS have an active visible rig!
+    if (LS.chars) {
+      [LS.chars.laila, LS.chars.salma].forEach(ch => {
+        if (!ch || !ch.root) return;
+        ch.root.visible = true;
+        const hasGlb = Boolean(ch.glbRig && ch.glbRig.group && ch.glbRig.group.parent);
+        const hasHd2d = Boolean(ch.hd2dRig && ch.hd2dRig.group && ch.hd2dRig.group.parent);
+        if (hasGlb) {
+          ch.glbRig.group.visible = true;
+          if (ch.bodyPivot) ch.bodyPivot.visible = false;
+        } else if (hasHd2d) {
+          ch.hd2dRig.group.visible = true;
+        } else if (ch.bodyPivot) {
+          ch.bodyPivot.visible = true;
+        }
+      });
+    }
   };
 })(window.LailaSalma);

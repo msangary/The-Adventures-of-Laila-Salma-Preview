@@ -1924,10 +1924,13 @@ window.LailaSalma = window.LailaSalma || {};
   }
   LS.resolveCollisions = resolveCollisions;
 
+  let companionMoveState = 'idle';
+
   function updateSalmaCompanion(dt, elapsed, isRunning, speed) {
     const leader = getLeader();
     const follower = getCompanion();
     if (!leader || !follower) return;
+    leader.root.visible = true;
     follower.root.visible = true;
 
     const lp = leader.root.position;
@@ -1938,6 +1941,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     // Piggyback Ride mode! Companion happily rides behind Laila's shoulders when Laila leads!
     if (LS.state.activeLeader !== 'salma' && LS.runtime.piggybackUntil && Date.now() < LS.runtime.piggybackUntil && LS.runtime.highFiveTimer <= 0) {
+      companionMoveState = 'sit';
       const backX = -Math.sin(leader.root.rotation.y) * 0.34;
       const backZ = -Math.cos(leader.root.rotation.y) * 0.34;
       sp.set(lp.x + backX, lp.y + 0.62, lp.z + backZ);
@@ -1964,42 +1968,54 @@ window.LailaSalma = window.LailaSalma || {};
     const dz = targetZ - sp.z;
     const dist = Math.hypot(dx, dz);
 
+    // Clean hysteresis prevents walk <-> idle <-> run animation thrashing!
     if (dist > (inRoom ? 5.2 : 12)) {
       sp.set(targetX, getGroundH(targetX, targetZ), targetZ);
       resolveCollisions(sp, inRoom ? 0.24 : 0.36);
-    } else if (dist > 0.25) {
-      const followSpeed = Math.max(speed * 1.04, dist * 3.4);
-      const step = Math.min(dist, followSpeed * dt);
-      sp.x += (dx / dist) * step;
-      sp.z += (dz / dist) * step;
-      resolveCollisions(sp, inRoom ? 0.24 : 0.36);
-
-      const targetRot = Math.atan2(dx, dz);
-      let diff = targetRot - follower.root.rotation.y;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      follower.root.rotation.y += diff * Math.min(1, dt * 12);
-
-      const sprinting = isRunning || dist > 2.2;
-      const freq = sprinting ? 14.5 : 9.5;
-      const amp = sprinting ? 0.82 : 0.52;
-      const swing = Math.sin(elapsed * freq + 0.8) * amp;
-      follower.leftLeg.rotation.x = swing;
-      follower.rightLeg.rotation.x = -swing;
-      follower.leftArm.rotation.x = -swing * 0.85;
-      if (LS.runtime.poseTimer <= 0) follower.rightArm.rotation.x = swing * 0.85;
-      if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, swing, sprinting ? 'run' : 'walk', elapsed);
-    } else {
-      let diff = leader.root.rotation.y - follower.root.rotation.y;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      follower.root.rotation.y += diff * Math.min(1, dt * 8);
-
-      follower.leftLeg.rotation.x *= 0.82;
-      follower.rightLeg.rotation.x *= 0.82;
-      follower.leftArm.rotation.x *= 0.82;
-      if (LS.runtime.poseTimer <= 0) follower.rightArm.rotation.x *= 0.82;
+      companionMoveState = 'idle';
       if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, 0, 'idle', elapsed + 0.7);
+    } else {
+      const wasMoving = companionMoveState === 'walk' || companionMoveState === 'run';
+      const shouldMove = wasMoving ? (dist > 0.16) : (dist > 0.38);
+
+      if (shouldMove && dist > 0.001) {
+        const wasRunning = companionMoveState === 'run';
+        const sprinting = isRunning || (wasRunning ? (dist > 1.60) : (dist > 2.45));
+        companionMoveState = sprinting ? 'run' : 'walk';
+
+        const followSpeed = Math.max(speed * 1.04, dist * 3.4);
+        const step = Math.min(dist, followSpeed * dt);
+        sp.x += (dx / dist) * step;
+        sp.z += (dz / dist) * step;
+        resolveCollisions(sp, inRoom ? 0.24 : 0.36);
+
+        const targetRot = Math.atan2(dx, dz);
+        let diff = targetRot - follower.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        follower.root.rotation.y += diff * Math.min(1, dt * 12);
+
+        const freq = sprinting ? 14.5 : 9.5;
+        const amp = sprinting ? 0.82 : 0.52;
+        const swing = Math.sin(elapsed * freq + 0.8) * amp;
+        follower.leftLeg.rotation.x = swing;
+        follower.rightLeg.rotation.x = -swing;
+        follower.leftArm.rotation.x = -swing * 0.85;
+        if (LS.runtime.poseTimer <= 0) follower.rightArm.rotation.x = swing * 0.85;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, swing, companionMoveState, elapsed);
+      } else {
+        companionMoveState = 'idle';
+        let diff = leader.root.rotation.y - follower.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        follower.root.rotation.y += diff * Math.min(1, dt * 8);
+
+        follower.leftLeg.rotation.x *= 0.82;
+        follower.rightLeg.rotation.x *= 0.82;
+        follower.leftArm.rotation.x *= 0.82;
+        if (LS.runtime.poseTimer <= 0) follower.rightArm.rotation.x *= 0.82;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, 0, 'idle', elapsed + 0.7);
+      }
     }
 
     const groundY = getGroundH(sp.x, sp.z);
