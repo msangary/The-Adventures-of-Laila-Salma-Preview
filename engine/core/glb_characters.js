@@ -123,7 +123,7 @@ window.LailaSalma = window.LailaSalma || {};
     const entries = {};
     model.traverse(node => {
       if (!node.isBone) return;
-      const cleanName = String(node.name || '').replace(/^mixamorig[:_]?/i, '');
+      const cleanName = String(node.name || '').replace(/^mixamorig[:_]?/i, '').replace(/_\d+$/, '');
       Object.keys(names).forEach(key => {
         if (!entries[key] && names[key].test(cleanName)) {
           const parentWorldQ = new THREE.Quaternion();
@@ -200,7 +200,7 @@ window.LailaSalma = window.LailaSalma || {};
         const isWave = stateName === 'wave';
         const isBike = stateName === 'bike_pedal';
         const isMoving = !isSitChair && !isSitFloor && !isJump && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
-        const isRun = isMoving && (speed > 2.9 || stateName === 'run');
+        const isRun = isMoving && (stateName === 'run' || (stateName !== 'walk' && speed > 6.4));
 
         // Natural relaxed arm drop from Tripo/Mixamo 38° A-Pose down toward sides
         const RELAX_ARM_Z = 0.50; // LeftArm uses -RELAX_ARM_Z, RightArm uses +RELAX_ARM_Z
@@ -239,7 +239,7 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('lForeArm', -0.48, 0.22, 0, alpha);
           poseBone('rForeArm', -0.48, -0.22, 0, alpha);
         } else if (isJump) {
-          hipDropY = 0.03;
+          hipDropY = 0.02;
           poseBone('hips', 0.08, 0, 0, alpha);
           poseBone('spine', -0.06, 0, 0, alpha);
           poseBone('spine1', -0.04, 0, 0, alpha);
@@ -268,42 +268,42 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('lForeArm', -0.32, 0, 0, alpha);
           poseBone('rForeArm', -0.32, 0, 0, alpha);
         } else if (isMoving) {
-          const rate = isRun ? 11.4 : 7.8;
+          const rate = isRun ? 10.6 : 7.4;
           walkPhase += safeDt * rate;
           const s = Math.sin(walkPhase);
           const c = Math.cos(walkPhase);
-          const strideAmp = isRun ? 0.66 : 0.44;
-          const armAmp = isRun ? 0.72 : 0.42;
+          const strideAmp = isRun ? 0.76 : 0.56;
+          const armAmp = isRun ? 0.78 : 0.50;
 
-          // Natural double-frequency vertical stride bob + subtle hip sway
-          hipDropY = -Math.abs(s) * (isRun ? 0.036 : 0.020) + (isRun ? 0.015 : 0.008);
-          hipSwayX = s * (isRun ? 0.014 : 0.010);
+          // Subtle grounded weight drop only (never hops upward above rest height!)
+          hipDropY = -Math.abs(s) * (isRun ? 0.016 : 0.009);
+          hipSwayX = s * (isRun ? 0.010 : 0.008);
 
           const leanFwd = isRun ? 0.14 : 0.05;
-          poseBone('hips', leanFwd * 0.5, -s * 0.08, s * 0.035, alpha);
-          poseBone('spine', leanFwd * 0.5, s * 0.07, -s * 0.025, alpha);
-          poseBone('spine1', 0.02, s * 0.06, 0, alpha);
+          poseBone('hips', leanFwd * 0.5, -s * 0.09, s * 0.03, alpha);
+          poseBone('spine', leanFwd * 0.5, s * 0.08, -s * 0.02, alpha);
+          poseBone('spine1', 0.02, s * 0.07, 0, alpha);
           poseBone('spine2', 0.0, s * 0.04, 0, alpha);
           poseBone('head', -leanFwd * 0.7, -s * 0.04, 0, alpha);
 
           // Articulated human stride: thigh swings forward (-rx), knee bends backward (+rx) during swing phase!
           const lThigh = -s * strideAmp;
           const rThigh = s * strideAmp;
-          const lKnee = Math.max(0.06, (-c * 0.55 + 0.42) * (isRun ? 1.15 : 0.78));
-          const rKnee = Math.max(0.06, (c * 0.55 + 0.42) * (isRun ? 1.15 : 0.78));
+          const lKnee = Math.max(0.08, (-c * 0.58 + 0.46) * (isRun ? 1.24 : 0.92));
+          const rKnee = Math.max(0.08, (c * 0.58 + 0.46) * (isRun ? 1.24 : 0.92));
 
           poseBone('lUpLeg', lThigh, 0, 0.02, alpha);
           poseBone('rUpLeg', rThigh, 0, -0.02, alpha);
           poseBone('lLeg', lKnee, 0, 0, alpha);
           poseBone('rLeg', rKnee, 0, 0, alpha);
-          poseBone('lFoot', -lKnee * 0.35 + s * 0.16, 0, 0, alpha);
-          poseBone('rFoot', -rKnee * 0.35 - s * 0.16, 0, 0, alpha);
+          poseBone('lFoot', -lKnee * 0.38 + s * 0.22, 0, 0, alpha);
+          poseBone('rFoot', -rKnee * 0.38 - s * 0.22, 0, 0, alpha);
 
           // Counter-swinging arms with natural bent elbows!
           const lArmSwing = s * armAmp;
           const rArmSwing = -s * armAmp;
-          const lElbow = isRun ? (-0.95 - Math.max(0, -s) * 0.35) : (-0.28 - Math.max(0, -s) * 0.32);
-          const rElbow = isRun ? (-0.95 - Math.max(0, s) * 0.35) : (-0.28 - Math.max(0, s) * 0.32);
+          const lElbow = isRun ? (-1.02 - Math.max(0, -s) * 0.35) : (-0.30 - Math.max(0, -s) * 0.34);
+          const rElbow = isRun ? (-1.02 - Math.max(0, s) * 0.35) : (-0.30 - Math.max(0, s) * 0.34);
 
           poseBone('lShoulder', 0, 0, -0.04, alpha);
           poseBone('rShoulder', 0, 0, 0.04, alpha);

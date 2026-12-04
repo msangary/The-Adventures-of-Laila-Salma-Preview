@@ -2581,12 +2581,11 @@ window.LailaSalma = window.LailaSalma || {};
       leader.rightArm.rotation.x = swing * 0.8;
       leader.rightArm.rotation.z = 0;
       if (follower) follower.rightArm.rotation.z = 0;
-      if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, swing, isRunning ? 'run' : 'walk', elapsed);
+      if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, swing, !grounded ? 'jump' : (isRunning ? 'run' : 'walk'), elapsed);
     } else {
       leader.leftLeg.rotation.x *= 0.82;
       leader.rightLeg.rotation.x *= 0.82;
       leader.leftArm.rotation.x *= 0.82;
-      if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, 0, 'idle', elapsed);
 
       if (LS.runtime.poseTimer > 0) {
         LS.runtime.poseTimer -= dt;
@@ -2594,13 +2593,16 @@ window.LailaSalma = window.LailaSalma || {};
         leader.rightArm.rotation.z = 2.15 + Math.sin(elapsed * 9.5) * 0.34;
         if (leader.rightElbow) leader.rightElbow.rotation.x = -0.32;
         leader.headGroup.rotation.z = -0.08 + Math.sin(elapsed * 4.5) * 0.06;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, 0, !grounded ? 'jump' : 'wave', elapsed);
         if (follower) {
           follower.rightArm.rotation.x = -0.42;
           follower.rightArm.rotation.z = 2.22 + Math.sin(elapsed * 10.0 + 0.5) * 0.38;
           if (follower.rightElbow) follower.rightElbow.rotation.x = -0.32;
           follower.headGroup.rotation.z = 0.08 - Math.sin(elapsed * 4.5) * 0.08;
+          if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, 0, 'wave', elapsed + 0.4);
         }
       } else {
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, 0, !grounded ? 'jump' : 'idle', elapsed);
         leader.rightArm.rotation.x *= 0.82;
         leader.rightArm.rotation.z *= 0.8;
         leader.headGroup.rotation.z *= 0.8;
