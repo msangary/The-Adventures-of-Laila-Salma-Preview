@@ -258,15 +258,18 @@ window.LailaSalma = window.LailaSalma || {};
     const sp = meta.spawn;
     const baseH = getGroundH(sp.x, sp.z);
     if (LS.chars.laila) {
+      LS.chars.laila.root.visible = true;
       LS.chars.laila.root.position.set(sp.x, baseH, sp.z);
       LS.chars.laila.root.rotation.y = sp.rotY;
     }
     if (LS.chars.salma) {
+      LS.chars.salma.root.visible = true;
       LS.chars.salma.root.position.set(
         sp.x - (meta.isInterior ? 0.65 : 1.1),
         baseH,
         sp.z + (meta.isInterior ? 0.55 : 1.1)
       );
+      resolveCollisions(LS.chars.salma.root.position, meta.isInterior ? 0.24 : 0.36);
       LS.chars.salma.root.rotation.y = sp.rotY;
     }
     camYaw = sp.rotY;
@@ -567,9 +570,12 @@ window.LailaSalma = window.LailaSalma || {};
 
     const sp = customSpawn || (viaTrain ? meta.arrivalSpawn : meta.spawn);
     const baseH = LS.activeWorld.getGroundHeight ? LS.activeWorld.getGroundHeight(sp.x, sp.z) : 0;
+    LS.chars.laila.root.visible = true;
     LS.chars.laila.root.position.set(sp.x, baseH, sp.z);
     LS.chars.laila.root.rotation.y = sp.rotY;
+    LS.chars.salma.root.visible = true;
     LS.chars.salma.root.position.set(sp.x - (meta.isInterior ? 0.65 : 1.1), baseH, sp.z + (meta.isInterior ? 0.55 : 1.1));
+    resolveCollisions(LS.chars.salma.root.position, meta.isInterior ? 0.24 : 0.36);
     LS.chars.salma.root.rotation.y = sp.rotY;
     grounded = true;
     salmaGrounded = true;
@@ -1922,9 +1928,13 @@ window.LailaSalma = window.LailaSalma || {};
     const leader = getLeader();
     const follower = getCompanion();
     if (!leader || !follower) return;
+    follower.root.visible = true;
 
     const lp = leader.root.position;
     const sp = follower.root.position;
+    if (!Number.isFinite(sp.x) || !Number.isFinite(sp.y) || !Number.isFinite(sp.z)) {
+      sp.set(lp.x - 0.65, lp.y, lp.z + 0.55);
+    }
 
     // Piggyback Ride mode! Companion happily rides behind Laila's shoulders when Laila leads!
     if (LS.state.activeLeader !== 'salma' && LS.runtime.piggybackUntil && Date.now() < LS.runtime.piggybackUntil && LS.runtime.highFiveTimer <= 0) {

@@ -1020,4 +1020,921 @@
     });
     return g;
   };
+
+  // --------------------------------------------------------------------------
+  // 8. STUDIO GHIBLI CHEF KITCHEN COLLECTION (All 11 Bespoke Reference Pieces!)
+  // --------------------------------------------------------------------------
+  function getKitchenMarbleTex() {
+    if (texCache.kitchenMarble) return texCache.kitchenMarble;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, 512, 512);
+    bg.addColorStop(0, '#faf8f4');
+    bg.addColorStop(0.5, '#f4f1eb');
+    bg.addColorStop(1, '#ede8df');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+    // Soft hand-painted Carrara grey-taupe marble veins
+    for (let v = 0; v < 14; v++) {
+      ctx.strokeStyle = v % 3 === 0 ? 'rgba(138,136,132,0.28)' : 'rgba(176,172,166,0.20)';
+      ctx.lineWidth = v % 3 === 0 ? 2.8 : 1.4;
+      ctx.beginPath();
+      const y0 = (v * 41) % 512;
+      ctx.moveTo(0, y0);
+      ctx.bezierCurveTo(
+        140, y0 + Math.sin(v * 1.4) * 58,
+        340, y0 - Math.cos(v * 0.9) * 62,
+        512, (y0 + 74) % 512
+      );
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = LS.maxAnisotropy || 4;
+    texCache.kitchenMarble = tex;
+    return tex;
+  }
+
+  function getBrushedSteelTex() {
+    if (texCache.brushedSteel) return texCache.brushedSteel;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, '#dde2e7');
+    grad.addColorStop(0.45, '#c6cdd4');
+    grad.addColorStop(1, '#b4bcc4');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(72,82,92,0.08)';
+      ctx.fillRect(0, y, 256, 1);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    texCache.brushedSteel = tex;
+    return tex;
+  }
+
+  function getWovenRattanTex() {
+    if (texCache.wovenRattan) return texCache.wovenRattan;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#c89b66'; ctx.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 16; row++) {
+      for (let col = 0; col < 16; col++) {
+        const even = (row + col) % 2 === 0;
+        ctx.fillStyle = even ? '#d8ad78' : '#b48552';
+        ctx.fillRect(col * 16 + 1, row * 16 + 1, 14, 14);
+        ctx.strokeStyle = 'rgba(84,54,28,0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(col * 16 + 1, row * 16 + 1, 14, 14);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    texCache.wovenRattan = tex;
+    return tex;
+  }
+
+  function makeKitchenOakMats() {
+    const oakLightTex = getOakTex('light');
+    oakLightTex.encoding = THREE.sRGBEncoding;
+    const oakWarmTex = getOakTex('warm');
+    oakWarmTex.encoding = THREE.sRGBEncoding;
+    return {
+      oakLight: LS.makeSurfaceMat(oakLightTex, { roughness: 0.72, metalness: 0.03 }),
+      oakWarm: LS.makeSurfaceMat(oakWarmTex, { roughness: 0.74, metalness: 0.03 }),
+      marble: LS.makeSurfaceMat(getKitchenMarbleTex(), { roughness: 0.34, metalness: 0.04 }),
+      steel: LS.makeSurfaceMat(getBrushedSteelTex(), { roughness: 0.32, metalness: 0.56 }),
+      chrome: LS.makeToonMat(0xe5eaef, { roughness: 0.22, metalness: 0.72 }),
+      darkMetal: LS.makeToonMat(0x2c3035, { roughness: 0.45, metalness: 0.36 }),
+      brass: LS.makeToonMat(0xdcb45c, { roughness: 0.34, metalness: 0.62 }),
+      glassClear: new THREE.MeshStandardMaterial({
+        color: 0xe6f4fb,
+        roughness: 0.12,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false
+      }),
+      glassDark: new THREE.MeshStandardMaterial({
+        color: 0x1e252c,
+        roughness: 0.14,
+        metalness: 0.22,
+        transparent: true,
+        opacity: 0.72
+      })
+    };
+  }
+
+  // Helper: Recessed Shaker Cabinet Door or Drawer Front with Brass Knob
+  function createShakerFront(w, h, oakFrame, oakInset, brassMat, knobPos) {
+    const g = new THREE.Group();
+    const panel = createRoundedBox(w, h, 0.022, 0.008, 0.004, oakInset);
+    g.add(panel);
+    const railW = Math.min(0.055, w * 0.16, h * 0.22);
+    // Top & bottom stiles
+    [-1, 1].forEach(sy => {
+      const r = createRoundedBox(w, railW, 0.030, 0.006, 0.004, oakFrame);
+      r.position.set(0, sy * (h * 0.5 - railW * 0.5), 0.005);
+      g.add(r);
+    });
+    // Left & right stiles
+    [-1, 1].forEach(sx => {
+      const s = createRoundedBox(railW, h - railW * 1.6, 0.030, 0.006, 0.004, oakFrame);
+      s.position.set(sx * (w * 0.5 - railW * 0.5), 0, 0.005);
+      g.add(s);
+    });
+    if (knobPos) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.018, 7), brassMat);
+      stem.rotation.x = Math.PI / 2;
+      stem.position.set(knobPos[0], knobPos[1], 0.020);
+      g.add(stem);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.017, 9, 7), brassMat);
+      knob.position.set(knobPos[0], knobPos[1], 0.032);
+      g.add(knob);
+    }
+    return g;
+  }
+
+  // Helper: Small Terracotta Potted Kitchen Herb (Basil / Rosemary / Thyme)
+  function buildTerracottaHerbPot(scale, leafHex, styleIdx) {
+    const g = new THREE.Group();
+    const s = scale || 1.0;
+    const potMat = LS.makeToonMat(0xc46b47, { roughness: 0.85 });
+    const soilMat = LS.makeToonMat(0x4b3526);
+    const leafMat = LS.makeToonMat(leafHex || 0x4c9449);
+    const leafHi = LS.makeToonMat(0x6eb85e);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * s, 0.042 * s, 0.095 * s, 10), potMat);
+    pot.position.y = 0.048 * s; pot.castShadow = true; g.add(pot);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * s, 0.059 * s, 0.020 * s, 10), potMat);
+    rim.position.y = 0.090 * s; g.add(rim);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.052 * s, 0.052 * s, 0.010 * s, 9), soilMat);
+    soil.position.y = 0.094 * s; g.add(soil);
+    const sprigs = styleIdx === 1 ? 7 : 6;
+    for (let i = 0; i < sprigs; i++) {
+      const ang = (i / sprigs) * Math.PI * 2 + styleIdx * 0.4;
+      const r = (i === 0 ? 0.0 : 0.024 * s);
+      const h = (0.045 + (i % 3) * 0.018) * s;
+      const lf = new THREE.Mesh(
+        new THREE.SphereGeometry((styleIdx === 2 ? 0.022 : 0.028) * s, 7, 6),
+        i % 2 === 0 ? leafMat : leafHi
+      );
+      lf.scale.set(styleIdx === 1 ? 0.65 : 1.05, styleIdx === 1 ? 1.55 : 0.92, 0.85);
+      lf.position.set(Math.cos(ang) * r, 0.105 * s + h * 0.55, Math.sin(ang) * r);
+      lf.rotation.z = Math.cos(ang) * 0.25;
+      g.add(lf);
+    }
+    return g;
+  }
+
+  // Helper: Curved Tube Handle for Fridge / Oven / Microwave
+  function createCurvedBarHandle(length, standoff, radius, horizontal, mat) {
+    const pts = [];
+    const half = length * 0.5;
+    if (horizontal) {
+      pts.push(
+        new THREE.Vector3(-half, 0, 0),
+        new THREE.Vector3(-half * 0.85, 0, standoff),
+        new THREE.Vector3(0, 0, standoff * 1.12),
+        new THREE.Vector3(half * 0.85, 0, standoff),
+        new THREE.Vector3(half, 0, 0)
+      );
+    } else {
+      pts.push(
+        new THREE.Vector3(0, -half, 0),
+        new THREE.Vector3(0, -half * 0.85, standoff),
+        new THREE.Vector3(0, 0, standoff * 1.12),
+        new THREE.Vector3(0, half * 0.85, standoff),
+        new THREE.Vector3(0, half, 0)
+      );
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, 14, radius || 0.012, 8, false);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    return m;
+  }
+
+  // 8.0 Matching Warm-Oak Paneled Counter Cabinet w/ White Marble Countertop & Backsplash
+  F.buildKitchenCounterUnit = function (w, d, opts) {
+    const cfg = opts || {};
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const cw = w || 1.40;
+    const cd = d || 0.78;
+    const h = 0.90;
+
+    // Recessed plinth toe-kick
+    const plinth = createRoundedBox(cw - 0.06, 0.09, cd - 0.10, 0.01, 0.005, M.oakWarm);
+    plinth.position.set(0, 0.045, -0.03); g.add(plinth);
+    // Main beveled oak cabinet carcass
+    const body = createRoundedBox(cw - 0.02, h - 0.14, cd - 0.06, 0.015, 0.008, M.oakLight);
+    body.position.set(0, 0.09 + (h - 0.14) * 0.5, -0.01); g.add(body);
+    // White-veined marble countertop slab + low marble backsplash
+    const top = createRoundedBox(cw + 0.02, 0.055, cd + 0.02, 0.015, 0.008, M.marble);
+    top.position.set(0, h - 0.025, 0.01); g.add(top);
+    if (cfg.backsplash !== false) {
+      const splash = createRoundedBox(cw + 0.01, 0.14, 0.026, 0.006, 0.004, M.marble);
+      splash.position.set(0, h + 0.065, -cd * 0.5 + 0.015); g.add(splash);
+    }
+
+    // Shaker doors & top drawers
+    const doorCount = Math.max(2, Math.round(cw / 0.48));
+    const slotW = (cw - 0.08) / doorCount;
+    for (let i = 0; i < doorCount; i++) {
+      const cx = -(cw - 0.08) * 0.5 + slotW * (i + 0.5);
+      const drw = createShakerFront(slotW - 0.022, 0.155, M.oakWarm, M.oakLight, M.brass, [0, 0]);
+      drw.position.set(cx, h - 0.14, cd * 0.5 - 0.032);
+      g.add(drw);
+      const knobSide = (i % 2 === 0) ? (slotW * 0.30) : (-slotW * 0.30);
+      const door = createShakerFront(slotW - 0.022, 0.52, M.oakWarm, M.oakLight, M.brass, [knobSide, 0.14]);
+      door.position.set(cx, 0.37, cd * 0.5 - 0.032);
+      g.add(door);
+    }
+    return g;
+  };
+
+  // 8.1 WARM-OAK PANELED SINK BASE CABINET w/ Marble Top, Undermount Sink, Gooseneck Faucet & 3 Potted Herbs!
+  F.buildKitchenSinkCabinet = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const cw = 1.78, cd = 0.78, h = 0.90;
+
+    // Recessed toe-kick + warm-oak carcass
+    const plinth = createRoundedBox(cw - 0.06, 0.09, cd - 0.10, 0.01, 0.005, M.oakWarm);
+    plinth.position.set(0, 0.045, -0.03); g.add(plinth);
+    const body = createRoundedBox(cw - 0.02, h - 0.14, cd - 0.06, 0.015, 0.008, M.oakLight);
+    body.position.set(0, 0.09 + (h - 0.14) * 0.5, -0.01); g.add(body);
+
+    // Left 2 tall shaker doors under sink + Right 1 top drawer & 1 lower shaker door (exact reference layout!)
+    const leftDoorW = 0.52;
+    [-0.57, -0.02].forEach((dx, idx) => {
+      const kSide = idx === 0 ? 0.18 : -0.18;
+      const d = createShakerFront(leftDoorW, 0.70, M.oakWarm, M.oakLight, M.brass, [kSide, 0.22]);
+      d.position.set(dx, 0.46, cd * 0.5 - 0.032); g.add(d);
+    });
+    const rDrawer = createShakerFront(0.56, 0.165, M.oakWarm, M.oakLight, M.brass, [0, 0]);
+    rDrawer.position.set(0.56, 0.73, cd * 0.5 - 0.032); g.add(rDrawer);
+    const rDoor = createShakerFront(0.56, 0.51, M.oakWarm, M.oakLight, M.brass, [-0.20, 0.15]);
+    rDoor.position.set(0.56, 0.37, cd * 0.5 - 0.032); g.add(rDoor);
+
+    // White-veined marble countertop + low marble backsplash
+    const top = createRoundedBox(cw + 0.02, 0.055, cd + 0.02, 0.015, 0.008, M.marble);
+    top.position.set(0, h - 0.025, 0.01); g.add(top);
+    const splash = createRoundedBox(cw + 0.01, 0.14, 0.026, 0.006, 0.004, M.marble);
+    splash.position.set(0, h + 0.065, -cd * 0.5 + 0.015); g.add(splash);
+
+    // Undermount Stainless Sink Basin (Left-Center)
+    const sinkRim = createRoundedBox(0.76, 0.020, 0.50, 0.05, 0.006, M.chrome);
+    sinkRim.position.set(-0.28, h + 0.003, 0.02); g.add(sinkRim);
+    const sinkWell = createRoundedBox(0.68, 0.022, 0.42, 0.04, 0.005, LS.makeToonMat(0x88939e, { roughness: 0.35, metalness: 0.52 }));
+    sinkWell.position.set(-0.28, h + 0.006, 0.02); g.add(sinkWell);
+    const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), M.darkMetal);
+    drain.position.set(-0.28, h + 0.016, 0.02); g.add(drain);
+
+    // Curved Chrome Gooseneck Faucet + Twin Lever Handles
+    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.04, 10), M.chrome);
+    fBase.position.set(-0.28, h + 0.02, -0.26); g.add(fBase);
+    const gooseCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.28, h + 0.03, -0.26),
+      new THREE.Vector3(-0.28, h + 0.28, -0.26),
+      new THREE.Vector3(-0.28, h + 0.35, -0.17),
+      new THREE.Vector3(-0.28, h + 0.27, -0.09)
+    ]);
+    const faucet = new THREE.Mesh(new THREE.TubeGeometry(gooseCurve, 16, 0.014, 8, false), M.chrome);
+    faucet.castShadow = true; g.add(faucet);
+    [-0.10, 0.10].forEach(hx => {
+      const hPost = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.05, 8), M.chrome);
+      hPost.position.set(-0.28 + hx, h + 0.025, -0.26); g.add(hPost);
+      const lever = createRoundedBox(0.052, 0.014, 0.018, 0.004, 0.002, M.chrome);
+      lever.position.set(-0.28 + hx * 1.15, h + 0.052, -0.26); g.add(lever);
+    });
+
+    // 3 Cute Terracotta Potted Herbs lined up along the right side!
+    [[0.36, -0.18, 0.96, 0x4b9448, 0], [0.56, -0.14, 1.06, 0x5aa352, 1], [0.74, -0.19, 0.90, 0x3f8444, 2]].forEach(hb => {
+      const pot = buildTerracottaHerbPot(hb[2], hb[3], hb[4]);
+      pot.position.set(hb[0], h + 0.002, hb[1]);
+      g.add(pot);
+    });
+    return g;
+  };
+
+  // 8.2 STAINLESS FREESTANDING 4-BURNER STOVE / OVEN w/ Simmering Red-Copper Saucepan!
+  F.buildKitchenStoveOven = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = 0.88, d = 0.78, h = 0.90;
+
+    // Main brushed stainless range body
+    const body = createRoundedBox(w, h, d, 0.024, 0.010, M.steel);
+    body.position.set(0, h * 0.5, 0); g.add(body);
+    // Raised sloped backguard control panel
+    const backguard = createRoundedBox(w, 0.22, 0.13, 0.02, 0.008, M.steel);
+    backguard.position.set(0, h + 0.10, -d * 0.5 + 0.065); g.add(backguard);
+    const clockPanel = createRoundedBox(0.24, 0.07, 0.018, 0.008, 0.003, M.darkMetal);
+    clockPanel.position.set(0, h + 0.11, -d * 0.5 + 0.132); g.add(clockPanel);
+    const clockGlow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.006), LS.makeEmissiveMat(0xa8f5d2, 0x62e6b0, 0.85));
+    clockGlow.position.set(0, h + 0.11, -d * 0.5 + 0.142); g.add(clockGlow);
+
+    // Recessed dark ceramic/enamel cooktop well + 4 dark coil burners
+    const cooktopWell = createRoundedBox(w - 0.07, 0.018, d - 0.18, 0.02, 0.005, M.darkMetal);
+    cooktopWell.position.set(0, h + 0.005, 0.03); g.add(cooktopWell);
+    [[-0.21, -0.12, 0.125], [0.21, -0.12, 0.105], [-0.21, 0.16, 0.105], [0.21, 0.16, 0.130]].forEach(bn => {
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(bn[2], bn[2], 0.014, 16), LS.makeToonMat(0x1f2226));
+      outer.position.set(bn[0], h + 0.016, bn[1]); g.add(outer);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(bn[2] * 0.65, 0.009, 6, 16), LS.makeToonMat(0x454b52));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(bn[0], h + 0.024, bn[1]); g.add(ring);
+    });
+
+    // 5 Front Control Knobs on angled fascia strip
+    for (let k = 0; k < 5; k++) {
+      const kx = -0.31 + k * 0.155;
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.012, 12), M.darkMetal);
+      bezel.rotation.x = Math.PI / 2;
+      bezel.position.set(kx, h - 0.068, d * 0.5 + 0.004); g.add(bezel);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.026, 12), M.chrome);
+      knob.rotation.x = Math.PI / 2;
+      knob.position.set(kx, h - 0.068, d * 0.5 + 0.016); g.add(knob);
+    }
+
+    // Beveled Oven Door w/ Visible Interior Rack behind Tinted Glass & Curved Steel Handle
+    const ovenDoor = createRoundedBox(w - 0.08, 0.52, 0.036, 0.02, 0.008, M.steel);
+    ovenDoor.position.set(0, 0.51, d * 0.5 + 0.008); g.add(ovenDoor);
+    const ovenInterior = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.30, 0.012), LS.makeToonMat(0x282d33));
+    ovenInterior.position.set(0, 0.49, d * 0.5 + 0.018); g.add(ovenInterior);
+    // Visible chrome wire rack bars inside oven window
+    for (let r = 0; r < 2; r++) {
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.008, 0.008), M.chrome);
+      rack.position.set(0, 0.43 + r * 0.10, d * 0.5 + 0.024); g.add(rack);
+    }
+    const ovenGlass = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.010), M.glassDark);
+    ovenGlass.position.set(0, 0.49, d * 0.5 + 0.027); g.add(ovenGlass);
+    const ovenHandle = createCurvedBarHandle(0.64, 0.052, 0.013, true, M.chrome);
+    ovenHandle.position.set(0, 0.71, d * 0.5 + 0.022); g.add(ovenHandle);
+
+    // Bottom warming drawer
+    const botDrawer = createRoundedBox(w - 0.08, 0.18, 0.030, 0.015, 0.006, M.steel);
+    botDrawer.position.set(0, 0.13, d * 0.5 + 0.006); g.add(botDrawer);
+    const drwGrip = createRoundedBox(0.32, 0.018, 0.022, 0.005, 0.003, M.darkMetal);
+    drwGrip.position.set(0, 0.18, d * 0.5 + 0.018); g.add(drwGrip);
+
+    // Simmering Red-Copper Saucepan w/ Domed Lid & Long Black Handle on Front-Right Burner!
+    const panG = new THREE.Group();
+    panG.position.set(0.21, h + 0.022, 0.16);
+    const copperMat = LS.makeToonMat(0xc85d3b, { roughness: 0.30, metalness: 0.60 });
+    const panPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.105, 0.0),
+      new THREE.Vector2(0.118, 0.03),
+      new THREE.Vector2(0.122, 0.118),
+      new THREE.Vector2(0.128, 0.126),
+      new THREE.Vector2(0.112, 0.126)
+    ];
+    const panBody = new THREE.Mesh(new THREE.LatheGeometry(panPts, 18), copperMat);
+    panBody.castShadow = true; panG.add(panBody);
+    const lidPts = [
+      new THREE.Vector2(0.120, 0.124),
+      new THREE.Vector2(0.095, 0.145),
+      new THREE.Vector2(0.040, 0.158),
+      new THREE.Vector2(0.0, 0.162)
+    ];
+    const panLid = new THREE.Mesh(new THREE.LatheGeometry(lidPts, 16), copperMat);
+    panG.add(panLid);
+    const lidKnob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 9, 7), M.darkMetal);
+    lidKnob.position.y = 0.174; panG.add(lidKnob);
+    const panHandle = createRoundedBox(0.20, 0.022, 0.028, 0.008, 0.004, M.darkMetal);
+    panHandle.position.set(0.18, 0.115, 0.05);
+    panHandle.rotation.y = -0.32;
+    panHandle.rotation.z = 0.14;
+    panG.add(panHandle);
+    g.add(panG);
+
+    return g;
+  };
+
+  // Sculpted Brushed-Steel Chimney Range Hood (mounts above Stove)
+  F.buildRangeHood = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const canopy = createRoundedBox(0.92, 0.12, 0.62, 0.02, 0.01, M.steel);
+    canopy.position.set(0, 0, 0); g.add(canopy);
+    const slope = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 0.24, 4), M.steel);
+    slope.rotation.y = Math.PI / 4;
+    slope.scale.set(1.38, 1.0, 0.92);
+    slope.position.set(0, 0.18, -0.04); g.add(slope);
+    const chimney = createRoundedBox(0.34, 0.78, 0.28, 0.015, 0.008, M.steel);
+    chimney.position.set(0, 0.64, -0.14); g.add(chimney);
+    const lampStrip = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.08), LS.makeEmissiveMat(0xfff6dc, 0xffd27a, 0.92));
+    lampStrip.position.set(0, -0.062, -0.10); g.add(lampStrip);
+    return g;
+  };
+
+  // 8.3 INDUSTRIAL STEEL-FRAME BAR STOOL w/ Warm-Oak Rounded Seat & Cross Footrest Bars!
+  F.buildIndustrialBarStool = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const seatH = 0.66;
+
+    // Rounded beveled warm-oak seat
+    const seat = createRoundedBox(0.38, 0.048, 0.36, 0.055, 0.014, M.oakWarm);
+    seat.position.set(0, seatH, 0); g.add(seat);
+    // Steel under-seat mounting frame
+    const under = createRoundedBox(0.30, 0.022, 0.28, 0.02, 0.004, M.darkMetal);
+    under.position.set(0, seatH - 0.032, 0); g.add(under);
+
+    // 4 Splayed Tapered Brushed-Steel Legs
+    const topR = 0.135, botR = 0.185;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(s => {
+      const pTop = new THREE.Vector3(s[0] * topR, seatH - 0.03, s[1] * topR);
+      const pBot = new THREE.Vector3(s[0] * botR, 0.01, s[1] * botR);
+      const dir = new THREE.Vector3().subVectors(pBot, pTop);
+      const len = dir.length();
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.011, len, 8), M.steel);
+      leg.position.copy(pTop).addScaledVector(dir, 0.5);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+      leg.castShadow = true;
+      g.add(leg);
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.018, 8), M.darkMetal);
+      foot.position.set(pBot.x, 0.009, pBot.z); g.add(foot);
+    });
+
+    // 4 Horizontal Steel Footrest Stretcher Bars at y = 0.24m
+    const stretchY = 0.24;
+    const tFrac = (seatH - 0.03 - stretchY) / (seatH - 0.04);
+    const sr = topR + (botR - topR) * tFrac;
+    [-1, 1].forEach(side => {
+      const barX = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, sr * 2, 7), M.steel);
+      barX.rotation.z = Math.PI / 2;
+      barX.position.set(0, stretchY, side * sr); g.add(barX);
+      const barZ = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, sr * 2, 7), M.steel);
+      barZ.rotation.x = Math.PI / 2;
+      barZ.position.set(side * sr, stretchY, 0); g.add(barZ);
+    });
+    return g;
+  };
+
+  // 8.4 ROUNDED-CORNER STAINLESS FRIDGE / FREEZER w/ Chrome Handles & 3 Pastel Magnets!
+  F.buildKitchenFridge = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = 0.92, h = 2.06, d = 0.80;
+
+    // 4 short leveling feet
+    [[-0.36, -0.30], [0.36, -0.30], [-0.36, 0.30], [0.36, 0.30]].forEach(fp => {
+      const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.06, 8), M.darkMetal);
+      ft.position.set(fp[0], 0.03, fp[1]); g.add(ft);
+    });
+    // Rounded stainless cabinet chassis
+    const chassis = createRoundedBox(w, h - 0.05, d - 0.07, 0.06, 0.022, M.steel);
+    chassis.position.set(0, 0.05 + (h - 0.05) * 0.5, -0.035); g.add(chassis);
+    // Dark gasket recess
+    const gasket = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.08, 0.025), M.darkMetal);
+    gasket.position.set(0, 0.05 + (h - 0.05) * 0.5, d * 0.5 - 0.065); g.add(gasket);
+
+    // Top Freezer Door + Bottom Refrigerator Door (rounded beveled stainless slabs!)
+    const freezerDoor = createRoundedBox(w - 0.015, 0.58, 0.068, 0.048, 0.018, M.steel);
+    freezerDoor.position.set(0, 1.74, d * 0.5 - 0.025); g.add(freezerDoor);
+    const fridgeDoor = createRoundedBox(w - 0.015, 1.36, 0.068, 0.048, 0.018, M.steel);
+    fridgeDoor.position.set(0, 0.74, d * 0.5 - 0.025); g.add(fridgeDoor);
+
+    // Curved Vertical Chrome Handles (left side, matching reference!)
+    const hTop = createCurvedBarHandle(0.32, 0.055, 0.013, false, M.chrome);
+    hTop.position.set(-w * 0.5 + 0.095, 1.66, d * 0.5 + 0.005); g.add(hTop);
+    const hBot = createCurvedBarHandle(0.54, 0.055, 0.013, false, M.chrome);
+    hBot.position.set(-w * 0.5 + 0.095, 1.06, d * 0.5 + 0.005); g.add(hBot);
+
+    // Subtle embossed silver brand badge
+    const badge = createRoundedBox(0.15, 0.026, 0.010, 0.006, 0.003, M.chrome);
+    badge.position.set(0, 1.94, d * 0.5 + 0.012); g.add(badge);
+
+    // 3 Cute Pastel Sticky-Notes & Round Magnets on Freezer Door!
+    [
+      [0.08, 1.72, 0xfbe588, 0xe76f51, 0.07],
+      [0.24, 1.74, 0xb7ebd2, 0x3a86ff, -0.09],
+      [0.18, 1.56, 0xffcad4, 0xffbe0b, 0.05]
+    ].forEach(nt => {
+      const note = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.115, 0.005), LS.makeToonMat(nt[2]));
+      note.position.set(nt[0], nt[1], d * 0.5 + 0.013);
+      note.rotation.z = nt[4];
+      g.add(note);
+      const mag = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.009, 10), LS.makeToonMat(nt[3]));
+      mag.rotation.x = Math.PI / 2;
+      mag.position.set(nt[0], nt[1] + 0.038, d * 0.5 + 0.018);
+      g.add(mag);
+    });
+    return g;
+  };
+
+  // 8.5 WARM-OAK GLASS-FRONT PANTRY HUTCH CABINET w/ Jars, Canisters & Woven Baskets!
+  F.buildGlassPantryHutch = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = 1.22, h = 2.14, d = 0.52;
+    const rattanMat = LS.makeSurfaceMat(getWovenRattanTex(), { roughness: 0.84 });
+    const corkMat = LS.makeToonMat(0xb68652);
+    const ceramicMat = LS.makeToonMat(0xf5efe4, { roughness: 0.42 });
+
+    // 4 Short Tapered Oak Legs
+    [[-w * 0.43, -d * 0.38], [w * 0.43, -d * 0.38], [-w * 0.43, d * 0.38], [w * 0.43, d * 0.38]].forEach(lp => {
+      const leg = createTaperedLeg(0.12, 0.032, 0.022, M.oakWarm);
+      leg.position.set(lp[0], 0.06, lp[1]); g.add(leg);
+    });
+
+    // Cabinet Box (Open Front): Back, Left/Right Sides, Bottom, Top & Molded Crown Cornice
+    const back = createRoundedBox(w - 0.04, h - 0.16, 0.032, 0.008, 0.004, M.oakLight);
+    back.position.set(0, 0.12 + (h - 0.16) * 0.5, -d * 0.5 + 0.018); g.add(back);
+    [-1, 1].forEach(sx => {
+      const side = createRoundedBox(0.048, h - 0.16, d - 0.02, 0.012, 0.006, M.oakWarm);
+      side.position.set(sx * (w * 0.5 - 0.024), 0.12 + (h - 0.16) * 0.5, 0); g.add(side);
+    });
+    const botP = createRoundedBox(w, 0.048, d, 0.014, 0.007, M.oakWarm);
+    botP.position.set(0, 0.14, 0); g.add(botP);
+    const topP = createRoundedBox(w + 0.06, 0.058, d + 0.05, 0.016, 0.009, M.oakWarm);
+    topP.position.set(0, h - 0.025, 0.01); g.add(topP);
+
+    // 3 Interior Warm-Oak Shelves (creating 4 stocked pantry tiers!)
+    const shelfYs = [0.60, 1.06, 1.54];
+    shelfYs.forEach(sy => {
+      const sh = createRoundedBox(w - 0.10, 0.030, d - 0.08, 0.008, 0.004, M.oakLight);
+      sh.position.set(0, sy, -0.01); g.add(sh);
+    });
+
+    // TIER 4 (Top Shelf y = 1.555): 4 Clear Glass Pasta & Grain Jars with Cork Lids!
+    [[-0.38, 0.24, 0xf2c96d], [-0.14, 0.28, 0xf6eedc], [0.12, 0.22, 0xd88c52], [0.36, 0.26, 0xe8b95b]].forEach(jr => {
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, jr[1] * 0.72, 10), LS.makeToonMat(jr[2]));
+      fill.position.set(jr[0], 1.56 + jr[1] * 0.36, -0.03); g.add(fill);
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, jr[1], 12), M.glassClear);
+      jar.position.set(jr[0], 1.56 + jr[1] * 0.5, -0.03); g.add(jar);
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.042, 10), corkMat);
+      cork.position.set(jr[0], 1.56 + jr[1] + 0.014, -0.03); g.add(cork);
+    });
+
+    // TIER 3 (y = 1.075): 3 Cream Ceramic Canisters w/ Oak Lids + Honey Jar!
+    [[-0.36, 0.20, 0.072], [-0.10, 0.25, 0.082], [0.18, 0.19, 0.072]].forEach(cn => {
+      const can = new THREE.Mesh(new THREE.CylinderGeometry(cn[2], cn[2] * 0.96, cn[1], 12), ceramicMat);
+      can.position.set(cn[0], 1.08 + cn[1] * 0.5, -0.02); g.add(can);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(cn[2] * 1.02, cn[2] * 1.02, 0.024, 12), M.oakWarm);
+      lid.position.set(cn[0], 1.08 + cn[1] + 0.012, -0.02); g.add(lid);
+    });
+    const honey = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.15, 10), LS.makeToonMat(0xe6a135));
+    honey.position.set(0.40, 1.155, -0.02); g.add(honey);
+    const hLid = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.024, 10), M.brass);
+    hLid.position.set(0.40, 1.24, -0.02); g.add(hLid);
+
+    // TIER 2 (y = 0.615): Stacked Pastel Ceramic Bowls + Spice Jars!
+    [0x9ecae1, 0xf6b8c4, 0xf7e396].forEach((bHex, bi) => {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.075, 0.068, 12), LS.makeToonMat(bHex));
+      bowl.position.set(-0.28, 0.65 + bi * 0.058, -0.02); g.add(bowl);
+    });
+    [[0.08, 0x89a870], [0.24, 0xd4785a], [0.40, 0xf2e4c9]].forEach(sp => {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.18, 10), LS.makeToonMat(sp[1]));
+      jar.position.set(sp[0], 0.705, -0.02); g.add(jar);
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.032, 9), corkMat);
+      cork.position.set(sp[0], 0.805, -0.02); g.add(cork);
+    });
+
+    // TIER 1 (Bottom Shelf y = 0.165): 2 Hand-Woven Rattan Storage Baskets!
+    [-0.28, 0.28].forEach(bx => {
+      const bask = createRoundedBox(0.48, 0.34, 0.38, 0.035, 0.012, rattanMat);
+      bask.position.set(bx, 0.34, -0.01); g.add(bask);
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.042, 0.018), M.oakWarm);
+      slot.position.set(bx, 0.43, 0.185); g.add(slot);
+    });
+
+    // 2 Tall Glass-Paneled Framed Oak Doors with Wooden Muntins & Brass Knobs!
+    const doorW = (w - 0.11) * 0.5;
+    const doorH = h - 0.22;
+    [-1, 1].forEach(side => {
+      const dg = new THREE.Group();
+      dg.position.set(side * (doorW * 0.5 + 0.008), 0.16 + doorH * 0.5, d * 0.5 - 0.012);
+      const fw = 0.052;
+      // Outer Oak Frame (Top, Bottom, Left, Right rails)
+      [-1, 1].forEach(ry => {
+        const rail = createRoundedBox(doorW, fw, 0.028, 0.006, 0.004, M.oakWarm);
+        rail.position.y = ry * (doorH * 0.5 - fw * 0.5); dg.add(rail);
+      });
+      [-1, 1].forEach(rx => {
+        const stile = createRoundedBox(fw, doorH - fw * 1.6, 0.028, 0.006, 0.004, M.oakWarm);
+        stile.position.x = rx * (doorW * 0.5 - fw * 0.5); dg.add(stile);
+      });
+      // Horizontal Oak Muntin Crossbars aligned with shelves
+      [-0.48, -0.02, 0.46].forEach(my => {
+        const mun = new THREE.Mesh(new THREE.BoxGeometry(doorW - fw * 1.6, 0.022, 0.018), M.oakWarm);
+        mun.position.y = my; dg.add(mun);
+      });
+      // Clear Glossy Glass Pane
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(doorW - fw * 1.7, doorH - fw * 1.7), M.glassClear);
+      pane.position.z = 0.002; dg.add(pane);
+      // Turned Brass Door Knob
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 9, 7), M.brass);
+      knob.position.set(-side * (doorW * 0.5 - 0.032), -0.04, 0.028); dg.add(knob);
+      g.add(dg);
+    });
+
+    return g;
+  };
+
+  // 8.6 WARM-OAK PANELED KITCHEN ISLAND w/ White-Veined Marble Top & Wooden Fruit Bowl!
+  F.buildKitchenIsland = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = 2.16, d = 0.98, h = 0.90;
+
+    // 4 Sturdy Square-Tapered Oak Corner Post Legs (open bottom clearance matching reference!)
+    [[-w * 0.46, -d * 0.42], [w * 0.46, -d * 0.42], [-w * 0.46, d * 0.34], [w * 0.46, d * 0.34]].forEach(lp => {
+      const post = createRoundedBox(0.085, h - 0.04, 0.085, 0.015, 0.008, M.oakWarm);
+      post.position.set(lp[0], (h - 0.04) * 0.5, lp[1]); g.add(post);
+    });
+    // Recessed Shaker Paneled Oak Cabinet Box between corner posts (slightly set back on +Z for bar stool knee overhang!)
+    const cabBody = createRoundedBox(w - 0.14, h - 0.20, d - 0.24, 0.015, 0.008, M.oakLight);
+    cabBody.position.set(0, 0.14 + (h - 0.20) * 0.5, -0.06); g.add(cabBody);
+
+    // 3 Recessed Shaker Panels on BOTH North (-Z) and South (+Z) faces + Side Panels!
+    [-0.64, 0.0, 0.64].forEach(px => {
+      const pFront = createShakerFront(0.58, 0.62, M.oakWarm, M.oakLight, null, null);
+      pFront.position.set(px, 0.49, d * 0.34 - 0.04); g.add(pFront);
+      const pBack = createShakerFront(0.58, 0.62, M.oakWarm, M.oakLight, M.brass, [px < 0 ? 0.20 : -0.20, 0.16]);
+      pBack.rotation.y = Math.PI;
+      pBack.position.set(px, 0.49, -d * 0.42 + 0.02); g.add(pBack);
+    });
+    [-1, 1].forEach(sx => {
+      const pSide = createShakerFront(d - 0.28, 0.62, M.oakWarm, M.oakLight, null, null);
+      pSide.rotation.y = sx * Math.PI / 2;
+      pSide.position.set(sx * (w * 0.46 - 0.015), 0.49, -0.05); g.add(pSide);
+    });
+
+    // Thick Beveled White-Veined Marble Countertop Slab (with comfortable South breakfast overhang!)
+    const top = createRoundedBox(w + 0.10, 0.072, d + 0.14, 0.022, 0.012, M.marble);
+    top.position.set(0, h - 0.032, 0.04); g.add(top);
+
+    // Lathe-Turned Wooden Fruit Bowl w/ Red Apples, Bright Oranges & Green Pear!
+    const bowlG = new THREE.Group();
+    bowlG.position.set(-0.34, h + 0.004, -0.02);
+    const bowlPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.11, 0.0),
+      new THREE.Vector2(0.17, 0.035),
+      new THREE.Vector2(0.215, 0.105),
+      new THREE.Vector2(0.200, 0.112),
+      new THREE.Vector2(0.155, 0.042),
+      new THREE.Vector2(0.0, 0.028)
+    ];
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 18), M.oakWarm);
+    bowl.castShadow = true; bowlG.add(bowl);
+    // Red Apples + Oranges + Green Pear nestled inside!
+    const appleMat = LS.makeToonMat(0xd63638, { roughness: 0.34 });
+    const orangeMat = LS.makeToonMat(0xf08c2b, { roughness: 0.56 });
+    const pearMat = LS.makeToonMat(0x7eb647, { roughness: 0.44 });
+    const stemMat = LS.makeToonMat(0x4e321e);
+    const leafMat = LS.makeToonMat(0x4b8f42);
+    [[-0.07, 0.088, 0.04, appleMat], [0.07, 0.088, 0.05, appleMat], [-0.01, 0.125, -0.03, appleMat]].forEach(ap => {
+      const a = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), ap[3]);
+      a.scale.set(1.04, 0.94, 1.04);
+      a.position.set(ap[0], ap[1], ap[2]); bowlG.add(a);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 5), stemMat);
+      st.position.set(ap[0], ap[1] + 0.056, ap[2]); bowlG.add(st);
+    });
+    [[0.08, 0.085, -0.055], [-0.085, 0.085, -0.055]].forEach(or => {
+      const o = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), orangeMat);
+      o.position.set(or[0], or[1], or[2]); bowlG.add(o);
+    });
+    // Sculpted Green Pear
+    const pearB = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), pearMat);
+    pearB.position.set(0.01, 0.088, 0.075); bowlG.add(pearB);
+    const pearT = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.068, 10), pearMat);
+    pearT.position.set(0.01, 0.145, 0.075); bowlG.add(pearT);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 5), leafMat);
+    leaf.scale.set(1.4, 0.32, 0.65); leaf.position.set(0.032, 0.175, 0.075); leaf.rotation.z = 0.4; bowlG.add(leaf);
+    g.add(bowlG);
+
+    // Beveled Warm-Oak Cutting Board beside the Fruit Bowl!
+    const board = createRoundedBox(0.46, 0.028, 0.32, 0.035, 0.008, M.oakLight);
+    board.position.set(0.46, h + 0.018, -0.04); board.rotation.y = -0.08; g.add(board);
+
+    return g;
+  };
+
+  // 8.7 STAINLESS COUNTERTOP MICROWAVE w/ Dark Glass Door, Digital Clock & Keypad!
+  F.buildMicrowave = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = 0.56, h = 0.34, d = 0.38;
+
+    const body = createRoundedBox(w, h, d, 0.024, 0.012, M.steel);
+    body.position.set(0, h * 0.5 + 0.012, 0); g.add(body);
+    [[-0.22, -0.13], [0.22, -0.13], [-0.22, 0.13], [0.22, 0.13]].forEach(fp => {
+      const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.016, 8), M.darkMetal);
+      ft.position.set(fp[0], 0.008, fp[1]); g.add(ft);
+    });
+    // Left Dark Glass Door + Vertical Chrome Handle
+    const door = createRoundedBox(0.37, 0.27, 0.022, 0.014, 0.005, M.darkMetal);
+    door.position.set(-0.075, h * 0.5 + 0.012, d * 0.5 + 0.005); g.add(door);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.010), M.glassDark);
+    win.position.set(-0.085, h * 0.5 + 0.012, d * 0.5 + 0.015); g.add(win);
+    const handle = createCurvedBarHandle(0.20, 0.034, 0.009, false, M.chrome);
+    handle.position.set(0.088, h * 0.5 + 0.012, d * 0.5 + 0.012); g.add(handle);
+
+    // Right Control Panel: Digital Display + Numeric Keypad Buttons
+    const panel = createRoundedBox(0.135, 0.27, 0.016, 0.010, 0.004, M.darkMetal);
+    panel.position.set(0.195, h * 0.5 + 0.012, d * 0.5 + 0.005); g.add(panel);
+    const disp = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.036, 0.006), LS.makeEmissiveMat(0xa6f7d6, 0x5be3ad, 0.85));
+    disp.position.set(0.195, h * 0.5 + 0.095, d * 0.5 + 0.014); g.add(disp);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const btn = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.006), M.chrome);
+        btn.position.set(0.162 + c * 0.033, h * 0.5 + 0.035 - r * 0.030, d * 0.5 + 0.014);
+        g.add(btn);
+      }
+    }
+    const startBtn = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.022, 0.006), LS.makeToonMat(0x69c79b));
+    startBtn.position.set(0.195, h * 0.5 - 0.075, d * 0.5 + 0.014); g.add(startBtn);
+    return g;
+  };
+
+  // 8.8 BRUSHED STAINLESS ELECTRIC KETTLE w/ Black Base, Handle, Flip-Lid & Red Power Switch!
+  F.buildElectricKettle = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.096, 0.026, 16), M.darkMetal);
+    base.position.y = 0.013; g.add(base);
+    const kPts = [
+      new THREE.Vector2(0.0, 0.026),
+      new THREE.Vector2(0.088, 0.026),
+      new THREE.Vector2(0.084, 0.12),
+      new THREE.Vector2(0.068, 0.225),
+      new THREE.Vector2(0.062, 0.238)
+    ];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(kPts, 18), M.steel);
+    body.castShadow = true; g.add(body);
+    // Triangular pour spout (+X)
+    const spout = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.075, 4), M.steel);
+    spout.position.set(0.072, 0.205, 0);
+    spout.rotation.z = -1.18; spout.rotation.y = Math.PI / 4; g.add(spout);
+    // Black Hinged Lid + Release Tab
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.022, 16), M.darkMetal);
+    lid.position.y = 0.246; g.add(lid);
+    // Curved Black D-Handle (-X)
+    const hCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.064, 0.224, 0),
+      new THREE.Vector3(-0.128, 0.205, 0),
+      new THREE.Vector3(-0.132, 0.115, 0),
+      new THREE.Vector3(-0.084, 0.068, 0)
+    ]);
+    const handle = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 14, 0.012, 8, false), M.darkMetal);
+    g.add(handle);
+    // Tiny Glowing Red Power Switch
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.016), LS.makeEmissiveMat(0xff6b6b, 0xff3b3b, 0.90));
+    sw.position.set(-0.095, 0.048, 0); g.add(sw);
+    return g;
+  };
+
+  // 8.9 RETRO CREAM DRIP COFFEE MAKER w/ Glass Coffee Carafe & Dark Coffee!
+  F.buildCoffeeMaker = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const creamMat = LS.makeToonMat(0xf4ead6, { roughness: 0.42, metalness: 0.05 });
+    const coffeeMat = LS.makeToonMat(0x3a2114, { roughness: 0.18 });
+
+    // Rounded Cream Base + Dark Warming Plate
+    const base = createRoundedBox(0.22, 0.042, 0.25, 0.032, 0.010, creamMat);
+    base.position.set(0, 0.021, 0); g.add(base);
+    const warmPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.076, 0.010, 16), M.darkMetal);
+    warmPlate.position.set(0, 0.044, 0.042); g.add(warmPlate);
+
+    // Back Water Reservoir Tower + Overhanging Brew Head
+    const tower = createRoundedBox(0.19, 0.30, 0.11, 0.035, 0.012, creamMat);
+    tower.position.set(0, 0.19, -0.065); g.add(tower);
+    const head = createRoundedBox(0.20, 0.085, 0.23, 0.032, 0.012, creamMat);
+    head.position.set(0, 0.305, 0.005); g.add(head);
+    const brewLid = createRoundedBox(0.17, 0.018, 0.19, 0.025, 0.005, M.darkMetal);
+    brewLid.position.set(0, 0.354, 0.002); g.add(brewLid);
+    // Side water-level sight strip & silver brew switch
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.14, 0.022), M.glassClear);
+    sight.position.set(0.095, 0.18, -0.055); g.add(sight);
+    const sw = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.014, 10), M.chrome);
+    sw.rotation.x = Math.PI / 2; sw.position.set(0.072, 0.024, 0.125); g.add(sw);
+
+    // Clear Glass Coffee Carafe Half-Filled w/ Rich Dark Coffee + Black Handle & Lid!
+    const carafePts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.064, 0.0),
+      new THREE.Vector2(0.078, 0.048),
+      new THREE.Vector2(0.072, 0.112),
+      new THREE.Vector2(0.056, 0.155)
+    ];
+    const carafe = new THREE.Mesh(new THREE.LatheGeometry(carafePts, 16), M.glassClear);
+    carafe.position.set(0, 0.050, 0.042); g.add(carafe);
+    const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.078, 14), coffeeMat);
+    brew.position.set(0, 0.092, 0.042); g.add(brew);
+    const cLid = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.060, 0.024, 14), M.darkMetal);
+    cLid.position.set(0, 0.214, 0.042); g.add(cLid);
+    const cHandle = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.205, 0.098),
+      new THREE.Vector3(0, 0.185, 0.142),
+      new THREE.Vector3(0, 0.105, 0.142),
+      new THREE.Vector3(0, 0.088, 0.108)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(cHandle, 12, 0.009, 7, false), M.darkMetal));
+
+    return g;
+  };
+
+  // 8.10 WARM COPPER 2-SLOT RETRO TOASTER w/ Chrome Trim, Toast Lever & Browning Dial!
+  F.buildCopperToaster = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const copperMat = LS.makeToonMat(0xd47f56, { roughness: 0.28, metalness: 0.62 });
+
+    // Rounded retro metallic copper body on 4 tiny dark feet
+    const body = createRoundedBox(0.28, 0.18, 0.18, 0.055, 0.026, copperMat);
+    body.position.set(0, 0.105, 0); g.add(body);
+    [[-0.10, -0.06], [0.10, -0.06], [-0.10, 0.06], [0.10, 0.06]].forEach(fp => {
+      const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.020, 8), M.darkMetal);
+      ft.position.set(fp[0], 0.010, fp[1]); g.add(ft);
+    });
+    // Chrome top plate + 2 dark bread slots
+    const topPlate = createRoundedBox(0.21, 0.014, 0.125, 0.02, 0.004, M.chrome);
+    topPlate.position.set(0, 0.194, 0); g.add(topPlate);
+    [-0.028, 0.028].forEach(sz => {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.016, 0.026), M.darkMetal);
+      slot.position.set(0, 0.198, sz); g.add(slot);
+    });
+    // Right-side chrome toast lever & small browning dial
+    const track = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.085, 0.014), M.darkMetal);
+    track.position.set(0.142, 0.125, 0); g.add(track);
+    const lever = createRoundedBox(0.032, 0.016, 0.032, 0.006, 0.003, M.chrome);
+    lever.position.set(0.156, 0.150, 0); g.add(lever);
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.014, 10), M.chrome);
+    dial.rotation.z = Math.PI / 2;
+    dial.position.set(0.144, 0.055, 0.032); g.add(dial);
+    return g;
+  };
+
+  // 8.11 GLASS COUNTERTOP BLENDER w/ Tapered Steel Base, Speed Dial & Flared Glass Pitcher!
+  F.buildBlender = function () {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+
+    // Dark rubber foot ring + tapered brushed-steel motor base
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.088, 0.020, 16), M.darkMetal);
+    foot.position.y = 0.010; g.add(foot);
+    const basePts = [
+      new THREE.Vector2(0.0, 0.020),
+      new THREE.Vector2(0.084, 0.020),
+      new THREE.Vector2(0.076, 0.105),
+      new THREE.Vector2(0.064, 0.152),
+      new THREE.Vector2(0.0, 0.152)
+    ];
+    const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 18), M.steel);
+    base.castShadow = true; g.add(base);
+    // Front rotary chrome speed dial
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.020, 12), M.chrome);
+    dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.082, 0.080); g.add(dial);
+    const dialRing = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0035, 6, 14), M.darkMetal);
+    dialRing.position.set(0, 0.082, 0.080); g.add(dialRing);
+
+    // Blade collar + metallic interior cross-blades
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.024, 16), M.darkMetal);
+    collar.position.y = 0.162; g.add(collar);
+    [0, Math.PI / 2].forEach(ang => {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.008, 0.012), M.chrome);
+      blade.position.y = 0.185; blade.rotation.y = ang; g.add(blade);
+    });
+
+    // Flared Clear Glass Pitcher + Molded Side Handle + Dark Rubber Lid!
+    const jarPts = [
+      new THREE.Vector2(0.058, 0.172),
+      new THREE.Vector2(0.064, 0.245),
+      new THREE.Vector2(0.078, 0.345),
+      new THREE.Vector2(0.084, 0.388)
+    ];
+    const jar = new THREE.Mesh(new THREE.LatheGeometry(jarPts, 18), M.glassClear);
+    g.add(jar);
+    // Subtle measurement tick rings on pitcher
+    [0.23, 0.28, 0.33].forEach(ty => {
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.003, 0.003), M.chrome);
+      tick.position.set(0, ty, 0.072); g.add(tick);
+    });
+    const jHandle = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.080, 0.365, 0),
+      new THREE.Vector3(0.128, 0.345, 0),
+      new THREE.Vector3(0.122, 0.235, 0),
+      new THREE.Vector3(0.066, 0.205, 0)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(jHandle, 12, 0.009, 7, false), M.glassClear));
+
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.086, 0.024, 16), M.darkMetal);
+    lid.position.y = 0.398; g.add(lid);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.018, 12), M.darkMetal);
+    cap.position.y = 0.416; g.add(cap);
+
+    return g;
+  };
 })(window.LailaSalma);

@@ -399,6 +399,7 @@ window.LailaSalma = window.LailaSalma || {};
         if (idx) triangleCount += Math.floor(idx.count / 3);
         else if (pos) triangleCount += Math.floor(pos.count / 3);
       }
+      node.visible = true;
       node.castShadow = true;
       node.receiveShadow = true;
       node.frustumCulled = false;
@@ -735,43 +736,72 @@ window.LailaSalma = window.LailaSalma || {};
         return;
       }
       const loader = new THREE.GLTFLoader();
+      const timeoutMs = (opts && opts.timeoutMs) || 16000;
+      let settled = false;
+      const timer = (typeof source === 'string' && timeoutMs > 0)
+        ? setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            reject(new Error('Timed out loading GLB after ' + timeoutMs + 'ms: ' + source));
+          }, timeoutMs)
+        : null;
+
+      const finishResolve = val => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(val);
+      };
+      const finishReject = err => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        reject(err);
+      };
 
       const onParsed = gltf => {
         try {
           const rig = buildRigController(gltf, opts);
-          resolve(rig);
+          finishResolve(rig);
         } catch (err) {
-          reject(err);
+          finishReject(err);
         }
       };
 
       if (typeof source === 'string') {
-        loader.load(source, onParsed, undefined, err => reject(err || new Error('Failed to load GLB: ' + source)));
+        loader.load(source, onParsed, undefined, err => finishReject(err || new Error('Failed to load GLB: ' + source)));
       } else if (source instanceof ArrayBuffer) {
-        loader.parse(source, '', onParsed, err => reject(err || new Error('Failed to parse GLB ArrayBuffer')));
+        loader.parse(source, '', onParsed, err => finishReject(err || new Error('Failed to parse GLB ArrayBuffer')));
       } else if (typeof Blob !== 'undefined' && source instanceof Blob) {
         const reader = new FileReader();
         reader.onload = () => {
-          loader.parse(reader.result, '', onParsed, err => reject(err || new Error('Failed to parse GLB file')));
+          loader.parse(reader.result, '', onParsed, err => finishReject(err || new Error('Failed to parse GLB file')));
         };
-        reader.onerror = () => reject(new Error('Failed to read GLB file'));
+        reader.onerror = () => finishReject(new Error('Failed to read GLB file'));
         reader.readAsArrayBuffer(source);
       } else {
-        reject(new Error('Unsupported GLB source. Pass a URL string, File, Blob, or ArrayBuffer.'));
+        finishReject(new Error('Unsupported GLB source. Pass a URL string, File, Blob, or ArrayBuffer.'));
       }
     });
   };
 
   LS.attachGLBRigToCharacter = function (charObj, rig, portraitStyle) {
     if (!charObj || !charObj.root || !rig) return null;
+    if (charObj._glbFallbackTimer) {
+      clearTimeout(charObj._glbFallbackTimer);
+      charObj._glbFallbackTimer = null;
+    }
     if (charObj.glbRig && charObj.glbRig.group && charObj.glbRig.group.parent) {
       charObj.glbRig.group.parent.remove(charObj.glbRig.group);
       charObj.glbRig.dispose();
     }
     if (charObj.hd2dRig && charObj.hd2dRig.group && charObj.hd2dRig.group.parent) {
       charObj.hd2dRig.group.parent.remove(charObj.hd2dRig.group);
+      if (charObj.hd2dRig.dispose) charObj.hd2dRig.dispose();
       charObj.hd2dRig = null;
     }
+    charObj.root.visible = true;
+    rig.group.visible = true;
     const rootScale = charObj.root.scale.x > 0.01 ? charObj.root.scale.x : 1.0;
     rig.group.scale.setScalar(1.0 / rootScale);
     charObj.root.add(rig.group);
@@ -786,21 +816,54 @@ window.LailaSalma = window.LailaSalma || {};
 
   const pendingGLBPromises = [];
 
+  function ensureInterimCharacterVisible(charObj, portraitStyle) {
+    if (!charObj || charObj.glbRig) return;
+    if (charObj.root) charObj.root.visible = true;
+    if (!charObj.hd2dRig && LS.attachHD2DIfConfigured) {
+      LS.attachHD2DIfConfigured(charObj, portraitStyle);
+    }
+    if (!charObj.hd2dRig && charObj.bodyPivot) {
+      charObj.bodyPivot.visible = true;
+    }
+  }
+
   LS.attachGLBIfConfigured = function (charObj, portraitStyle) {
     if (!charObj || !portraitStyle) return null;
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
     if (!url) return null;
-    // Never flash the legacy procedural character while the real Tripo3D .glb downloads!
+
+    // Briefly hide the procedural mesh while GLB fetches on fast connections,
+    // but guarantee an interim visible rig after 1.4s so Salma/Laila/Dad are NEVER invisible on 4G+!
     if (charObj.bodyPivot) {
       charObj.bodyPivot.visible = false;
     }
+    if (charObj._glbFallbackTimer) clearTimeout(charObj._glbFallbackTimer);
+    charObj._glbFallbackTimer = setTimeout(() => {
+      charObj._glbFallbackTimer = null;
+      ensureInterimCharacterVisible(charObj, portraitStyle);
+    }, 1400);
+
     const targetHeight = LS.GLB_TARGET_HEIGHTS[portraitStyle] || 1.24;
-    const p = LS.loadGLBCharacter(url, { targetHeight, ghibliMatte: true })
+    const loadWithRetry = (attempt) => {
+      const attemptUrl = attempt === 0 ? url : (url + (url.indexOf('?') >= 0 ? '&' : '?') + 'retry=' + attempt);
+      return LS.loadGLBCharacter(attemptUrl, { targetHeight, ghibliMatte: true, timeoutMs: 30000 })
+        .catch(err => {
+          if (attempt < 1) {
+            return new Promise(resolve => setTimeout(resolve, 650)).then(() => loadWithRetry(attempt + 1));
+          }
+          throw err;
+        });
+    };
+
+    const p = loadWithRetry(0)
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
-        console.warn('[GLB] Falling back to HD-2D character for', portraitStyle, err);
-        if (charObj.bodyPivot) charObj.bodyPivot.visible = true;
-        if (LS.attachHD2DIfConfigured) LS.attachHD2DIfConfigured(charObj, portraitStyle);
+        if (charObj._glbFallbackTimer) {
+          clearTimeout(charObj._glbFallbackTimer);
+          charObj._glbFallbackTimer = null;
+        }
+        console.warn('[GLB] Falling back to visible character for', portraitStyle, err);
+        ensureInterimCharacterVisible(charObj, portraitStyle);
         return null;
       });
     pendingGLBPromises.push(p);

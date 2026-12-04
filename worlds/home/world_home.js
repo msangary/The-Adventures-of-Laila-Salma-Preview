@@ -3076,113 +3076,114 @@ window.LailaSalma = window.LailaSalma || {};
     tvWin.position.set(-2.65, 2.25, 8.24); tvWin.rotation.y = Math.PI; worldGroup.add(tvWin);
 
     // -----------------------------------------------------------------------
-    // 5. CENTRAL OPEN-PLAN 6-SEAT DINING AREA (x -3.6..+3.8, z -1.4..+2.8)
-    // Rich Walnut Rectangular Table + 6 Sleek Dining Chairs!
+    // 5. OPEN CENTRAL HALLWAY (x -3.6..+3.4, z -1.8..+3.0)
+    // Open, uncluttered central floor connecting Entry, Living Room, TV Room,
+    // Chef Kitchen, and Laila & Salma's Bedroom (dining table removed!).
     // -----------------------------------------------------------------------
-    const dinG = new THREE.Group();
-    dinG.position.set(0.15, 0, 0.45);
-    const dTop = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, 1.15), walnutMat);
-    dTop.position.y = 0.76; dTop.castShadow = true; dinG.add(dTop);
-    [[-0.92, -0.46], [0.92, -0.46], [-0.92, 0.46], [0.92, 0.46]].forEach(lp => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.74, 0.08), espressoMat);
-      leg.position.set(lp[0], 0.37, lp[1]); dinG.add(leg);
-    });
-    const dCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.16, 10), espressoMat);
-    dCenter.position.y = 0.88; dinG.add(dCenter);
-    const dPlant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.19, 1), LS.makeToonMat(0x4b8f4c));
-    dPlant.position.y = 1.05; dinG.add(dPlant);
-    // 6 Sleek Dining Chairs (3 North, 3 South, neatly tucked!)
-    [-0.68, 0, 0.68].forEach(cx => {
-      [-0.68, 0.68].forEach(cz => {
-        const ch = new THREE.Group();
-        ch.position.set(cx, 0, cz);
-        ch.rotation.y = cz < 0 ? 0 : Math.PI;
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.40), espressoMat);
-        st.position.y = 0.45; ch.add(st);
-        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.44, 0.06), espressoMat);
-        bk.position.set(0, 0.69, -0.18); ch.add(bk);
-        [[-0.16, -0.15], [0.16, -0.15], [-0.16, 0.15], [0.16, 0.15]].forEach(lp => {
-          const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.44, 6), espressoMat);
-          lg.position.set(lp[0], 0.22, lp[1]); ch.add(lg);
-        });
-        dinG.add(ch);
+
+    // -----------------------------------------------------------------------
+    // 6. STUDIO GHIBLI CHEF KITCHEN (North-Center-East: x -0.6..+4.9, z -7.6..-1.6)
+    // All 11 bespoke sculpted kitchen pieces: Rounded Stainless Fridge w/ Magnets,
+    // 4-Burner Stove/Oven w/ Copper Saucepan & Range Hood, Warm-Oak Sink Cabinet
+    // w/ Gooseneck Faucet & 3 Potted Herbs, Microwave, Electric Kettle, Retro Cream
+    // Coffee Maker, Copper 2-Slot Toaster, Glass Blender, Glass-Front Pantry Hutch,
+    // & Warm-Oak Marble Kitchen Island w/ Fruit Bowl & 3 Industrial Bar Stools!
+    // -----------------------------------------------------------------------
+    const KF = LS.aptFurniture;
+    if (KF && KF.buildKitchenFridge) {
+      // 1) NW Corner: Rounded Stainless Fridge / Freezer w/ 3 Pastel Sticky-Notes & Magnets
+      const fridge = KF.buildKitchenFridge();
+      fridge.position.set(0.06, 0, -6.98);
+      worldGroup.add(fridge);
+
+      // 2) North Wall Left: Stainless 4-Burner Stove / Oven w/ Simmering Red-Copper Saucepan + Range Hood!
+      const stove = KF.buildKitchenStoveOven();
+      stove.position.set(1.06, 0, -7.02);
+      worldGroup.add(stove);
+      const hood = KF.buildRangeHood();
+      hood.position.set(1.06, 2.02, -7.12);
+      worldGroup.add(hood);
+
+      // 3) North Wall Center: Warm-Oak Paneled Sink Base Cabinet w/ Marble Top, Faucet & 3 Potted Herbs!
+      const sinkCab = KF.buildKitchenSinkCabinet();
+      sinkCab.position.set(2.48, 0, -7.02);
+      worldGroup.add(sinkCab);
+
+      // 4) North-East Counter + Stainless Microwave & Brushed Stainless Electric Kettle!
+      const neCounter = KF.buildKitchenCounterUnit(1.38, 0.78);
+      neCounter.position.set(4.14, 0, -7.02);
+      worldGroup.add(neCounter);
+
+      const microwave = KF.buildMicrowave();
+      microwave.position.set(3.84, 0.90, -7.06);
+      worldGroup.add(microwave);
+
+      const kettle = KF.buildElectricKettle();
+      kettle.position.set(4.48, 0.90, -7.00);
+      kettle.rotation.y = -0.38;
+      worldGroup.add(kettle);
+
+      // Warm-Oak Upper Wall Cabinets + Warm Golden Under-Cabinet LED Glow above Sink & NE Counter!
+      const upCab = new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.96, 0.44), warmWoodMat);
+      upCab.position.set(3.20, 2.46, -7.24); upCab.castShadow = true; worldGroup.add(upCab);
+      [1.98, 2.79, 3.60, 4.41].forEach((ux, ui) => {
+        const upDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.88, 0.03), walnutMat);
+        upDoor.position.set(ux, 2.46, -7.01); worldGroup.add(upDoor);
+        const uKnob = new THREE.Mesh(new THREE.SphereGeometry(0.016, 7, 6), brassMat);
+        uKnob.position.set(ux + (ui % 2 === 0 ? 0.28 : -0.28), 2.16, -6.98); worldGroup.add(uKnob);
       });
-    });
-    worldGroup.add(dinG);
-    addCol(0.15, 0.45, 1.15, 0.82);
+      const kGlow = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.035, 0.055), LS.makeEmissiveMat(0xfff4d4, 0xffcc70, 0.95));
+      kGlow.position.set(3.20, 1.97, -7.14); worldGroup.add(kGlow);
 
-    // -----------------------------------------------------------------------
-    // 6. MODERN CHEF KITCHEN (North-Center-East: x -0.6..+4.8, z -7.6..-1.6)
-    // L-Shaped Espresso Cabinets, White-Veined Marble Counters, Warm Under-Cabinet
-    // Glow, Stainless Fridge, Cooktop, Sink, & Marble Waterfall Island w/ 3 Stools!
-    // -----------------------------------------------------------------------
-    // Stainless Double-Door Fridge (NW Kitchen corner)
-    const fridge = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.38, 0.96), steelMat);
-    fridge.position.set(0.02, 1.19, -6.88); fridge.castShadow = true; worldGroup.add(fridge);
-    const fLine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.34, 0.03), ironMat);
-    fLine.position.set(0.02, 1.19, -6.38); worldGroup.add(fLine);
+      // 5) West Return Warm-Oak Counter (facing East!) w/ Retro Coffee Maker, Copper Toaster & Glass Blender!
+      const westCounter = KF.buildKitchenCounterUnit(1.52, 0.72);
+      westCounter.position.set(-0.06, 0, -5.66);
+      westCounter.rotation.y = Math.PI / 2;
+      worldGroup.add(westCounter);
 
-    // Short West Return Marble Counter (matching blueprint!)
-    const wCab = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.90, 1.45), espressoMat);
-    wCab.position.set(0.0, 0.45, -5.55); wCab.castShadow = true; worldGroup.add(wCab);
-    const wTop = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 1.50), marbleMat);
-    wTop.position.set(0.0, 0.94, -5.55); worldGroup.add(wTop);
-    addCol(0.0, -6.15, 0.56, 1.35);
+      const coffeeMaker = KF.buildCoffeeMaker();
+      coffeeMaker.position.set(-0.08, 0.90, -6.14);
+      coffeeMaker.rotation.y = Math.PI / 2;
+      worldGroup.add(coffeeMaker);
 
-    // North Main Kitchen Counter + Upper Espresso Cabinets + Warm Under-Cabinet Glow!
-    const kLow = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.90, 0.98), espressoMat);
-    kLow.position.set(2.72, 0.45, -6.96); kLow.castShadow = true; worldGroup.add(kLow);
-    const kTop = new THREE.Mesh(new THREE.BoxGeometry(4.32, 0.08, 1.06), marbleMat);
-    kTop.position.set(2.72, 0.94, -6.96); worldGroup.add(kTop);
-    const kSplash = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.85, 0.08), marbleMat);
-    kSplash.position.set(2.72, 1.40, -7.42); worldGroup.add(kSplash);
-    const kUp = new THREE.Mesh(new THREE.BoxGeometry(4.25, 1.12, 0.54), espressoMat);
-    kUp.position.set(2.72, 2.42, -7.18); kUp.castShadow = true; worldGroup.add(kUp);
-    // Warm golden under-cabinet LED glow bar (exact match to 3D render!)
-    const kGlow = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.04, 0.06), LS.makeEmissiveMat(0xfff4d4, 0xffcc70, 0.96));
-    kGlow.position.set(2.72, 1.84, -7.12); worldGroup.add(kGlow);
-    // Induction Cooktop, Simmering Copper Pot, Sink & Kettle
-    const cooktop = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.04, 0.66), ironMat);
-    cooktop.position.set(2.15, 1.00, -6.96); worldGroup.add(cooktop);
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.22, 12), LS.makeToonMat(0xd47d42));
-    pot.position.set(1.92, 1.12, -6.96); worldGroup.add(pot);
-    const kSink = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.05, 0.56), steelMat);
-    kSink.position.set(3.55, 0.99, -6.96); worldGroup.add(kSink);
-    const kFaucet = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.36, 7), steelMat);
-    kFaucet.position.set(3.55, 1.18, -7.28); worldGroup.add(kFaucet);
-    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 8), LS.makeToonMat(0x4cc9f0));
-    kettle.position.set(1.05, 1.10, -6.96); worldGroup.add(kettle);
-    addCol(2.72, -6.96, 2.18, 0.56);
+      const toaster = KF.buildCopperToaster();
+      toaster.position.set(-0.04, 0.90, -5.62);
+      toaster.rotation.y = Math.PI / 2;
+      worldGroup.add(toaster);
 
-    // WHITE-VEINED MARBLE WATERFALL KITCHEN ISLAND + 3 SLEEK BAR STOOLS! (Healthy Snack Station!)
-    const islBase = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.90, 1.04), espressoMat);
-    islBase.position.set(2.55, 0.45, -3.95); islBase.castShadow = true; worldGroup.add(islBase);
-    const islTop = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.10, 1.20), marbleMat);
-    islTop.position.set(2.55, 0.95, -3.95); islTop.castShadow = true; worldGroup.add(islTop);
-    // Healthy Snack Fruit Bowl & Cutting Board on Marble Island!
-    const snackBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.20, 0.14, 12), creamTrimMat);
-    snackBowl.position.set(1.98, 1.07, -3.95); worldGroup.add(snackBowl);
-    [[0, 0, 0xe63946], [0.10, 0.06, 0x70e000], [-0.10, 0.05, 0xffd166], [0.02, -0.10, 0xff5d8f], [-0.06, -0.04, 0x7b2cbf]].forEach(fr => {
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), LS.makeToonMat(fr[2]));
-      f.position.set(1.98 + fr[0], 1.18, -3.95 + fr[1]); worldGroup.add(f);
-    });
-    const cutBoard = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.04, 0.36), warmWoodMat);
-    cutBoard.position.set(3.10, 1.02, -3.95); worldGroup.add(cutBoard);
-    // 3 Sleek Bar Stools tucked along the South side of the Marble Island!
-    [1.80, 2.55, 3.30].forEach(sx => {
-      const stSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.38), espressoMat);
-      stSeat.position.set(sx, 0.64, -3.28); worldGroup.add(stSeat);
-      const stBack = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.28, 0.05), espressoMat);
-      stBack.position.set(sx, 0.78, -3.10); worldGroup.add(stBack);
-      const stLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.14, 0.62, 8), ironMat);
-      stLeg.position.set(sx, 0.31, -3.28); worldGroup.add(stLeg);
-    });
-    addCol(2.55, -3.84, 1.18, 0.72);
+      const blender = KF.buildBlender();
+      blender.position.set(-0.06, 0.90, -5.14);
+      blender.rotation.y = Math.PI / 2;
+      worldGroup.add(blender);
+
+      // 6) East Pantry Wall: Warm-Oak Glass-Front Pantry Hutch stocked w/ Jars, Canisters & Woven Baskets!
+      const pantryHutch = KF.buildGlassPantryHutch();
+      pantryHutch.position.set(4.56, 0, -5.30);
+      pantryHutch.rotation.y = -Math.PI / 2;
+      worldGroup.add(pantryHutch);
+
+      // 7) Center Kitchen: Warm-Oak Paneled Marble Kitchen Island w/ Wooden Fruit Bowl & 3 Industrial Bar Stools!
+      const island = KF.buildKitchenIsland();
+      island.position.set(2.22, 0, -3.82);
+      worldGroup.add(island);
+
+      [1.54, 2.22, 2.90].forEach(sx => {
+        const stool = KF.buildIndustrialBarStool();
+        stool.position.set(sx, 0, -3.14);
+        worldGroup.add(stool);
+      });
+    }
+
+    // Kitchen colliders (wide, smooth wrap-around walkways around all 4 sides of the Island!)
+    addCol(2.22, -7.02, 2.66, 0.44);   // North Kitchen Wall (Fridge + Stove + Sink + NE Counter)
+    addCol(-0.06, -5.66, 0.40, 0.78);  // West Return Appliance Counter
+    addCol(4.56, -5.30, 0.30, 0.64);   // East Glass-Front Pantry Hutch
+    addCol(2.22, -3.72, 1.15, 0.72);   // Kitchen Island + 3 Bar Stools
     W.zones.push({
       id: 'home_kitchen_snack',
       label: 'Grab a Healthy Snack at the Kitchen Island 🍎🫐',
-      pos: new THREE.Vector3(2.55, 0, -2.35),
-      radius: 2.35
+      pos: new THREE.Vector3(2.22, 0, -2.35),
+      radius: 2.40
     });
 
     // -----------------------------------------------------------------------
