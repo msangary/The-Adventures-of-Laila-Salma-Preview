@@ -3201,14 +3201,7 @@ window.LailaSalma = window.LailaSalma || {};
       addCol(8.35, -2.06, 0.86, 0.30);
     }
 
-    // SE Corner: Full-Length Leaning Walnut Floor Mirror + Woven Blanket Basket!
-    if (AF && AF.buildParentsFloorMirrorAndBasket) {
-      const fMir = AF.buildParentsFloorMirrorAndBasket();
-      fMir.position.set(9.92, 0, -2.14);
-      fMir.rotation.y = Math.PI * 0.85;
-      worldGroup.add(fMir);
-      W.colliders.push({ type: 'circle', x: 9.95, z: -2.14, r: 0.38 });
-    }
+    // Leaning floor mirror and woven basket removed per user request
 
     // Private ENSUITE Bathroom (x +10.8..+13.0, z -8.4..-1.6) — All Sculpted!
     if (AF && AF.buildSculptedBathroomVanity) {
