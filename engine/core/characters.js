@@ -3781,6 +3781,174 @@ window.LailaSalma = window.LailaSalma || {};
     if (showMs) LS.runtime.salmaHintUntil = Date.now() + showMs;
   };
 
+  function mergeNonIndexedGeos(geos, hasUv, colors) {
+    let totalVerts = 0;
+    for (let i = 0; i < geos.length; i++) {
+      totalVerts += geos[i].attributes.position.count;
+    }
+    if (totalVerts === 0) return null;
+    const posArr = new Float32Array(totalVerts * 3);
+    const normArr = new Float32Array(totalVerts * 3);
+    const uvArr = hasUv ? new Float32Array(totalVerts * 2) : null;
+    const colArr = colors ? new Float32Array(totalVerts * 3) : null;
+    let offset3 = 0, offset2 = 0;
+    for (let i = 0; i < geos.length; i++) {
+      const g = geos[i];
+      const p = g.attributes.position.array;
+      const n = g.attributes.normal.array;
+      posArr.set(p, offset3);
+      normArr.set(n, offset3);
+      if (colArr) {
+        const col = colors[i];
+        for (let vi = 0; vi < p.length; vi += 3) {
+          colArr[offset3 + vi] = col.r;
+          colArr[offset3 + vi + 1] = col.g;
+          colArr[offset3 + vi + 2] = col.b;
+        }
+      }
+      offset3 += p.length;
+      if (uvArr && g.attributes.uv) {
+        const u = g.attributes.uv.array;
+        uvArr.set(u, offset2);
+        offset2 += u.length;
+      }
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+    if (uvArr) merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    if (colArr) merged.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    return merged;
+  }
+
+  function bakeMeshListByMaterial(toMerge, parentGroup, skipMat) {
+    if (!toMerge || toMerge.length < 2) return;
+    parentGroup.updateMatrixWorld(true);
+    const parentInv = new THREE.Matrix4().copy(parentGroup.matrixWorld).invert();
+    const buckets = new Map();
+    toMerge.forEach(m => {
+      const mat = m.material;
+      if (!mat || Array.isArray(mat) || mat.isShaderMaterial || (skipMat && mat === skipMat)) return;
+      if (mat.transparent && !m.userData?.isShadow) return;
+      if (mat.userData?._hasCustomShader) return;
+      if (mat.vertexColors) return;
+      if (m.userData?.noBatch || m.userData?.dynamic || m.userData?.isShadow) return;
+      if (m.geometry && m.geometry.attributes && m.geometry.attributes.color) return;
+      const eHex = mat.emissive ? mat.emissive.getHexString() : '-';
+      const hasMap = Boolean(mat.map);
+      const cHex = hasMap && mat.color ? mat.color.getHexString() : (mat.color ? 'vc' : '-');
+      const nKey = mat.normalMap ? (mat.normalMap.uuid + ':' + (mat.normalMap.repeat ? mat.normalMap.repeat.x + 'x' + mat.normalMap.repeat.y : '')) : '-';
+      const rKey = mat.roughnessMap ? (mat.roughnessMap.uuid + ':' + (mat.roughnessMap.repeat ? mat.roughnessMap.repeat.x + 'x' + mat.roughnessMap.repeat.y : '')) : '-';
+      const key = [
+        mat.type, cHex, eHex,
+        hasMap ? mat.map.uuid : '-',
+        nKey, rKey,
+        mat.side || 0,
+        mat.roughness !== undefined ? mat.roughness.toFixed(2) : '-',
+        mat.metalness !== undefined ? mat.metalness.toFixed(2) : '-',
+        mat.onBeforeCompile ? 'obc' : 'std'
+      ].join('|');
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(m);
+    });
+    buckets.forEach(list => {
+      if (list.length < 2) return;
+      const geos = [];
+      const cols = [];
+      const baseMat = list[0].material;
+      const useVertColors = !baseMat.map && Boolean(baseMat.color);
+      const hasUv = list.every(m => Boolean(m.geometry && m.geometry.attributes && m.geometry.attributes.uv));
+      const castSh = list.some(x => x.castShadow);
+      const recvSh = list.some(x => x.receiveShadow);
+      const relMat = new THREE.Matrix4();
+      let failed = false;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        if (!m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) { failed = true; break; }
+        let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        if (!g.attributes.normal) g.computeVertexNormals();
+        relMat.multiplyMatrices(parentInv, m.matrixWorld);
+        if (relMat.determinant() < 0) { failed = true; g.dispose(); break; }
+        g.applyMatrix4(relMat);
+        geos.push(g);
+        if (useVertColors) cols.push(m.material.color);
+      }
+      if (failed || geos.length < 2) {
+        geos.forEach(g => g.dispose());
+        return;
+      }
+      const merged = mergeNonIndexedGeos(geos, hasUv, useVertColors ? cols : null);
+      geos.forEach(g => g.dispose());
+      if (!merged) return;
+      let outMat = baseMat;
+      if (useVertColors) {
+        outMat = baseMat.clone();
+        if (baseMat.onBeforeCompile) outMat.onBeforeCompile = baseMat.onBeforeCompile;
+        outMat.color.setHex(0xffffff);
+        outMat.vertexColors = true;
+        outMat.needsUpdate = true;
+      }
+      list.forEach(m => { if (m.parent) m.parent.remove(m); });
+      const mergedMesh = new THREE.Mesh(merged, outMat);
+      mergedMesh.castShadow = castSh;
+      mergedMesh.receiveShadow = recvSh;
+      parentGroup.add(mergedMesh);
+    });
+  }
+
+  function bakeRigidGroupBuckets(bone, boneSet, protectedSet, skipMat) {
+    const toMerge = [];
+    function collectStatic(node) {
+      for (let i = 0; i < node.children.length; i++) {
+        const ch = node.children[i];
+        if (ch !== bone && boneSet && boneSet.has(ch)) continue;
+        if (protectedSet && protectedSet.has(ch)) continue;
+        if (ch.isMesh) {
+          toMerge.push(ch);
+        } else if (ch.children && ch.children.length) {
+          collectStatic(ch);
+        }
+      }
+    }
+    collectStatic(bone);
+    bakeMeshListByMaterial(toMerge, bone, skipMat);
+  }
+
+  LS.bakeStaticGroupByMaterial = function (group, excludeObjs) {
+    if (!group) return;
+    const excl = new Set((excludeObjs || []).filter(Boolean));
+    bakeRigidGroupBuckets(group, excl, excl, null);
+  };
+
+  LS.bakeStaticMeshesList = function (meshList, parentGroup) {
+    if (!meshList || !parentGroup) return;
+    bakeMeshListByMaterial(meshList, parentGroup, null);
+  };
+
+  function bakeNPCBoneMeshes(model, cfg) {
+    if (!model) return;
+    const isMoving = Boolean(cfg && (cfg.patrol || cfg.seated));
+    if (!isMoving) {
+      if (model.leftElbow) model.leftElbow.rotation.x = -0.11;
+      if (model.rightElbow) model.rightElbow.rotation.x = -0.11;
+    }
+    const bones = isMoving
+      ? [
+          model.bodyPivot, model.headGroup,
+          model.leftLeg, model.rightLeg,
+          model.leftArm, model.rightArm
+        ]
+      : [
+          model.bodyPivot, model.headGroup,
+          (cfg && cfg.waveOnNear) ? model.rightArm : null
+        ];
+    const boneSet = new Set(bones.filter(Boolean));
+    const protectedSet = new Set((model.swayHair || []).filter(Boolean));
+    boneSet.forEach(bone => {
+      bakeRigidGroupBuckets(bone, boneSet, protectedSet, model.faceMat);
+    });
+  }
+
   LS.spawnWorldNPCs = function (worldGroup, npcConfigs) {
     LS.chars.npcs = [];
     const inRoom = LS.WORLDS && LS.WORLDS[LS.state.currentWorld] && LS.WORLDS[LS.state.currentWorld].isInterior;
@@ -3788,6 +3956,9 @@ window.LailaSalma = window.LailaSalma || {};
       const model = LS.createAnimeCharacter(cfg.char);
       model.root.position.copy(cfg.pos);
       if (cfg.baseRot !== undefined) model.root.rotation.y = cfg.baseRot;
+      if (!inRoom && !model.glbRig && !model.hd2dRig) {
+        bakeNPCBoneMeshes(model, cfg);
+      }
       const seatedPose = cfg.seatedMode || 'chair_sit';
       if (cfg.seated) {
         model.leftLeg.rotation.x = model.seatPose ? -model.seatPose.thigh : -1.55;
@@ -4160,9 +4331,19 @@ window.LailaSalma = window.LailaSalma || {};
       }
     });
 
+    const worldDef = LS.WORLDS && LS.state && LS.WORLDS[LS.state.currentWorld];
+    const isOpenHub = Boolean(
+      worldDef && !worldDef.isInterior && worldDef.bounds &&
+      (worldDef.bounds.maxX - worldDef.bounds.minX) > 70
+    );
     LS.chars.npcs.forEach((npc, idx) => {
-      updateBlink(npc.model, dt, false);
       const dist = npc.model.root.position.distanceTo(playerPos);
+      if (isOpenHub && dist > 34) {
+        npc.model.root.visible = false;
+        return;
+      }
+      npc.model.root.visible = true;
+      updateBlink(npc.model, dt, false);
 
       if (npc.seated) {
         npc.bubble.visible = dist < 4.5;

@@ -177,11 +177,12 @@ window.LailaSalma = window.LailaSalma || {};
 
     if (renderer) renderer.toneMappingExposure = gRend.toneMappingExposure || 1.05;
     const isWarmAfrica = wid === 'safari' || wid === 'egypt' || wid === 'marrakech' || wid === 'marrakech_riad';
+    const hubFog = (wid === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.fog) ? LS.OPEN_HUB_CONFIG.fog : null;
     let winEmissiveIntensity = gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.26;
     if (mode === 1) {
       const ls = gLit.sunset || {};
       scene.fog.color.setHex(wid === 'marrakech' ? (fc.sunsetMarrakech || 0xdb7155) : (isWarmAfrica ? (fc.sunsetAfrica || 0xe2834b) : (wid === 'kyoto' ? (fc.sunsetKyoto || 0xe69262) : (fc.sunsetDefault || 0xed9f6a))));
-      if (scene.fog.isFogExp2) scene.fog.density = gFog.densitySunset !== undefined ? gFog.densitySunset : 0.0054;
+      if (scene.fog.isFogExp2) scene.fog.density = hubFog ? hubFog.densitySunset : (gFog.densitySunset !== undefined ? gFog.densitySunset : 0.0054);
       dirLight.color.setHex(ls.sunColor || 0xff8c44);
       dirLight.intensity = ls.sunIntensity !== undefined ? ls.sunIntensity : 0.54;
       hemiLight.color.setHex(ls.hemiSky || 0xf2a26c);
@@ -194,7 +195,7 @@ window.LailaSalma = window.LailaSalma || {};
     } else if (mode === 2) {
       const ln = gLit.night || {};
       scene.fog.color.setHex(wid === 'marrakech' ? (fc.nightMarrakech || 0x241c42) : (fc.nightDefault || 0x1d2b4e));
-      if (scene.fog.isFogExp2) scene.fog.density = gFog.densityNight !== undefined ? gFog.densityNight : 0.0066;
+      if (scene.fog.isFogExp2) scene.fog.density = hubFog ? hubFog.densityNight : (gFog.densityNight !== undefined ? gFog.densityNight : 0.0066);
       dirLight.color.setHex(ln.sunColor || 0x7698e0);
       dirLight.intensity = ln.sunIntensity !== undefined ? ln.sunIntensity : 0.24;
       hemiLight.color.setHex(ln.hemiSky || 0x3b548c);
@@ -207,7 +208,7 @@ window.LailaSalma = window.LailaSalma || {};
     } else {
       const ld = gLit.day || {};
       scene.fog.color.setHex(wid === 'egypt' ? (fc.dayEgypt || 0xf0dab0) : (wid === 'marrakech' ? (fc.dayMarrakech || 0xefcbb4) : (wid === 'safari' ? (fc.daySafari || 0xead7b0) : (wid === 'kyoto' ? (fc.dayKyoto || 0xc4e0f2) : (fc.dayDefault || 0xcbe6f8)))));
-      if (scene.fog.isFogExp2) scene.fog.density = isWarmAfrica ? (gFog.densityAfrica || 0.0050) : (gFog.densityDay !== undefined ? gFog.densityDay : 0.0044);
+      if (scene.fog.isFogExp2) scene.fog.density = hubFog ? hubFog.densityDay : (isWarmAfrica ? (gFog.densityAfrica || 0.0050) : (gFog.densityDay !== undefined ? gFog.densityDay : 0.0044));
       dirLight.color.setHex(isWarmAfrica ? 0xffe4a8 : (ld.sunColor || 0xffe4b6));
       dirLight.intensity = ld.sunIntensity !== undefined ? ld.sunIntensity : 0.50;
       hemiLight.color.setHex(isWarmAfrica ? 0xb4d8ff : (ld.hemiSky || 0x8cc6fa));
@@ -345,11 +346,12 @@ window.LailaSalma = window.LailaSalma || {};
         resolveCollisions(LS.chars.salma.root.position, meta.isInterior ? 0.24 : 0.36);
         LS.chars.salma.root.rotation.y = sp.rotY;
       }
+      const hubCam = (LS.state.currentWorld === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.camera) ? LS.OPEN_HUB_CONFIG.camera : null;
       camYaw = sp.rotY;
       targetCamYaw = sp.rotY;
-      camPitch = meta.isInterior ? 0.36 : 0.30;
+      camPitch = meta.isInterior ? 0.36 : (hubCam ? hubCam.followPitchRad : 0.30);
       targetCamPitch = camPitch;
-      camDist = meta.isInterior ? 3.6 : 6.8;
+      camDist = meta.isInterior ? 3.6 : (hubCam ? hubCam.followDist : 6.8);
       targetCamDist = camDist;
       camSnapNext = true;
     } catch (e) {
@@ -521,16 +523,68 @@ window.LailaSalma = window.LailaSalma || {};
       g.add(outer);
       g.add(inner);
       worldGroup.add(g);
-      zoneBeacons.push({ id: z.id, group: g, outerMat, innerMat, phase: idx * 0.7 });
+      zoneBeacons.push({ id: z.id, group: g, outerMat, innerMat, phase: idx * 0.7, x: z.pos.x, z: z.pos.z });
     });
+    const wDef = LS.WORLDS && LS.state && LS.WORLDS[LS.state.currentWorld];
+    const isHub = Boolean(wDef && !wDef.isInterior && wDef.bounds && (wDef.bounds.maxX - wDef.bounds.minX) > 70);
+    if (isHub && LS.bakeStaticGroupByMaterial) {
+      if (LS.activeWorld.hiddenAnimals) {
+        LS.activeWorld.hiddenAnimals.forEach(a => {
+          if (a && a.mesh && !a.found) LS.bakeStaticGroupByMaterial(a.mesh, [a.tail]);
+        });
+      }
+      const fParent = LS.activeWorld.fountainDrops && LS.activeWorld.fountainDrops[0] && LS.activeWorld.fountainDrops[0].parent;
+      if (fParent) {
+        LS.bakeStaticGroupByMaterial(fParent, LS.activeWorld.fountainDrops);
+      }
+      const npcSet = new Set((LS.chars && LS.chars.npcs || []).map(n => n.model && n.model.root).filter(Boolean));
+      const dynExcl = [
+        LS.activeWorld.gateArmPivot, LS.activeWorld.swingPivot, LS.activeWorld.mochiBall,
+        ...(LS.activeWorld.fountainDrops || []),
+        ...(LS.activeWorld.butterflies || []),
+        ...(LS.activeWorld.skyBirds || [])
+      ].filter(Boolean);
+      const dynSet = new Set(dynExcl);
+      for (let i = 0; i < worldGroup.children.length; i++) {
+        const ch = worldGroup.children[i];
+        if (!ch || ch.isMesh || ch.isInstancedMesh || npcSet.has(ch) || ch === fParent) continue;
+        let hasDyn = false, mCount = 0;
+        ch.traverse(o => {
+          if (dynSet.has(o) || npcSet.has(o) || o.userData?.dynamic || o.userData?.noBatch) hasDyn = true;
+          if (o.isMesh && !o.isInstancedMesh) mCount++;
+        });
+        if (!hasDyn && mCount >= 3 && mCount <= 28) {
+          LS.bakeStaticGroupByMaterial(ch, dynExcl);
+        }
+      }
+      if (LS.bakeStaticMeshesList) {
+        const staticDirect = [];
+        for (let i = 0; i < worldGroup.children.length; i++) {
+          const ch = worldGroup.children[i];
+          if (ch && ch.isMesh && !ch.isInstancedMesh && !dynSet.has(ch) && !ch.userData?.isShadow) {
+            staticDirect.push(ch);
+          }
+        }
+        LS.bakeStaticMeshesList(staticDirect, worldGroup);
+      }
+    }
   }
 
   function updateZoneBeacons(elapsed) {
     if (zoneBeacons.length === 0) return;
     const activeId = LS.runtime.nearZone ? LS.runtime.nearZone.id : null;
+    const leader = LS.getActiveSister ? LS.getActiveSister() : (LS.chars && LS.chars.laila ? LS.chars.laila.root : null);
+    const lx = leader ? leader.position.x : 0;
+    const lz = leader ? leader.position.z : 0;
+    const wDef = LS.WORLDS && LS.state && LS.WORLDS[LS.state.currentWorld];
+    const cullSq = (wDef && !wDef.isInterior && wDef.bounds && (wDef.bounds.maxX - wDef.bounds.minX) > 70) ? (32 * 32) : 1e9;
     for (let i = 0; i < zoneBeacons.length; i++) {
       const b = zoneBeacons[i];
       const isNear = b.id === activeId;
+      const dx = b.x - lx, dz = b.z - lz;
+      const show = isNear || (dx * dx + dz * dz) < cullSq;
+      b.group.visible = show;
+      if (!show) continue;
       const pulse = 0.5 + 0.5 * Math.sin(elapsed * (isNear ? 5.2 : 2.6) + b.phase);
       const sc = isNear ? (1.10 + pulse * 0.14) : (0.94 + pulse * 0.09);
       b.group.scale.set(sc, 1, sc);
@@ -668,11 +722,12 @@ window.LailaSalma = window.LailaSalma || {};
       }
     }
 
+    const hubCam = (worldId === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.camera) ? LS.OPEN_HUB_CONFIG.camera : null;
     camYaw = sp.rotY;
     targetCamYaw = sp.rotY;
-    camPitch = meta.isInterior ? 0.36 : 0.30;
+    camPitch = meta.isInterior ? 0.36 : (hubCam ? hubCam.followPitchRad : 0.30);
     targetCamPitch = camPitch;
-    camDist = meta.isInterior ? 3.6 : 6.8;
+    camDist = meta.isInterior ? 3.6 : (hubCam ? hubCam.followDist : 6.8);
     targetCamDist = camDist;
     effectiveCamDist = camDist;
     manualCamCooldown = 0;
@@ -710,7 +765,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (worldId === 'safari_tent') LS.unlockStamp('safari_tent_decor');
       else if (worldId === 'tokyo_room' || worldId === 'kyoto_room') LS.unlockStamp('room_decorator');
     } else if (worldId === 'home_neighborhood') {
-      LS.setSalmaBubbleText("Our Gated Community! Visit our Apartment, School, Gedo Mahmoud & Nana Omaima's House, or hop in the Gray Qashqai! 🏡🚙", 0);
+      LS.setSalmaBubbleText("Our Open-Hub World! Explore Home Community, Town Square, NGSC, Cosmo City, the Lagoon & Riverfront Corniche! 🏡⛵", 0);
     } else if (worldId === 'dest_eatery') {
       LS.setSalmaBubbleText('Yay, Eatery! Let us eat warm Rice, Molokhia & Chicken or creamy Pasta! 🍲🍝', 4800);
     } else if (worldId === 'dest_yiwan') {
@@ -764,10 +819,22 @@ window.LailaSalma = window.LailaSalma || {};
   };
 
   LS.enterInterior = function (roomId) {
+    if (LS.state.currentWorld === 'home_neighborhood' && LS.chars && LS.chars.laila) {
+      const lp = LS.chars.laila.root.position;
+      LS.runtime.hubReturnSpawn = { roomId: roomId, pos: { x: lp.x, y: 0, z: lp.z, rotY: Math.PI } };
+    } else {
+      LS.runtime.hubReturnSpawn = null;
+    }
     LS.playSFX('door');
     LS.loadWorld(roomId, false);
     const toastMap = {
       home_apartment: "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!",
+      dest_eatery: '🍲 Welcome inside Eatery Restaurant!',
+      dest_yiwan: '🥟 Welcome inside Yiwan Restaurant!',
+      dest_cosmo_city: '🕹️ Welcome inside Cosmo City Arcade!',
+      dest_grandparents: "🫖 Welcome inside Nano & Gedo's House!",
+      dest_gedo_mahmoud: "🏡 Welcome inside Gedo Mahmoud & Nana Omaima's House!",
+      dest_mai_mostafa: "🏙️ Welcome up to Mai & Mostafa's Home!",
       safari_tent: "⛺ Welcome inside Laila & Salma's Safari Glamping Tent!",
       kyoto_room: "🏮 Welcome inside Laila & Salma's Kyoto Ryokan Suite!",
       egypt_chamber: '👑 Welcome inside the Golden Pyramid Chamber! Watch for glowing torches & treasure!',
@@ -779,8 +846,12 @@ window.LailaSalma = window.LailaSalma || {};
   LS.exitInterior = function () {
     const meta = LS.WORLDS[LS.state.currentWorld];
     if (!meta || !meta.isInterior) return;
+    const ret = (LS.runtime.hubReturnSpawn && LS.runtime.hubReturnSpawn.roomId === LS.state.currentWorld)
+      ? LS.runtime.hubReturnSpawn.pos
+      : meta.exitPos;
+    LS.runtime.hubReturnSpawn = null;
     LS.playSFX('door');
-    LS.loadWorld(meta.parentWorld, false, meta.exitPos);
+    LS.loadWorld(meta.parentWorld, false, ret);
   };
 
   // Animated Storybook World Map for traveling out of Home Town (Plane ✈️ or Shinkansen Train 🚄!)
@@ -1071,9 +1142,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (overlay) overlay.classList.remove('hidden');
     LS.playSFX('train');
 
+    LS.runtime.hubReturnSpawn = null;
     setTimeout(() => {
       if (targetWorldId === 'home_neighborhood') {
-        LS.loadWorld('home_neighborhood', false, { x: -2.0, y: 0, z: 30.8, rotY: Math.PI });
+        const sp = (LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.spawn) || { x: 4.4, y: 0, z: 12.5, rotY: Math.PI };
+        LS.loadWorld('home_neighborhood', false, sp);
       } else {
         LS.loadWorld(targetWorldId, false);
       }
@@ -1250,8 +1323,9 @@ window.LailaSalma = window.LailaSalma || {};
     if (!laila || LS.runtime.modalOpen || LS.runtime.eating) return;
     if (LS.runtime.camMode !== 0) setCameraMode(0);
     const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
+    const hubCam = (LS.state.currentWorld === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.camera) ? LS.OPEN_HUB_CONFIG.camera : null;
     targetCamYaw = camYaw + wrapAngleDelta(camYaw, laila.root.rotation.y);
-    targetCamPitch = meta.isInterior ? 0.38 : 0.30;
+    targetCamPitch = meta.isInterior ? 0.38 : (hubCam ? hubCam.followPitchRad : 0.30);
     manualCamCooldown = 0;
   }
 
@@ -1346,6 +1420,10 @@ window.LailaSalma = window.LailaSalma || {};
     const mode = na.type;
     LS.runtime.ngscActivity = null;
 
+    const w = LS.activeWorld;
+    const sqC = (w && w.ngscSquashCenter) ? w.ngscSquashCenter : { x: -7.6, z: -2.0 };
+    const plC = (w && w.ngscPoolCenter) ? w.ngscPoolCenter : { x: 6.05, z: -2.0 };
+
     const laila = LS.chars.laila;
     const salma = LS.chars.salma;
     if (laila) {
@@ -1356,7 +1434,7 @@ window.LailaSalma = window.LailaSalma || {};
       laila.leftLeg.rotation.set(0, 0, 0);
       laila.rightLeg.rotation.set(0, 0, 0);
       if (!silent) {
-        laila.root.position.set(mode === 'squash' ? -7.6 : 6.2, 0, 5.2);
+        laila.root.position.set(mode === 'squash' ? sqC.x : plC.x + 0.15, 0, (mode === 'squash' ? sqC.z : plC.z) + 7.2);
         laila.root.rotation.y = Math.PI;
       }
     }
@@ -1367,7 +1445,7 @@ window.LailaSalma = window.LailaSalma || {};
       salma.leftLeg.rotation.set(0, 0, 0);
       salma.rightLeg.rotation.set(0, 0, 0);
       if (!silent) {
-        salma.root.position.set(mode === 'squash' ? -6.2 : 7.8, 0, 5.4);
+        salma.root.position.set(mode === 'squash' ? sqC.x + 1.4 : plC.x + 1.75, 0, (mode === 'squash' ? sqC.z : plC.z) + 7.4);
         salma.root.rotation.y = Math.PI;
       }
     }
@@ -1571,6 +1649,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (zid === 'tokyo_yellow_bike') LS.mountYellowBike();
     else if (zid === 'enter_home_apartment') LS.enterInterior('home_apartment');
     else if (zid === 'enter_gedo_mahmoud') LS.enterInterior('dest_gedo_mahmoud');
+    else if (zid === 'enter_grandparents') LS.enterInterior('dest_grandparents');
+    else if (zid === 'enter_eatery') LS.enterInterior('dest_eatery');
+    else if (zid === 'enter_yiwan') LS.enterInterior('dest_yiwan');
+    else if (zid === 'enter_cosmo_city') LS.enterInterior('dest_cosmo_city');
+    else if (zid === 'enter_mai_mostafa') LS.enterInterior('dest_mai_mostafa');
     else if (zid === 'enter_egypt_chamber') LS.enterInterior('egypt_chamber');
     else if (zid === 'enter_marrakech_riad') LS.enterInterior('marrakech_riad');
     else if (zid === 'home_kitchen_snack') LS.openKitchenModal();
@@ -1747,7 +1830,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     const getZoomBounds = () => {
       const meta = LS.WORLDS[LS.state.currentWorld];
-      return (meta && meta.isInterior) ? { min: 1.8, max: 5.6 } : { min: 3.2, max: 13.5 };
+      if (meta && meta.isInterior) return { min: 1.8, max: 5.6 };
+      const hubCam = (LS.state.currentWorld === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.camera) ? LS.OPEN_HUB_CONFIG.camera : null;
+      return hubCam ? { min: hubCam.minDist, max: hubCam.maxDist } : { min: 3.2, max: 13.5 };
     };
 
     const releasePointer = pointerId => {
@@ -2356,12 +2441,13 @@ window.LailaSalma = window.LailaSalma || {};
       na.timer -= dt;
       const t = Math.max(0, Math.min(1, 1 - (na.timer / na.duration)));
       const w = LS.activeWorld;
+      const sqC = (w && w.ngscSquashCenter) ? w.ngscSquashCenter : { x: -7.6, z: -2.0 };
+      const plC = (w && w.ngscPoolCenter) ? w.ngscPoolCenter : { x: 6.05, z: -2.0 };
 
       if (na.type === 'squash') {
-        // Laila rallies dynamically across the hardwood Squash Court holding a 3D racket!
         const rallyPhase = elapsed * 2.5;
-        const lx = -7.6 + Math.sin(rallyPhase) * 2.15;
-        const lz = 0.25 + Math.cos(rallyPhase * 0.72) * 0.85;
+        const lx = sqC.x + Math.sin(rallyPhase) * 2.15;
+        const lz = sqC.z + 2.25 + Math.cos(rallyPhase * 0.72) * 0.85;
         const hop = Math.abs(Math.sin(rallyPhase * 2.0)) * 0.14;
         laila.root.position.set(lx, 0.13 + hop, lz);
         laila.root.rotation.y = Math.PI + Math.cos(rallyPhase) * 0.28;
@@ -2369,28 +2455,25 @@ window.LailaSalma = window.LailaSalma || {};
         const runSwing = Math.sin(rallyPhase * 4.0) * 0.65;
         laila.leftLeg.rotation.x = runSwing;
         laila.rightLeg.rotation.x = -runSwing;
-        // Rhythmic forehand/backhand squash racket swing synced to ball bounce!
-        const ballCycle = (elapsed * 1.45) % 1.0; // 0 = hit from Laila -> 0.5 = wall impact -> 1.0 = back to Laila
+        const ballCycle = (elapsed * 1.45) % 1.0;
         const swingAmt = ballCycle < 0.22 ? Math.sin((ballCycle / 0.22) * Math.PI) : 0;
         laila.rightArm.rotation.x = -0.85 - swingAmt * 1.45;
         laila.rightArm.rotation.z = -0.35 + swingAmt * 0.65;
         laila.leftArm.rotation.x = 0.25;
         laila.leftArm.rotation.z = 0.35;
 
-        // Sync 3D squash ball directly between Laila's racket & the front white wall!
         if (w && w.squashBall) {
-          const arc = ballCycle < 0.5 ? (ballCycle * 2.0) : ((1.0 - ballCycle) * 2.0); // 0 = at Laila, 1 = at front wall
-          const localLx = lx - (-7.6);
-          const localLz = lz - (-2.0);
+          const arc = ballCycle < 0.5 ? (ballCycle * 2.0) : ((1.0 - ballCycle) * 2.0);
+          const localLx = lx - sqC.x;
+          const localLz = lz - sqC.z;
           const bx = localLx * (1 - arc) + (Math.sin(rallyPhase + 1.0) * 1.6) * arc;
           const bz = (localLz - 0.55) * (1 - arc) + (-4.62) * arc;
           const by = 0.95 + Math.sin(arc * Math.PI) * 1.35 + arc * 0.65;
           w.squashBall.position.set(bx, by, bz);
         }
 
-        // Salma cheers & hops happily right outside the clear glass back wall!
         if (salma) {
-          salma.root.position.set(-6.0, Math.abs(Math.sin(elapsed * 7.5)) * 0.24, 4.15);
+          salma.root.position.set(sqC.x + 1.6, Math.abs(Math.sin(elapsed * 7.5)) * 0.24, sqC.z + 6.15);
           salma.root.rotation.y = Math.PI - 0.18;
           if (salma.bodyPivot) salma.bodyPivot.rotation.x = 0;
           salma.leftArm.rotation.z = 2.45 + Math.sin(elapsed * 9.0) * 0.35;
@@ -2399,21 +2482,19 @@ window.LailaSalma = window.LailaSalma || {};
           salma.rightLeg.rotation.x = 0;
         }
       } else if (na.type === 'swim') {
-        // BOTH Laila (Lane 1) & Salma (Lane 2) swim freestyle side-by-side in the NGSC pool!
-        const lapT = (elapsed * 0.26) % 2.0; // 0..1 north toward starting blocks, 1..2 south back
+        const lapT = (elapsed * 0.26) % 2.0;
         const goingNorth = lapT < 1.0;
         const u = goingNorth ? lapT : (2.0 - lapT);
-        const swimZ = 1.9 - u * 6.8;
+        const swimZ = (plC.z + 3.9) - u * 6.8;
         const salmaU = ((elapsed * 0.26 + 0.08) % 2.0);
         const sNorth = salmaU < 1.0;
         const su = sNorth ? salmaU : (2.0 - salmaU);
-        const salmaZ = 1.9 - su * 6.8;
+        const salmaZ = (plC.z + 3.9) - su * 6.8;
 
         const strokeL = elapsed * 6.8;
         const strokeS = elapsed * 7.2 + 1.1;
 
-        // Laila freestyle in Lane 1 (X = +4.7)
-        laila.root.position.set(4.7, 0.34 + Math.sin(strokeL) * 0.03, swimZ);
+        laila.root.position.set(plC.x - 1.35, 0.34 + Math.sin(strokeL) * 0.03, swimZ);
         laila.root.rotation.y = goingNorth ? Math.PI : 0;
         if (laila.bodyPivot) laila.bodyPivot.rotation.x = Math.PI * 0.44;
         laila.leftArm.rotation.x = -strokeL;
@@ -2423,9 +2504,8 @@ window.LailaSalma = window.LailaSalma || {};
         laila.leftLeg.rotation.x = Math.sin(strokeL * 2.1) * 0.38;
         laila.rightLeg.rotation.x = -Math.sin(strokeL * 2.1) * 0.38;
 
-        // Salma freestyle in Lane 2 (X = +7.4)
         if (salma) {
-          salma.root.position.set(7.4, 0.32 + Math.sin(strokeS) * 0.03, salmaZ);
+          salma.root.position.set(plC.x + 1.35, 0.32 + Math.sin(strokeS) * 0.03, salmaZ);
           salma.root.rotation.y = sNorth ? Math.PI : 0;
           if (salma.bodyPivot) salma.bodyPivot.rotation.x = Math.PI * 0.44;
           salma.leftArm.rotation.x = -strokeS;
@@ -2436,12 +2516,11 @@ window.LailaSalma = window.LailaSalma || {};
           salma.rightLeg.rotation.x = -Math.sin(strokeS * 2.1) * 0.42;
         }
 
-        // Animated sparkling white water-splash rings trailing behind both sisters!
         if (w && w.swimSplashes) {
           const sp0 = w.swimSplashes[0];
           if (sp0) {
             sp0.visible = true;
-            sp0.position.set(4.7, 0.22, swimZ + (goingNorth ? 0.55 : -0.55));
+            sp0.position.set(plC.x - 1.35, 0.22, swimZ + (goingNorth ? 0.55 : -0.55));
             const sc0 = 0.85 + ((elapsed * 2.2) % 1.0) * 0.75;
             sp0.scale.setScalar(sc0);
             sp0.material.opacity = (1 - ((elapsed * 2.2) % 1.0)) * 0.75;
@@ -2449,7 +2528,7 @@ window.LailaSalma = window.LailaSalma || {};
           const sp1 = w.swimSplashes[1];
           if (sp1 && salma) {
             sp1.visible = true;
-            sp1.position.set(7.4, 0.22, salmaZ + (sNorth ? 0.55 : -0.55));
+            sp1.position.set(plC.x + 1.35, 0.22, salmaZ + (sNorth ? 0.55 : -0.55));
             const sc1 = 0.85 + ((elapsed * 2.2 + 0.45) % 1.0) * 0.75;
             sp1.scale.setScalar(sc1);
             sp1.material.opacity = (1 - ((elapsed * 2.2 + 0.45) % 1.0)) * 0.75;
@@ -2988,7 +3067,17 @@ window.LailaSalma = window.LailaSalma || {};
         camSnapNext = true;
         return;
       }
-      const cz = LS.state.currentWorld === 'home_neighborhood' ? 3.0 : 12.0;
+      if (LS.state.currentWorld === 'home_neighborhood') {
+        const t = (elapsed || 0) * 0.16;
+        const cx = -1.0 + Math.sin(t) * 8.5;
+        const camZ = 22.5 + Math.cos(t) * 2.5;
+        camera.position.set(cx, 11.5 + Math.sin(t * 1.2) * 0.6, camZ);
+        camTarget.set(-1.0, 2.0, -8.0);
+        camera.lookAt(camTarget);
+        camSnapNext = true;
+        return;
+      }
+      const cz = 12.0;
       const t = (elapsed || 0) * 0.22;
       const cx = Math.sin(t) * 6.4;
       const camZ = cz + 10.2 + Math.cos(t) * 1.3;
@@ -3001,8 +3090,9 @@ window.LailaSalma = window.LailaSalma || {};
 
     const leader = getLeader();
     const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
-    const minDist = meta.isInterior ? 1.8 : 3.2;
-    const maxDist = meta.isInterior ? 5.6 : 13.5;
+    const hubCam = (LS.state.currentWorld === 'home_neighborhood' && LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.camera) ? LS.OPEN_HUB_CONFIG.camera : null;
+    const minDist = meta.isInterior ? 1.8 : (hubCam ? hubCam.minDist : 3.2);
+    const maxDist = meta.isInterior ? 5.6 : (hubCam ? hubCam.maxDist : 13.5);
 
     if (!LS.runtime.modalOpen && !LS.runtime.eating) {
       const yawKey = (keys['j'] || keys['['] ? 1 : 0) - (keys['l'] || keys[']'] ? 1 : 0);
@@ -3260,6 +3350,7 @@ window.LailaSalma = window.LailaSalma || {};
     if (dayEnv) scene.environment = dayEnv;
 
     // 2. Two-Tone Volumetric Shinkai Cumulus Clouds (sunlit cream crown + cool sky-lavender underside!)
+    // Batched into 2 InstancedMesh draw calls (was 56 separate Mesh calls)
     hdCloudsGroup = new THREE.Group();
     const cloudTopMat = new THREE.MeshBasicMaterial({ color: 0xfffdf8, transparent: true, opacity: 0.90 });
     const cloudBotMat = new THREE.MeshBasicMaterial({ color: 0xb8cee8, transparent: true, opacity: 0.84 });
@@ -3267,28 +3358,37 @@ window.LailaSalma = window.LailaSalma || {};
       [-65, 42, -78, 1.35], [22, 46, -92, 1.65], [88, 39, -58, 1.25],
       [-92, 37, 10, 1.2], [75, 43, 35, 1.45], [-25, 48, 62, 1.3], [10, 44, -22, 1.1]
     ];
+    const botOffsets = [[-3.8, -1.6, 0.5, 3.8], [0.2, -1.5, 0.2, 4.7], [4.0, -1.4, -0.3, 3.8]];
+    const topOffsets = [[0, 0.4, 0, 5.2], [-4.4, -0.2, 0.7, 3.7], [4.5, -0.1, -0.4, 3.9], [-1.7, 2.5, -0.3, 3.6], [2.4, 2.1, 0.5, 3.3]];
+    const unitCloudGeo = new THREE.SphereGeometry(1, 10, 8);
+    const cloudBotIM = new THREE.InstancedMesh(unitCloudGeo, cloudBotMat, cloudLayout.length * botOffsets.length);
+    const cloudTopIM = new THREE.InstancedMesh(unitCloudGeo, cloudTopMat, cloudLayout.length * topOffsets.length);
+    cloudBotIM.frustumCulled = false;
+    cloudTopIM.frustumCulled = false;
+    const cloudItems = [];
+    const cDummy = new THREE.Object3D();
+    let botIdx = 0, topIdx = 0;
     cloudLayout.forEach((c, idx) => {
-      const cg = new THREE.Group();
-      cg.position.set(c[0], c[1], c[2]);
-      cg.scale.setScalar(c[3]);
-      // Soft shaded cloud underside puffs
-      [[-3.8, -1.6, 0.5, 3.8], [0.2, -1.5, 0.2, 4.7], [4.0, -1.4, -0.3, 3.8]].forEach(p => {
-        const sp = new THREE.Mesh(new THREE.SphereGeometry(p[3], 12, 8), cloudBotMat);
-        sp.scale.set(1.38, 0.54, 1.05);
-        sp.position.set(p[0], p[1], p[2]);
-        sp.userData.isCloudShadow = true;
-        cg.add(sp);
+      const item = { x: c[0], baseY: c[1], y: c[1], z: c[2], sc: c[3], speed: 0.45 + (idx % 3) * 0.22, phase: idx * 1.3 };
+      cloudItems.push(item);
+      botOffsets.forEach(p => {
+        cDummy.position.set(c[0] + p[0] * c[3], c[1] + p[1] * c[3], c[2] + p[2] * c[3]);
+        cDummy.scale.set(p[3] * 1.38 * c[3], p[3] * 0.54 * c[3], p[3] * 1.05 * c[3]);
+        cDummy.updateMatrix();
+        cloudBotIM.setMatrixAt(botIdx++, cDummy.matrix);
       });
-      // Sunlit billowing cream tops
-      [[0, 0.4, 0, 5.2], [-4.4, -0.2, 0.7, 3.7], [4.5, -0.1, -0.4, 3.9], [-1.7, 2.5, -0.3, 3.6], [2.4, 2.1, 0.5, 3.3]].forEach(p => {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(p[3], 12, 10), cloudTopMat);
-        puff.scale.set(1.28, 0.74, 1.0);
-        puff.position.set(p[0], p[1], p[2]);
-        cg.add(puff);
+      topOffsets.forEach(p => {
+        cDummy.position.set(c[0] + p[0] * c[3], c[1] + p[1] * c[3], c[2] + p[2] * c[3]);
+        cDummy.scale.set(p[3] * 1.28 * c[3], p[3] * 0.74 * c[3], p[3] * 1.0 * c[3]);
+        cDummy.updateMatrix();
+        cloudTopIM.setMatrixAt(topIdx++, cDummy.matrix);
       });
-      cg.userData = { speed: 0.45 + (idx % 3) * 0.22, baseY: c[1], phase: idx * 1.3 };
-      hdCloudsGroup.add(cg);
     });
+    cloudBotIM.instanceMatrix.needsUpdate = true;
+    cloudTopIM.instanceMatrix.needsUpdate = true;
+    hdCloudsGroup.userData = { cloudItems, botOffsets, topOffsets, cloudBotIM, cloudTopIM };
+    hdCloudsGroup.add(cloudBotIM);
+    hdCloudsGroup.add(cloudTopIM);
     scene.add(hdCloudsGroup);
 
     // 3. Soft Glowing Meadow Pollen / Fireflies (circular bokeh glow orb — never harsh squares!)
@@ -3348,12 +3448,33 @@ window.LailaSalma = window.LailaSalma || {};
   function updateHDAtmosphere(dt, elapsed) {
     if (!LS.isHD) return;
     // Gently drift volumetric clouds
-    if (hdCloudsGroup && hdCloudsGroup.visible) {
-      hdCloudsGroup.children.forEach(cg => {
-        cg.position.x += cg.userData.speed * dt;
-        cg.position.y = cg.userData.baseY + Math.sin(elapsed * 0.25 + cg.userData.phase) * 0.5;
-        if (cg.position.x > 125) cg.position.x = -125;
-      });
+    if (hdCloudsGroup && hdCloudsGroup.visible && hdCloudsGroup.userData.cloudItems) {
+      const { cloudItems, botOffsets, topOffsets, cloudBotIM, cloudTopIM } = hdCloudsGroup.userData;
+      let bi = 0, ti = 0;
+      for (let ci = 0; ci < cloudItems.length; ci++) {
+        const c = cloudItems[ci];
+        c.x += c.speed * dt;
+        c.y = c.baseY + Math.sin(elapsed * 0.25 + c.phase) * 0.5;
+        if (c.x > 125) c.x = -125;
+        for (let k = 0; k < botOffsets.length; k++) {
+          const p = botOffsets[k];
+          _petalDummy.position.set(c.x + p[0] * c.sc, c.y + p[1] * c.sc, c.z + p[2] * c.sc);
+          _petalDummy.rotation.set(0, 0, 0);
+          _petalDummy.scale.set(p[3] * 1.38 * c.sc, p[3] * 0.54 * c.sc, p[3] * 1.05 * c.sc);
+          _petalDummy.updateMatrix();
+          cloudBotIM.setMatrixAt(bi++, _petalDummy.matrix);
+        }
+        for (let k = 0; k < topOffsets.length; k++) {
+          const p = topOffsets[k];
+          _petalDummy.position.set(c.x + p[0] * c.sc, c.y + p[1] * c.sc, c.z + p[2] * c.sc);
+          _petalDummy.rotation.set(0, 0, 0);
+          _petalDummy.scale.set(p[3] * 1.28 * c.sc, p[3] * 0.74 * c.sc, p[3] * 1.0 * c.sc);
+          _petalDummy.updateMatrix();
+          cloudTopIM.setMatrixAt(ti++, _petalDummy.matrix);
+        }
+      }
+      cloudBotIM.instanceMatrix.needsUpdate = true;
+      cloudTopIM.instanceMatrix.needsUpdate = true;
     }
     // Gently float sunlit motes / fireflies
     if (hdMotes && hdMotes.visible) {
