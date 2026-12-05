@@ -540,36 +540,44 @@
   // --------------------------------------------------------------------------
   // 1. SALMA'S SLATTED-HEADBOARD OAK TWIN BED (Top-Left of Sisters' Sheet!)
   // --------------------------------------------------------------------------
+  // 1. SALMA'S PANELED-HEADBOARD OAK SINGLE BED (Layered Patchwork Quilt, Pastel Throw & Plush Bunny!)
   F.buildSalmaSlattedBed = function () {
     const g = new THREE.Group();
-    const oakMat = LS.makeSurfaceMat(getOakTex('warm'));
-    const oakLightMat = LS.makeSurfaceMat(getOakTex('light'));
-    const mattMat = LS.makeToonMat(0xf4eadb);
-    const quiltMat = LS.makeSurfaceMat(getPatchworkQuiltTex());
-    const throwMat = LS.makeSurfaceMat(getRainbowThrowTex());
-    const pinkPilMat = LS.makeToonMat(0xdc99ab);
-    const yelPilMat = LS.makeToonMat(0xebd288);
+    const M = makeKitchenOakMats();
+    const fab = getGreyLinenFabricTextures();
+    const oakMat = M.oakWarm;
+    const oakLightMat = M.oakLight;
+    const mattMat = LS.makeStylizedPBRMat(0xf5ecdd, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.012, roughness: 0.90 });
+    const quiltMat = LS.makeStylizedPBRMat(0xffffff, { map: getPatchworkQuiltTex(), bumpMap: fab.bumpMap, bumpScale: 0.016, roughnessMap: fab.roughnessMap, roughness: 0.88 });
+    const throwMat = LS.makeStylizedPBRMat(0xffffff, { map: getRainbowThrowTex(), bumpMap: fab.bumpMap, bumpScale: 0.018, roughness: 0.90 });
+    const pilSharedMat = texCache.linenTintMat || (texCache.linenTintMat = LS.makeStylizedPBRMat(0xffffff, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.014, vertexColors: true, roughness: 0.88 }));
 
-    // 4 Sculpted Corner Posts (Headboard taller at -Z, Footboard at +Z)
-    [[-0.64, -1.02, 1.12], [0.64, -1.02, 1.12], [-0.64, 1.02, 0.62], [0.64, 1.02, 0.62]].forEach(p => {
-      const post = createRoundedBox(0.085, p[2], 0.085, 0.018, 0.008, oakMat);
-      post.position.set(p[0], p[2] * 0.5, p[1]);
-      g.add(post);
+    // Floor contact shadow anchoring the single bed cleanly
+    g.add(makeContactShadow(1.62, 2.38, 0.004, false));
+
+    // 4 Sculpted Corner Posts + Turned Finial Caps + Brass Ferrules
+    [[-0.64, -1.02, 1.18], [0.64, -1.02, 1.18], [-0.64, 1.02, 0.64], [0.64, 1.02, 0.64]].forEach(p => {
+      const post = createRoundedBox(0.088, p[2], 0.088, 0.018, 0.008, oakMat);
+      post.position.set(p[0], p[2] * 0.5, p[1]); g.add(post);
+      const cap = createRoundedBox(0.104, 0.036, 0.104, 0.016, 0.006, oakMat);
+      cap.position.set(p[0], p[2] + 0.012, p[1]); g.add(cap);
     });
-    // Slatted Oak Headboard (top rail, lower rail, 7 vertical slats!)
-    const hTop = createRoundedBox(1.30, 0.09, 0.065, 0.018, 0.008, oakMat);
-    hTop.position.set(0, 1.05, -1.02); g.add(hTop);
-    const hMid = createRoundedBox(1.26, 0.07, 0.055, 0.012, 0.006, oakMat);
-    hMid.position.set(0, 0.48, -1.02); g.add(hMid);
-    for (let s = -3; s <= 3; s++) {
-      const slat = createRoundedBox(0.065, 0.56, 0.036, 0.008, 0.004, oakLightMat);
-      slat.position.set(s * 0.165, 0.77, -1.02); g.add(slat);
-    }
+    // Framed 2-Panel Wooden Headboard (molded crown rail + lower rail + 2 recessed beveled Shaker panels + center stile)
+    const hTop = createRoundedBox(1.36, 0.095, 0.072, 0.018, 0.008, oakMat);
+    hTop.position.set(0, 1.14, -1.02); g.add(hTop);
+    const hMid = createRoundedBox(1.26, 0.070, 0.058, 0.012, 0.006, oakMat);
+    hMid.position.set(0, 0.46, -1.02); g.add(hMid);
+    const hStile = createRoundedBox(0.065, 0.62, 0.056, 0.010, 0.005, oakMat);
+    hStile.position.set(0, 0.80, -1.02); g.add(hStile);
+    [-0.31, 0.31].forEach(px => {
+      const hPanel = createRoundedBox(0.56, 0.56, 0.038, 0.012, 0.005, oakLightMat);
+      hPanel.position.set(px, 0.80, -1.025); g.add(hPanel);
+    });
     // Paneled Footboard & Side Rails
     const fPanel = createRoundedBox(1.24, 0.34, 0.055, 0.014, 0.006, oakLightMat);
     fPanel.position.set(0, 0.38, 1.02); g.add(fPanel);
-    const fTop = createRoundedBox(1.30, 0.07, 0.068, 0.014, 0.006, oakMat);
-    fTop.position.set(0, 0.56, 1.02); g.add(fTop);
+    const fTop = createRoundedBox(1.34, 0.075, 0.072, 0.014, 0.006, oakMat);
+    fTop.position.set(0, 0.57, 1.02); g.add(fTop);
     [-0.63, 0.63].forEach(sx => {
       const rail = createRoundedBox(0.055, 0.22, 2.02, 0.012, 0.006, oakMat);
       rail.position.set(sx, 0.28, 0); g.add(rail);
@@ -578,93 +586,116 @@
     const matt = createRoundedBox(1.20, 0.24, 1.94, 0.06, 0.03, mattMat);
     matt.position.set(0, 0.44, 0); g.add(matt);
 
-    // Sculpted Patchwork Quilt draped across the bed!
-    const quilt = createDrapedBlanket(1.18, 1.38, 0.565, 0.16, 0.14, quiltMat, { waveAmp: 0.022, seed: 1.4 });
+    // Layered Sculpted Patchwork Quilt & Wavy Rainbow-Pastel Throw Blanket + Tassels
+    const quilt = createDrapedBlanket(1.18, 1.38, 0.605, 0.20, 0.14, quiltMat, { waveAmp: 0.016, seed: 1.4 });
     quilt.position.set(0, 0, 0.26); g.add(quilt);
-
-    // Wavy Rainbow-Pastel Throw Blanket draped organically across the lower half + fringed tassels!
-    const throwBlanket = createDrapedBlanket(1.20, 0.72, 0.595, 0.22, 0.0, throwMat, { waveAmp: 0.036, seed: 3.1 });
-    throwBlanket.position.set(0, 0, 0.22); g.add(throwBlanket);
-    // Fringed tassels hanging off the right draped side of the rainbow throw!
+    const throwBlanket = createDrapedBlanket(1.22, 0.64, 0.645, 0.26, 0.04, throwMat, { waveAmp: 0.016, seed: 3.1 });
+    throwBlanket.position.set(0, 0, 0.56); g.add(throwBlanket);
     const tasMat = LS.makeToonMat(0xf0e1cc);
     for (let t = 0; t < 11; t++) {
       const tas = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.075, 5), tasMat);
-      tas.position.set(0.66, 0.34, -0.10 + t * 0.065);
-      tas.rotation.z = 0.18;
-      g.add(tas);
+      tas.position.set(0.66, 0.36, 0.24 + t * 0.064);
+      tas.rotation.z = 0.18; g.add(tas);
     }
 
-    // Two Plump Sculpted Pillows (Blush Pink + Butter Yellow) + Floppy Plush Bunny!
-    const pinkPil = createSculptedPillow(0.52, 0.18, 0.38, pinkPilMat, 1.2);
-    pinkPil.position.set(-0.26, 0.62, -0.74); pinkPil.rotation.x = 0.32; pinkPil.rotation.y = 0.08; g.add(pinkPil);
-    const yelPil = createSculptedPillow(0.52, 0.19, 0.38, yelPilMat, 2.7);
-    yelPil.position.set(0.27, 0.63, -0.73); yelPil.rotation.x = 0.34; yelPil.rotation.y = -0.10; g.add(yelPil);
+    // Two Soft Rounded Sculpted Pillows + Floppy Plush Bunny
+    const pinkPil = tintMesh(createSculptedPillow(0.52, 0.18, 0.38, pilSharedMat, 1.2), '#dc99ab');
+    pinkPil.position.set(-0.27, 0.64, -0.74); pinkPil.rotation.x = 0.32; pinkPil.rotation.y = 0.08; g.add(pinkPil);
+    const yelPil = tintMesh(createSculptedPillow(0.52, 0.19, 0.38, pilSharedMat, 2.7), '#ebd288');
+    yelPil.position.set(0.27, 0.65, -0.73); yelPil.rotation.x = 0.34; yelPil.rotation.y = -0.10; g.add(yelPil);
 
     const bunny = buildFloppyPlushBunny();
-    bunny.position.set(0.06, 0.55, -0.56);
+    bunny.position.set(0.06, 0.58, -0.54);
     bunny.rotation.set(-0.22, -0.15, 0.06);
     g.add(bunny);
-
     return g;
   };
 
   // --------------------------------------------------------------------------
-  // 2. LAILA'S COLORFUL LOW-PROFILE OAK TWIN BED (Closest to East Wall!)
+  // 2. LAILA'S PANELED-HEADBOARD COLORFUL OAK SINGLE BED (Closest to East Wall!)
   // --------------------------------------------------------------------------
   F.buildLailaPlatformBed = function () {
     const g = new THREE.Group();
-    const oakMat = LS.makeSurfaceMat(getOakTex('warm'));
-    const mattMat = LS.makeToonMat(0xf5e9d8);
-    const duvetMat = LS.makeSurfaceMat(getColorfulFloralDuvetTex());
-    const cuffMat = LS.makeToonMat(0xf29c8a);
-    const lavPilMat = LS.makeToonMat(0xb69ce0);
-    const skyPilMat = LS.makeToonMat(0x7fc4e8);
-    const sunPilMat = LS.makeToonMat(0xf7d265);
+    const M = makeKitchenOakMats();
+    const fab = getGreyLinenFabricTextures();
+    const oakMat = M.oakWarm;
+    const oakLightMat = M.oakLight;
+    const mattMat = LS.makeStylizedPBRMat(0xf5e9d8, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.012, roughness: 0.90 });
+    const duvetMat = LS.makeStylizedPBRMat(0xffffff, { map: getColorfulFloralDuvetTex(), bumpMap: fab.bumpMap, bumpScale: 0.016, roughnessMap: fab.roughnessMap, roughness: 0.88 });
+    const pilSharedMat = texCache.linenTintMat || (texCache.linenTintMat = LS.makeStylizedPBRMat(0xffffff, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.014, vertexColors: true, roughness: 0.88 }));
 
-    // 4 Clean Short Tapered Oak Legs
+    // Floor contact shadow anchoring Laila's single bed cleanly
+    g.add(makeContactShadow(1.62, 2.38, 0.004, false));
+
+    // 4 Tapered Oak Legs + Clean Rounded Oak Platform Frame
     [[-0.56, -0.92], [0.56, -0.92], [-0.56, 0.92], [0.56, 0.92]].forEach(lp => {
       const leg = createTaperedLeg(0.22, 0.044, 0.036, oakMat);
       leg.position.set(lp[0], 0.11, lp[1]); g.add(leg);
     });
-    // Clean Rounded Low-Profile Oak Platform Base
-    const base = createRoundedBox(1.30, 0.12, 2.04, 0.03, 0.015, oakMat);
+    const base = createRoundedBox(1.32, 0.13, 2.06, 0.03, 0.015, oakMat);
     base.position.set(0, 0.24, 0); g.add(base);
+
+    // Matching Framed 2-Panel Wooden Headboard + Crown Rail + Corner Posts!
+    [-0.62, 0.62].forEach(hx => {
+      const hPost = createRoundedBox(0.080, 0.94, 0.080, 0.018, 0.008, oakMat);
+      hPost.position.set(hx, 0.72, -1.00); g.add(hPost);
+    });
+    const hCrown = createRoundedBox(1.34, 0.085, 0.072, 0.018, 0.008, oakMat);
+    hCrown.position.set(0, 1.15, -1.00); g.add(hCrown);
+    const hBotRail = createRoundedBox(1.24, 0.065, 0.058, 0.012, 0.005, oakMat);
+    hBotRail.position.set(0, 0.45, -1.00); g.add(hBotRail);
+    const hStile = createRoundedBox(0.062, 0.64, 0.054, 0.010, 0.005, oakMat);
+    hStile.position.set(0, 0.80, -1.00); g.add(hStile);
+    [-0.30, 0.30].forEach(px => {
+      const panel = createRoundedBox(0.54, 0.58, 0.036, 0.012, 0.005, oakLightMat);
+      panel.position.set(px, 0.80, -1.005); g.add(panel);
+    });
+    // Low Beveled Footboard Apron Lip
+    const footLip = createRoundedBox(1.28, 0.16, 0.052, 0.014, 0.006, oakMat);
+    footLip.position.set(0, 0.34, 1.00); g.add(footLip);
+
     // Soft Rounded Mattress
     const matt = createRoundedBox(1.22, 0.24, 1.94, 0.06, 0.03, mattMat);
     matt.position.set(0, 0.40, 0); g.add(matt);
 
-    // Sculpted Colorful Floral Duvet with Coral-Peach Folded Top Cuff & Draped Corners!
-    const duvet = createDrapedBlanket(1.22, 1.46, 0.535, 0.22, 0.26, duvetMat, { waveAmp: 0.030, seed: 2.3 });
+    // Layered Colorful Floral Duvet w/ Coral-Peach Folded Top Cuff & Draped Corners!
+    const duvet = createDrapedBlanket(1.22, 1.46, 0.575, 0.24, 0.26, duvetMat, { waveAmp: 0.016, seed: 2.3 });
     duvet.position.set(0, 0, 0.24); g.add(duvet);
-    const cuff = createSculptedPillow(1.24, 0.12, 0.24, cuffMat, 4.1);
-    cuff.position.set(0, 0.555, -0.44); g.add(cuff);
+    const cuff = tintMesh(createSculptedPillow(1.24, 0.11, 0.22, pilSharedMat, 4.1), '#f29c8a');
+    cuff.position.set(0, 0.60, -0.46); g.add(cuff);
 
-    // Colorful Layered Pillows (Periwinkle-Lavender Back + Sky-Blue Main + Sunny Yellow Accent!)
-    const backPil = createSculptedPillow(0.78, 0.16, 0.40, lavPilMat, 0.8);
-    backPil.position.set(0.04, 0.56, -0.78); g.add(backPil);
-    const topPil = createSculptedPillow(0.70, 0.20, 0.40, skyPilMat, 2.1);
-    topPil.position.set(-0.04, 0.68, -0.68); topPil.rotation.x = 0.42; g.add(topPil);
-    const accPil = createSculptedPillow(0.36, 0.18, 0.26, sunPilMat, 3.4);
-    accPil.position.set(0.26, 0.65, -0.52); accPil.rotation.set(0.28, -0.25, 0.08); g.add(accPil);
+    // Soft Rounded Layered Pillows (Periwinkle-Lavender Back + Sky-Blue Main + Sunny Yellow Accent!)
+    const backPil = tintMesh(createSculptedPillow(0.78, 0.16, 0.38, pilSharedMat, 0.8), '#b69ce0');
+    backPil.position.set(0.04, 0.60, -0.79); g.add(backPil);
+    const topPil = tintMesh(createSculptedPillow(0.70, 0.19, 0.36, pilSharedMat, 2.1), '#7fc4e8');
+    topPil.position.set(-0.04, 0.72, -0.66); topPil.rotation.x = 0.42; g.add(topPil);
+    const accPil = tintMesh(createSculptedPillow(0.36, 0.17, 0.25, pilSharedMat, 3.4), '#f7d265');
+    accPil.position.set(0.26, 0.69, -0.52); accPil.rotation.set(0.28, -0.25, 0.08); g.add(accPil);
 
     return g;
   };
 
   // --------------------------------------------------------------------------
-  // 3. TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBE (Top-Right & Bottom-Left!)
+  // 3. TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBE (Contact Shadow + Ferrules!)
   // --------------------------------------------------------------------------
   F.buildTwoToneWardrobe = function (mirrorSides) {
     const g = new THREE.Group();
-    const oakMat = LS.makeSurfaceMat(getOakTex('light'));
-    const oakDarkMat = LS.makeSurfaceMat(getOakTex('warm'));
+    const M = makeKitchenOakMats();
+    const oakMat = M.oakLight;
+    const oakDarkMat = M.oakWarm;
     const taupeMat = LS.makeSurfaceMat(getOakTex('taupe'));
     const creamMat = LS.makeSurfaceMat(getOakTex('cream'));
-    const metalMat = LS.makeToonMat(0x706c68);
+    const metalMat = M.darkMetal;
 
-    // 4 Cute Short Tapered Feet
+    // Floor contact shadow under Wardrobe
+    g.add(makeContactShadow(1.36, 0.84, 0.004, false));
+
+    // 4 Short Tapered Feet + Brass Ferrules
     [[-0.46, -0.24], [0.46, -0.24], [-0.46, 0.24], [0.46, 0.24]].forEach(fp => {
       const foot = createTaperedLeg(0.11, 0.042, 0.032, oakDarkMat);
       foot.position.set(fp[0], 0.055, fp[1]); g.add(foot);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.022, 8), M.brass);
+      fer.position.set(fp[0], 0.011, fp[1]); g.add(fer);
     });
     // Rounded Cabinet Outer Shell
     const body = createRoundedBox(1.12, 1.88, 0.62, 0.055, 0.025, oakMat);
@@ -702,14 +733,21 @@
   // --------------------------------------------------------------------------
   F.buildHairpinLaptopDesk = function () {
     const g = new THREE.Group();
-    const oakMat = LS.makeSurfaceMat(getOakTex('warm'));
-    const ironMat = LS.makeToonMat(0x3a3d42);
-    const silverMat = LS.makeToonMat(0xc8cdd2);
-    const darkScreenMat = LS.makeToonMat(0x2e3540);
-    const creamMat = LS.makeToonMat(0xf4e8d4);
+    const M = makeKitchenOakMats();
+    const fab = getGreyLinenFabricTextures();
+    const oakMat = M.oakWarm;
+    const ironMat = M.darkMetal;
+    const silverMat = M.steel;
+    const darkScreenMat = LS.makeEmissiveMat(0x4a738c, 0x38bdf8, 0.24);
+    const creamMat = LS.makeStylizedPBRMat(0xf4e8d4, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.012, roughness: 0.88 });
+    const sharedBookMat = getSharedBookMat();
     const lampMat = LS.makeToonMat(0xc8b298);
 
-    // Warm Beveled Oak Tabletop
+    // Floor contact shadow under desk and chair
+    const sh = makeContactShadow(1.82, 1.46, 0.004, false);
+    sh.position.set(0, 0.004, 0.22); g.add(sh);
+
+    // Warm Beveled Oak Tabletop + Brass Side Drawer Tray Trim
     const top = createRoundedBox(1.48, 0.065, 0.76, 0.025, 0.012, oakMat);
     top.position.set(0, 0.74, 0); g.add(top);
 
@@ -726,7 +764,7 @@
       leg.castShadow = true; g.add(leg);
     });
 
-    // Open Silver-Grey Laptop (Keyboard Base + Angled Screen!)
+    // Open Brushed-Silver Laptop (Keyboard Base + Angled Illuminated Screen!)
     const lapG = new THREE.Group();
     lapG.position.set(-0.20, 0.775, -0.02);
     lapG.rotation.y = 0.08;
@@ -749,8 +787,8 @@
     plant.position.set(-0.58, 0.772, -0.18); g.add(plant);
 
     // Stacked Colorful Notebooks + Pen (Front Left)
-    [0x60829c, 0xd88373, 0xf2e4cf].forEach((hex, idx) => {
-      const nb = createRoundedBox(0.22, 0.024, 0.17, 0.006, 0.003, LS.makeToonMat(hex));
+    ['#60829c', '#d88373', '#f2e4cf'].forEach((hex, idx) => {
+      const nb = tintMesh(createRoundedBox(0.22, 0.024, 0.17, 0.006, 0.003, sharedBookMat), hex);
       nb.position.set(-0.54, 0.785 + idx * 0.024, 0.16);
       nb.rotation.y = 0.18 - idx * 0.07; g.add(nb);
     });
@@ -777,18 +815,18 @@
     g.add(lampG);
 
     // Upright & Stacked Hardcover Books (Back Right) + Open Spiral Sketchpad (Front Right)
-    [[0x5d8272, 0.42, 0.22], [0xc98a5b, 0.47, 0.19], [0x6e8fa3, 0.52, 0.24]].forEach(bk => {
-      const b = createRoundedBox(0.044, bk[2], 0.18, 0.005, 0.003, LS.makeToonMat(bk[0]));
+    [['#5d8272', 0.42, 0.22], ['#c98a5b', 0.47, 0.19], ['#6e8fa3', 0.52, 0.24]].forEach(bk => {
+      const b = tintMesh(createRoundedBox(0.044, bk[2], 0.18, 0.005, 0.003, sharedBookMat), bk[0]);
       b.position.set(bk[1], 0.772 + bk[2] * 0.5, -0.18); g.add(b);
     });
-    [0x8a7560, 0x6f966e, 0x99b88e].forEach((hex, i) => {
-      const sb = createRoundedBox(0.24, 0.032, 0.18, 0.006, 0.003, LS.makeToonMat(hex));
+    ['#8a7560', '#6f966e', '#99b88e'].forEach((hex, i) => {
+      const sb = tintMesh(createRoundedBox(0.24, 0.032, 0.18, 0.006, 0.003, sharedBookMat), hex);
       sb.position.set(0.56, 0.788 + i * 0.032, 0.10); sb.rotation.y = -0.12 + i * 0.05; g.add(sb);
     });
     const pad = createRoundedBox(0.22, 0.014, 0.18, 0.004, 0.002, creamMat);
     pad.position.set(0.24, 0.78, 0.16); pad.rotation.y = -0.16; g.add(pad);
 
-    // Sculpted Curved-Back Oak Study Chair with Plump Tufted Cream Tied Seat Cushion!
+    // Sculpted Curved-Back Oak Study Chair with Plump Woven Tufted Cream Seat Cushion!
     const chG = new THREE.Group();
     chG.position.set(0.02, 0, 0.56);
     chG.rotation.y = Math.PI - 0.18;
@@ -954,14 +992,21 @@
   // --------------------------------------------------------------------------
   F.buildSculptedToyCubby = function () {
     const g = new THREE.Group();
-    const oakMat = LS.makeSurfaceMat(getOakTex('light'));
-    const oakWarm = LS.makeSurfaceMat(getOakTex('warm'));
-    const basketMat = LS.makeToonMat(0xcfa87a);
+    const M = makeKitchenOakMats();
+    const oakMat = M.oakLight;
+    const oakWarm = M.oakWarm;
+    const basketMat = texCache.rattanBasketMat || (texCache.rattanBasketMat = LS.makeSurfaceMat(getWovenRattanTex()));
+    const sharedBookMat = getSharedBookMat();
 
-    // 4 Tapered Oak Legs
+    // Floor contact shadow under Toy Cubby
+    g.add(makeContactShadow(2.28, 0.72, 0.004, false));
+
+    // 4 Tapered Oak Legs + Brass Ferrules
     [[-0.92, -0.20], [0.92, -0.20], [-0.92, 0.20], [0.92, 0.20]].forEach(lp => {
       const leg = createTaperedLeg(0.14, 0.032, 0.024, oakWarm);
       leg.position.set(lp[0], 0.07, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.021, 0.022, 8), M.brass);
+      fer.position.set(lp[0], 0.011, lp[1]); g.add(fer);
     });
     // Beveled Open Cubby Frame (Top, Bottom, Mid Shelf, Back, Side Walls & Dividers)
     const topP = createRoundedBox(2.08, 0.055, 0.50, 0.02, 0.01, oakWarm);
@@ -976,18 +1021,18 @@
       const dv = createRoundedBox(0.045, 0.86, 0.46, 0.008, 0.004, oakWarm);
       dv.position.set(dx, 0.58, 0); g.add(dv);
     });
-    // 3 Woven Storage Baskets on the Bottom Cubbies!
+    // 3 Woven Rattan Storage Baskets on the Bottom Cubbies!
     [-0.66, 0.0, 0.66].forEach(bx => {
       const bask = createRoundedBox(0.54, 0.32, 0.38, 0.04, 0.015, basketMat);
       bask.position.set(bx, 0.34, 0.02); g.add(bask);
     });
     // Storybooks, Sticker Album & Cute Plushies on Upper Shelves & Top!
-    const cols = [0xff8fab, 0xffd166, 0x72c8f5, 0xb5e48c, 0xc77dff, 0xf4a261];
+    const cols = ['#ff8fab', '#ffd166', '#72c8f5', '#b5e48c', '#c77dff', '#f4a261'];
     for (let i = 0; i < 6; i++) {
-      const bk = createRoundedBox(0.055, 0.24 + (i % 3) * 0.03, 0.22, 0.005, 0.003, LS.makeToonMat(cols[i]));
+      const bk = tintMesh(createRoundedBox(0.055, 0.24 + (i % 3) * 0.03, 0.22, 0.005, 0.003, sharedBookMat), cols[i]);
       bk.position.set(-0.82 + i * 0.068, 0.72, 0.0); g.add(bk);
     }
-    const album = createRoundedBox(0.38, 0.045, 0.28, 0.012, 0.005, LS.makeToonMat(0xf48fb1));
+    const album = tintMesh(createRoundedBox(0.38, 0.045, 0.28, 0.012, 0.005, sharedBookMat), '#f48fb1');
     album.position.set(0.0, 1.07, 0.02); album.rotation.y = 0.14; g.add(album);
     const miniBunny = buildFloppyPlushBunny();
     miniBunny.scale.setScalar(0.85);
@@ -2206,14 +2251,31 @@
     return tex;
   }
 
-  // 9.1 STUDIO GHIBLI BROWN WOOD FRONT DOOR ENTRYWAY (Warm Brown Paneled Door + Shoe Rack + Calendar + Tote!)
+  function getWarmLightSpillTex() {
+    if (texCache.warmLightSpill) return texCache.warmLightSpill;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(128, 36, 12, 128, 128, 132);
+    grad.addColorStop(0, 'rgba(255, 232, 168, 0.52)');
+    grad.addColorStop(0.45, 'rgba(255, 214, 132, 0.24)');
+    grad.addColorStop(1, 'rgba(255, 200, 110, 0)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    texCache.warmLightSpill = tex;
+    return tex;
+  }
+
+  // 9.1 STUDIO GHIBLI PANELED WOOD FRONT DOOR ENTRYWAY (Frame Molding, Brass Handle, Warm Light Spill — NO welcome mat!)
   F.buildGhibliFrontDoorEntry = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const doorWoodTex = getOakTex('warm');
-    const brownDoorMat = LS.makeSurfaceMat(doorWoodTex, { color: 0x5c3419, roughness: 0.54, metalness: 0.04 });
-    const brownTrimMat = LS.makeToonMat(0x3a1e0c, { roughness: 0.50, metalness: 0.04 });
-    const brownFrameMat = LS.makeSurfaceMat(doorWoodTex, { color: 0x7a4824, roughness: 0.58, metalness: 0.03 });
+    const woodNorm = LS.ghibli ? LS.ghibli.getMicroDetailMaps('wood', 2, 2).normalMap : null;
+    const brownDoorMat = LS.makeSurfaceMat(doorWoodTex, { normalMap: woodNorm, color: 0x62391d, roughness: 0.52, metalness: 0.04 });
+    const brownTrimMat = LS.makeToonMat(0x3a1e0c, { roughness: 0.48, metalness: 0.04 });
+    const brownFrameMat = LS.makeSurfaceMat(doorWoodTex, { normalMap: woodNorm, color: 0x7e4c28, roughness: 0.56, metalness: 0.03 });
     const shoeBlue = LS.makeToonMat(0x6e8599);
     const shoeTan = LS.makeToonMat(0xc5936a);
     const soleWhite = LS.makeToonMat(0xf4efe6);
@@ -2221,52 +2283,81 @@
     const strapBrown = LS.makeToonMat(0x6e472d);
 
     const dw = 1.38, dh = 2.46;
-    // Warm-Oak Molded Door Frame (Left, Right, Top casing)
+
+    // 1. Subtle Floor Contact Shadows + Warm Golden Light Spill from Door Threshold
+    const doorSh = makeContactShadow(1.86, 0.52, 0.004, false);
+    doorSh.position.set(0, 0.004, 0.14); g.add(doorSh);
+    const lightSpill = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.72, 1.08),
+      new THREE.MeshBasicMaterial({ map: getWarmLightSpillTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    lightSpill.rotation.x = -Math.PI / 2;
+    lightSpill.position.set(0, 0.006, 0.56);
+    g.add(lightSpill);
+    const thresholdGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(dw - 0.06, 0.014, 0.022),
+      LS.makeEmissiveMat(0xfff0c8, 0xffd27a, 0.72)
+    );
+    thresholdGlow.position.set(0, 0.012, 0.056); g.add(thresholdGlow);
+
+    // 2. Stepped Architectural Frame Molding (Jambs, Outer Trim Casings, Stepped Lintel Crown & Brass Sill)
     [-1, 1].forEach(sx => {
       const jamb = createRoundedBox(0.13, dh + 0.08, 0.19, 0.015, 0.008, brownFrameMat);
       jamb.position.set(sx * (dw * 0.5 + 0.055), (dh + 0.08) * 0.5, 0); g.add(jamb);
+      const trimStrip = createRoundedBox(0.052, dh + 0.14, 0.042, 0.008, 0.004, brownTrimMat);
+      trimStrip.position.set(sx * (dw * 0.5 + 0.115), (dh + 0.14) * 0.5, 0.09); g.add(trimStrip);
     });
-    const header = createRoundedBox(dw + 0.24, 0.13, 0.20, 0.015, 0.008, brownFrameMat);
+    const header = createRoundedBox(dw + 0.28, 0.13, 0.20, 0.015, 0.008, brownFrameMat);
     header.position.set(0, dh + 0.065, 0); g.add(header);
+    const crownCap = createRoundedBox(dw + 0.40, 0.068, 0.24, 0.012, 0.006, brownTrimMat);
+    crownCap.position.set(0, dh + 0.155, 0.015); g.add(crownCap);
+    const sillPlate = createRoundedBox(dw + 0.06, 0.018, 0.16, 0.006, 0.003, M.brass);
+    sillPlate.position.set(0, 0.009, 0.02); g.add(sillPlate);
 
-    // Rich Brown Walnut Entry Door Leaf w/ Recessed Upper & Lower Architectural Panels
-    const leaf = createRoundedBox(dw, dh, 0.10, 0.012, 0.006, brownDoorMat);
-    leaf.position.set(0, dh * 0.5, 0); g.add(leaf);
-    // Upper & Lower recessed panel frames
-    [[1.66, 0.94], [0.64, 0.78]].forEach(pn => {
-      const outer = createRoundedBox(dw - 0.34, pn[1], 0.024, 0.012, 0.005, brownTrimMat);
-      outer.position.set(0, pn[0], 0.048); g.add(outer);
-      const inner = createRoundedBox(dw - 0.44, pn[1] - 0.10, 0.022, 0.008, 0.004, brownDoorMat);
-      inner.position.set(0, pn[0], 0.055); g.add(inner);
+    // 3. Rich Brown Wood Entry Door Leaf w/ 4-Panel Raised Molding (2 Upper + 2 Lower + Mid Lock Rail!)
+    const leaf = createRoundedBox(dw, dh - 0.02, 0.10, 0.012, 0.006, brownDoorMat);
+    leaf.position.set(0, dh * 0.5 + 0.01, 0); g.add(leaf);
+    const lockRail = createRoundedBox(dw - 0.14, 0.12, 0.026, 0.008, 0.004, brownFrameMat);
+    lockRail.position.set(0, 1.08, 0.044); g.add(lockRail);
+    [-0.27, 0.27].forEach(px => {
+      [[1.74, 0.92], [0.58, 0.72]].forEach(pn => {
+        const outer = createRoundedBox(0.46, pn[1], 0.024, 0.010, 0.005, brownTrimMat);
+        outer.position.set(px, pn[0], 0.048); g.add(outer);
+        const inner = createRoundedBox(0.36, pn[1] - 0.10, 0.024, 0.008, 0.004, brownDoorMat);
+        inner.position.set(px, pn[0], 0.056); g.add(inner);
+      });
     });
 
-    // Chrome Lever Handle, Escutcheon Plate, Deadbolt, Peephole & Security Chain!
-    const esc = createRoundedBox(0.068, 0.24, 0.018, 0.012, 0.004, M.chrome);
+    // 4. Brushed Brass/Silver Escutcheon, Curved Lever Handle, Deadbolt & Peephole!
+    const esc = createRoundedBox(0.068, 0.24, 0.018, 0.012, 0.004, M.brass);
     esc.position.set(-0.54, 1.12, 0.056); g.add(esc);
-    const lever = createRoundedBox(0.145, 0.024, 0.026, 0.008, 0.004, M.chrome);
-    lever.position.set(-0.48, 1.10, 0.086); g.add(lever);
-    const deadbolt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.024, 12), M.chrome);
+    const handleCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.030, 10), M.chrome);
+    handleCollar.rotation.x = Math.PI / 2;
+    handleCollar.position.set(-0.54, 1.10, 0.072); g.add(handleCollar);
+    const lever = createRoundedBox(0.145, 0.024, 0.026, 0.008, 0.004, M.brass);
+    lever.position.set(-0.48, 1.10, 0.088); g.add(lever);
+    const deadbolt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.024, 12), M.brass);
     deadbolt.rotation.x = Math.PI / 2;
     deadbolt.position.set(-0.54, 1.32, 0.060); g.add(deadbolt);
     const peephole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10), M.brass);
     peephole.rotation.x = Math.PI / 2;
     peephole.position.set(0, 1.82, 0.056); g.add(peephole);
-    // Hanging Brass Keychain on door hook!
+    // Hanging Brass Keychain & Folded Black Umbrella on inside hook
     const keyHook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 10), M.brass);
     keyHook.position.set(-0.34, 1.56, 0.068); g.add(keyHook);
     [[-0.01, -0.05, 0.12], [0.015, -0.055, -0.18]].forEach(ky => {
       const k = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.058, 0.005), M.brass);
       k.position.set(-0.34 + ky[0], 1.56 + ky[1], 0.072); k.rotation.z = ky[2]; g.add(k);
     });
-    // Folded Black Umbrella hanging neatly on inside-right hook of the door!
     const umbShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.014, 0.62, 10), M.darkMetal);
     umbShaft.position.set(0.38, 1.34, 0.082); umbShaft.rotation.z = -0.05; g.add(umbShaft);
     const umbHook = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI), M.oakWarm);
     umbHook.position.set(0.41, 1.66, 0.082); g.add(umbHook);
 
-    // LEFT OF DOOR: 2-Tier Warm-Oak Slatted Shoe Rack + 2 Pairs of Shoes + Potted Plant + Wall Calendar!
+    // 5. LEFT OF DOOR: 2-Tier Warm-Oak Slatted Shoe Rack + Shoes + Potted Plant + Wall Calendar!
     const rackG = new THREE.Group();
     rackG.position.set(-1.12, 0, 0.24);
+    rackG.add(makeContactShadow(0.82, 0.48, 0.004, false));
     [[-0.31, -0.14], [0.31, -0.14], [-0.31, 0.14], [0.31, 0.14]].forEach(lp => {
       const post = createRoundedBox(0.032, 0.46, 0.032, 0.006, 0.003, M.oakWarm);
       post.position.set(lp[0], 0.23, lp[1]); rackG.add(post);
@@ -2275,7 +2366,6 @@
       const shelf = createRoundedBox(0.66, 0.026, 0.30, 0.008, 0.004, M.oakLight);
       shelf.position.set(0, sy, 0); rackG.add(shelf);
     });
-    // Pair of blue sneakers (top shelf) & warm-tan loafers (bottom shelf)
     [[-0.14, 0.315, shoeBlue], [0.02, 0.315, shoeBlue], [-0.14, 0.135, shoeTan], [0.02, 0.135, shoeTan]].forEach(sh => {
       const sole = createRoundedBox(0.095, 0.022, 0.21, 0.02, 0.004, soleWhite);
       sole.position.set(sh[0], sh[1], 0.01); rackG.add(sole);
@@ -2286,14 +2376,13 @@
     entryPlant.position.set(0.20, 0.462, -0.02); rackG.add(entryPlant);
     g.add(rackG);
 
-    // Hanging Paper Wall Calendar above Shoe Rack!
     const cal = new THREE.Mesh(
       new THREE.BoxGeometry(0.28, 0.36, 0.014),
       new THREE.MeshBasicMaterial({ map: getWallCalendarTex() })
     );
     cal.position.set(-1.08, 1.56, 0.04); g.add(cal);
 
-    // RIGHT OF DOOR: Warm-Oak Wall Peg Rail + Hanging Cream Canvas Tote Bag!
+    // 6. RIGHT OF DOOR: Warm-Oak Wall Peg Rail + Hanging Cream Canvas Tote Bag!
     const pegRail = createRoundedBox(0.36, 0.085, 0.030, 0.010, 0.005, M.oakWarm);
     pegRail.position.set(1.06, 1.54, 0.04); g.add(pegRail);
     [-0.11, 0.0, 0.11].forEach(px => {
@@ -3833,77 +3922,96 @@
     return g;
   };
 
-  // 10.2 Sculpted Parents' Master Bedroom Bed (Ref Sheet: Walnut Panel Headboard, Olive-Sage Duvet,
-  // Warm Golden-Ochre Cuff, Fringed Beige Knit Throw, & Olive/Terracotta/Cream/Boho Lumbar Pillows!)
+  // 10.2 Sculpted Parents' King-Sized Master Bedroom Bed (3-Panel Walnut Headboard, Layered Woven Duvet/Throw & Soft Pillows!)
   F.buildSculptedMasterBed = function () {
     const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const fab = getGreyLinenFabricTextures();
     const walTex = getOakTex('warm');
-    const walRich = LS.makeSurfaceMat(walTex, { color: 0x7d4c2a, roughness: 0.56 });
-    const walDark = LS.makeToonMat(0x523019, { roughness: 0.52 });
-    const sheetCream = LS.makeToonMat(0xf4ead8, { roughness: 0.88 });
-    const oliveDuvet = LS.makeToonMat(0x6e7346, { roughness: 0.88 });
-    const ochreCuff = LS.makeToonMat(0xc48b45, { roughness: 0.88 });
-    const knitThrow = LS.makeToonMat(0xd9c2a6, { roughness: 0.92 });
-    const pilOlive = LS.makeToonMat(0x7d8052, { roughness: 0.88 });
-    const pilRust = LS.makeToonMat(0xc46744, { roughness: 0.88 });
-    const pilCream = LS.makeToonMat(0xf4ead6, { roughness: 0.88 });
-    const pilBoho = LS.makeToonMat(0xb86d42, { roughness: 0.90 });
+    const woodNorm = LS.ghibli ? LS.ghibli.getMicroDetailMaps('wood', 2, 2).normalMap : null;
+    const walRich = LS.makeSurfaceMat(walTex, { normalMap: woodNorm, color: 0x7d4c2a, roughness: 0.54 });
+    const walDark = LS.makeToonMat(0x523019, { roughness: 0.50 });
+    const pilSharedMat = texCache.linenTintMat || (texCache.linenTintMat = LS.makeStylizedPBRMat(0xffffff, { map: fab.map, bumpMap: fab.bumpMap, bumpScale: 0.014, vertexColors: true, roughness: 0.88 }));
 
-    // 4 Tapered Walnut Corner Legs
+    // Floor contact shadow beneath King-Sized Bed
+    g.add(makeContactShadow(2.68, 2.68, 0.004, false));
+
+    // 4 Tapered Walnut Corner Legs + Brass Ferrules
     [[-1.06, -1.06], [1.06, -1.06], [-1.06, 1.06], [1.06, 1.06]].forEach(lp => {
       const leg = createTaperedLeg(0.24, 0.044, 0.030, walDark);
       leg.position.set(lp[0], 0.12, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.026, 0.024, 8), M.brass);
+      fer.position.set(lp[0], 0.012, lp[1]); g.add(fer);
     });
-    // Beveled Walnut Bed Base Frame
+    // Beveled Walnut Bed Base Frame + Low Footboard Trim
     const base = createRoundedBox(2.26, 0.24, 2.26, 0.030, 0.012, walRich);
     base.position.set(0, 0.28, 0); g.add(base);
+    const footTrim = createRoundedBox(2.30, 0.095, 0.075, 0.016, 0.008, walDark);
+    footTrim.position.set(0, 0.38, 1.11); g.add(footTrim);
 
-    // Sculpted Walnut Horizontal-Paneled Headboard (exact match to Ref Sheet!)
-    const headFrame = createRoundedBox(2.34, 1.32, 0.11, 0.030, 0.014, walDark);
+    // Architectural 3-Panel Walnut Headboard (Crown Cap, Dividing Stiles & 3 Recessed Walnut Shaker Panels!)
+    const headFrame = createRoundedBox(2.36, 1.34, 0.11, 0.030, 0.014, walDark);
     headFrame.position.set(0, 0.72, -1.10); g.add(headFrame);
-    const headInset = createRoundedBox(2.14, 0.94, 0.06, 0.020, 0.010, walRich);
-    headInset.position.set(0, 0.78, -1.05); g.add(headInset);
-    const headRail = createRoundedBox(2.38, 0.085, 0.13, 0.020, 0.010, walDark);
-    headRail.position.set(0, 1.38, -1.10); g.add(headRail);
-
-    // Cream Fitted Sheet Mattress + Golden-Ochre Folded Cuff + Draped Olive-Sage Duvet + Fringed Beige Throw!
-    const mattress = createRoundedBox(2.10, 0.24, 2.10, 0.055, 0.022, sheetCream);
-    mattress.position.set(0, 0.49, -0.02); g.add(mattress);
-    const cuff = createDrapedBlanket(2.08, 0.42, 0.036, 0.24, 0.06, ochreCuff, { segX: 14, segZ: 6, waveAmp: 0.016, seed: 1.4 });
-    cuff.position.set(0, 0.60, -0.34); g.add(cuff);
-    const duvet = createDrapedBlanket(2.10, 1.48, 0.042, 0.28, 0.26, oliveDuvet, { segX: 18, segZ: 18, waveAmp: 0.026, seed: 3.1 });
-    duvet.position.set(0, 0.61, 0.34); g.add(duvet);
-    const throwBlanket = createDrapedBlanket(2.12, 0.56, 0.046, 0.30, 0.08, knitThrow, { segX: 16, segZ: 10, waveAmp: 0.018, seed: 6.2 });
-    throwBlanket.position.set(0, 0.648, 0.52); g.add(throwBlanket);
-
-    // Layered Studio Ghibli Pillows: 2 Olive Back + 2 Terracotta-Rust Mid + 2 Cream + 1 Boho Lumbar w/ Tassels!
-    [-0.54, 0.54].forEach((px, idx) => {
-      const pBack = createSculptedPillow(0.86, 0.34, 0.22, pilOlive, idx + 0.4);
-      pBack.position.set(px, 0.78, -0.86); pBack.rotation.x = 0.22; g.add(pBack);
-      const pMid = createSculptedPillow(0.76, 0.30, 0.20, pilRust, idx + 1.8);
-      pMid.position.set(px * 0.92, 0.75, -0.66); pMid.rotation.x = 0.20; g.add(pMid);
-      const pFront = createSculptedPillow(0.56, 0.24, 0.16, pilCream, idx + 3.2);
-      pFront.position.set(px * 0.76, 0.71, -0.49); pFront.rotation.x = 0.18; g.add(pFront);
+    const headRail = createRoundedBox(2.42, 0.090, 0.14, 0.020, 0.010, walDark);
+    headRail.position.set(0, 1.39, -1.10); g.add(headRail);
+    [-0.36, 0.36].forEach(sx => {
+      const stile = createRoundedBox(0.068, 0.96, 0.06, 0.012, 0.005, walDark);
+      stile.position.set(sx, 0.80, -1.04); g.add(stile);
     });
-    const lumbar = createSculptedPillow(0.68, 0.25, 0.16, pilBoho, 5.1);
-    lumbar.position.set(0, 0.72, -0.35); lumbar.rotation.x = 0.16; g.add(lumbar);
+    [-0.72, 0.0, 0.72].forEach(px => {
+      const panel = createRoundedBox(0.62, 0.90, 0.052, 0.016, 0.008, walRich);
+      panel.position.set(px, 0.80, -1.045); g.add(panel);
+    });
+
+    // Cream Fitted Sheet Mattress + Golden-Ochre Cuff + Olive-Sage Duvet + Fringed Knit Throw!
+    const mattress = tintMesh(createRoundedBox(2.10, 0.24, 2.10, 0.055, 0.022, pilSharedMat), '#f4ead8');
+    mattress.position.set(0, 0.49, -0.02); g.add(mattress);
+    const cuff = tintMesh(createDrapedBlanket(2.08, 0.36, 0.638, 0.22, 0.04, pilSharedMat, { segX: 14, segZ: 6, waveAmp: 0.010, seed: 1.4 }), '#c48b45');
+    cuff.position.set(0, 0, -0.34); g.add(cuff);
+    const duvet = tintMesh(createDrapedBlanket(2.10, 1.48, 0.662, 0.26, 0.24, pilSharedMat, { segX: 18, segZ: 18, waveAmp: 0.016, seed: 3.1 }), '#6e7346');
+    duvet.position.set(0, 0, 0.34); g.add(duvet);
+    const throwBlanket = tintMesh(createDrapedBlanket(2.12, 0.56, 0.706, 0.30, 0.06, pilSharedMat, { segX: 16, segZ: 10, waveAmp: 0.012, seed: 6.2 }), '#d9c2a6');
+    throwBlanket.position.set(0, 0, 0.64); g.add(throwBlanket);
+    for (let t = -5; t <= 5; t++) {
+      const fTas = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.085, 5), walRich);
+      fTas.position.set(t * 0.18, 0.36, 1.08); fTas.rotation.x = 0.22; g.add(fTas);
+    }
+
+    // Soft Rounded Woven Pillows: 2 Olive Back + 2 Terracotta-Rust Mid + 2 Cream + 1 Boho Lumbar w/ Tassels!
+    [-0.54, 0.54].forEach((px, idx) => {
+      const pBack = tintMesh(createSculptedPillow(0.86, 0.34, 0.20, pilSharedMat, idx + 0.4), '#7d8052');
+      pBack.position.set(px, 0.80, -0.88); pBack.rotation.x = 0.20; g.add(pBack);
+      const pMid = tintMesh(createSculptedPillow(0.76, 0.30, 0.18, pilSharedMat, idx + 1.8), '#c46744');
+      pMid.position.set(px * 0.92, 0.77, -0.66); pMid.rotation.x = 0.20; g.add(pMid);
+      const pFront = tintMesh(createSculptedPillow(0.56, 0.24, 0.15, pilSharedMat, idx + 3.2), '#f4ead6');
+      pFront.position.set(px * 0.76, 0.73, -0.46); pFront.rotation.x = 0.18; g.add(pFront);
+    });
+    const lumbar = tintMesh(createSculptedPillow(0.68, 0.25, 0.15, pilSharedMat, 5.1), '#b86d42');
+    lumbar.position.set(0, 0.73, -0.30); lumbar.rotation.x = 0.16; g.add(lumbar);
     [[-0.35, -0.10], [0.35, -0.10], [-0.35, 0.10], [0.35, 0.10]].forEach(tp => {
-      const tassel = new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 6), ochreCuff);
-      tassel.position.set(tp[0], 0.70 + tp[1], -0.33); g.add(tassel);
+      const tassel = tintMesh(new THREE.Mesh(new THREE.SphereGeometry(0.026, 7, 6), pilSharedMat), '#c48b45');
+      tassel.position.set(tp[0], 0.72 + tp[1], -0.28); g.add(tassel);
     });
     return g;
   };
 
-  // 10.3 Sculpted 2-Drawer Walnut Nightstand w/ Lathe-Turned Ceramic Lamp & Bedside Book!
+  // 10.3 Sculpted 2-Drawer Walnut Nightstand w/ Lathe-Turned Ceramic Lamp, Bedside Book & Contact Shadow!
   F.buildSculptedNightstandWithLamp = function (compact) {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
+    const sharedCeramicMat = getSharedCeramicMat();
+    const sharedBookMat = getSharedBookMat();
     const sc = compact ? 0.88 : 1.0;
     const w = 0.60 * sc, h = 0.56 * sc, d = 0.48 * sc;
+
+    // Floor contact shadow under Nightstand
+    g.add(makeContactShadow(w + 0.22, d + 0.22, 0.004, false));
 
     [[-w * 0.41, -d * 0.38], [w * 0.41, -d * 0.38], [-w * 0.41, d * 0.38], [w * 0.41, d * 0.38]].forEach(lp => {
       const leg = createTaperedLeg(0.14 * sc, 0.024, 0.016, M.oakWarm);
       leg.position.set(lp[0], 0.07 * sc, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.020, 8), M.brass);
+      fer.position.set(lp[0], 0.010, lp[1]); g.add(fer);
     });
     const body = createRoundedBox(w, h - 0.14 * sc, d, 0.018, 0.008, M.oakLight);
     body.position.set(0, 0.14 * sc + (h - 0.14 * sc) * 0.5, 0); g.add(body);
@@ -3914,24 +4022,26 @@
       const drw = createShakerFront(w - 0.06, 0.165 * sc, M.oakWarm, M.oakLight, M.brass, [0, 0]);
       drw.position.set(0, dy, d * 0.5 - 0.005); g.add(drw);
     });
-    // Lathe-Turned Ceramic Table Lamp + Glowing Warm Linen Drum Shade!
+    // Lathe-Turned Glazed Ceramic Table Lamp + Brass Neck + Glowing Linen Drum Shade!
     const lampBasePts = [
       new THREE.Vector2(0, 0), new THREE.Vector2(0.065, 0), new THREE.Vector2(0.088, 0.07),
       new THREE.Vector2(0.072, 0.14), new THREE.Vector2(0.032, 0.21), new THREE.Vector2(0.022, 0.25)
     ];
-    const ceramicLamp = new THREE.Mesh(new THREE.LatheGeometry(lampBasePts, 14), LS.makeToonMat(0xe8dfd1, { roughness: 0.40 }));
-    ceramicLamp.position.set(0.05 * sc, h + 0.018, -0.02); ceramicLamp.castShadow = true; g.add(ceramicLamp);
+    const ceramicLamp = tintMesh(new THREE.Mesh(new THREE.LatheGeometry(lampBasePts, 14), sharedCeramicMat), '#e8dfd1');
+    ceramicLamp.position.set(0.05 * sc, h + 0.018, -0.02); ceramicLamp.castShadow = true; ceramicLamp.receiveShadow = true; g.add(ceramicLamp);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.06, 8), M.brass);
+    neck.position.set(0.05 * sc, h + 0.26 * sc, -0.02); g.add(neck);
     const shade = new THREE.Mesh(
       new THREE.CylinderGeometry(0.125 * sc, 0.175 * sc, 0.24 * sc, 16),
       LS.makeEmissiveMat(0xfff5dc, 0xffcf70, 0.85)
     );
-    shade.position.set(0.05 * sc, h + 0.32 * sc, -0.02); g.add(shade);
+    shade.position.set(0.05 * sc, h + 0.34 * sc, -0.02); g.add(shade);
     if (LS.createGlowSprite) {
       const halo = LS.createGlowSprite(0xffd28a, 1.15);
-      halo.position.set(0.05 * sc, h + 0.30 * sc, -0.02); g.add(halo);
+      halo.position.set(0.05 * sc, h + 0.32 * sc, -0.02); g.add(halo);
     }
     // Small hardcover bedtime storybook resting beside lamp!
-    const bk = createRoundedBox(0.16, 0.028, 0.20, 0.006, 0.003, LS.makeToonMat(0x5b829b));
+    const bk = tintMesh(createRoundedBox(0.16, 0.028, 0.20, 0.006, 0.003, sharedBookMat), '#5b829b');
     bk.position.set(-0.16 * sc, h + 0.032, 0.08 * sc); bk.rotation.y = 0.22; g.add(bk);
     return g;
   };
@@ -4086,13 +4196,18 @@
     return tex;
   }
 
-  // 11.1 Open-Center Oak Sliding Wardrobe w/ Hanging Clothes, Storage Boxes & Cascading Ivy!
+  // 11.1 Open-Center Oak Sliding Wardrobe w/ Hanging Clothes, Storage Boxes, Cascading Ivy & Contact Shadow!
   F.buildParentsWardrobe = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const w = 1.88, h = 2.08, d = 0.58;
-    const oakBody = LS.makeSurfaceMat(getOakTex('light'), { roughness: 0.68 });
-    const oakFrame = LS.makeSurfaceMat(getOakTex('warm'), { roughness: 0.66 });
+    const oakBody = M.oakLight;
+    const oakFrame = M.oakWarm;
+    const rattanMat = texCache.rattanBasketMat || (texCache.rattanBasketMat = LS.makeSurfaceMat(getWovenRattanTex()));
+    const vineLeafMat = texCache.leafMat_monstera || (texCache.leafMat_monstera = LS.makeStylizedPBRMat(0xffffff, { map: getLeafVeinTex('monstera'), roughness: 0.40 }));
+
+    // Floor contact shadow under Wardrobe
+    g.add(makeContactShadow(w + 0.24, d + 0.22, 0.004, false));
 
     // Back, Top, Bottom & Outer Side Panels
     const back = createRoundedBox(w - 0.04, h - 0.06, 0.032, 0.008, 0.004, oakBody);
@@ -4124,17 +4239,15 @@
     });
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.64, 8), M.brass);
     rod.rotation.z = Math.PI / 2; rod.position.set(0, 1.56, 0.02); g.add(rod);
-    // 5 Hanging Shirts/Jackets in earthy Ghibli tones!
     [[-0.22, 0xd99b43], [-0.11, 0x5c7c89], [0.0, 0xf2e6d4], [0.11, 0xc46b4b], [0.22, 0x738768]].forEach(cl => {
       const garment = createRoundedBox(0.082, 0.66, 0.34, 0.024, 0.008, LS.makeToonMat(cl[1], { roughness: 0.88 }));
       garment.position.set(cl[0], 1.18, 0.02); g.add(garment);
     });
-    // Storage Boxes & Woven Basket on Upper & Lower Shelves
     const topBox = createRoundedBox(0.28, 0.18, 0.32, 0.016, 0.006, LS.makeToonMat(0xe5dbc9));
     topBox.position.set(0.14, 1.77, 0.0); g.add(topBox);
     const midBox = createRoundedBox(0.32, 0.20, 0.34, 0.018, 0.006, LS.makeToonMat(0x6e6a65));
     midBox.position.set(-0.10, 0.64, 0.02); g.add(midBox);
-    const botBask = createRoundedBox(0.32, 0.24, 0.34, 0.025, 0.008, LS.makeSurfaceMat(getWovenRattanTex()));
+    const botBask = createRoundedBox(0.32, 0.24, 0.34, 0.025, 0.008, rattanMat);
     botBask.position.set(-0.12, 0.19, 0.02); g.add(botBask);
 
     // 2 Cascading Potted Ivy Plants draped over BOTH Top Corners!
@@ -4142,33 +4255,40 @@
       const pot = buildTerracottaHerbPot(1.15, 0x4c9449, 0);
       pot.position.set(iv[0], h + 0.002, 0.06); g.add(pot);
       for (let v = 0; v < 6; v++) {
-        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 5), LS.makeToonMat(v % 2 === 0 ? 0x468d46 : 0x62a858));
+        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 5), vineLeafMat);
         lf.scale.set(1.2, 0.65, 0.85);
         lf.position.set(iv[0] + iv[1] * 0.14 + Math.sin(v) * 0.04, h - 0.06 - v * 0.11, 0.24);
+        lf.castShadow = true; lf.receiveShadow = true;
         g.add(lf);
       }
     });
     return g;
   };
 
-  // 11.2 Wide 6-Drawer Mid-Century Walnut Credenza Dresser w/ Books & Ceramic Vase!
+  // 11.2 Wide 6-Drawer Mid-Century Walnut Credenza Dresser w/ Books, Ceramic Vase & Contact Shadow!
   F.buildParentsCredenzaDresser = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
+    const sharedBookMat = getSharedBookMat();
+    const sharedCeramicMat = getSharedCeramicMat();
     const walRich = LS.makeSurfaceMat(getOakTex('warm'), { color: 0x7a4a28, roughness: 0.56 });
     const walDark = LS.makeToonMat(0x52301a, { roughness: 0.54 });
     const w = 1.66, h = 0.84, d = 0.50;
 
+    // Floor contact shadow under Credenza
+    g.add(makeContactShadow(w + 0.22, d + 0.22, 0.004, false));
+
     [[-0.74, -0.18], [0.74, -0.18], [-0.74, 0.18], [0.74, 0.18]].forEach(lp => {
       const leg = createTaperedLeg(0.16, 0.026, 0.017, walDark);
       leg.position.set(lp[0], 0.08, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.022, 8), M.brass);
+      fer.position.set(lp[0], 0.011, lp[1]); g.add(fer);
     });
     const body = createRoundedBox(w, h - 0.16, d, 0.018, 0.008, walRich);
     body.position.set(0, 0.16 + (h - 0.16) * 0.5, 0); g.add(body);
     const top = createRoundedBox(w + 0.04, 0.040, d + 0.04, 0.015, 0.008, walDark);
     top.position.y = h; g.add(top);
 
-    // 3 Top Small Drawers + 4 Wide Lower Drawers w/ Brass Bar Pulls!
     [-0.51, 0.0, 0.51].forEach(dx => {
       const drw = createRoundedBox(0.48, 0.15, 0.024, 0.008, 0.004, walRich);
       drw.position.set(dx, 0.72, d * 0.5 + 0.005); g.add(drw);
@@ -4184,19 +4304,18 @@
       });
     });
 
-    // Top Decor: Row of Upright Books w/ Wooden Bookends + Patterned Ceramic Vase w/ Dried Branches!
-    [[-0.58, 0.22, 0x4f7c62], [-0.52, 0.24, 0xc86b52], [-0.46, 0.20, 0x5c7c99], [-0.40, 0.23, 0xd8a64c]].forEach(bk => {
-      const b = createRoundedBox(0.046, bk[1], 0.18, 0.005, 0.003, LS.makeToonMat(bk[2]));
+    [[-0.58, 0.22, '#4f7c62'], [-0.52, 0.24, '#c86b52'], [-0.46, 0.20, '#5c7c99'], [-0.40, 0.23, '#d8a64c']].forEach(bk => {
+      const b = tintMesh(createRoundedBox(0.046, bk[1], 0.18, 0.005, 0.003, sharedBookMat), bk[2]);
       b.position.set(bk[0], h + 0.02 + bk[1] * 0.5, 0.02); g.add(b);
     });
     const vasePts = [
       new THREE.Vector2(0, 0), new THREE.Vector2(0.06, 0), new THREE.Vector2(0.11, 0.10),
       new THREE.Vector2(0.095, 0.20), new THREE.Vector2(0.048, 0.27), new THREE.Vector2(0.060, 0.30)
     ];
-    const vase = new THREE.Mesh(new THREE.LatheGeometry(vasePts, 16), LS.makeToonMat(0xeadfce));
-    vase.position.set(0.46, h + 0.02, -0.02); g.add(vase);
-    const vBand = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.012, 6, 16), LS.makeToonMat(0x9b6d52));
-    vBand.rotation.x = Math.PI / 2; vBand.position.set(0.46, h + 0.16, -0.02); g.add(vBand);
+    const vase = tintMesh(new THREE.Mesh(new THREE.LatheGeometry(vasePts, 16), sharedCeramicMat), '#eadfce');
+    vase.position.set(0.46, h + 0.02, -0.02); vase.castShadow = true; vase.receiveShadow = true; g.add(vase);
+    const vBand = tintMesh(new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.012, 6, 16), sharedCeramicMat), '#9b6d52');
+    vBand.rotation.x = Math.PI / 2; vBand.position.set(0.46, h + 0.16, -0.02); vBand.castShadow = true; vBand.receiveShadow = true; g.add(vBand);
     [-0.26, -0.08, 0.12, 0.28].forEach(ang => {
       const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.34, 5), walDark);
       twig.position.set(0.46 + Math.sin(ang) * 0.06, h + 0.42, -0.02 + Math.cos(ang) * 0.03);
@@ -4213,16 +4332,19 @@
     const walDark = LS.makeToonMat(0x52301a, { roughness: 0.54 });
     const w = 1.12, h = 1.06, d = 0.50;
 
+    g.add(makeContactShadow(w + 0.22, d + 0.22, 0.004, false));
+
     [[-0.48, -0.18], [0.48, -0.18], [-0.48, 0.18], [0.48, 0.18]].forEach(lp => {
       const leg = createTaperedLeg(0.14, 0.026, 0.017, walDark);
       leg.position.set(lp[0], 0.07, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.020, 8), M.brass);
+      fer.position.set(lp[0], 0.010, lp[1]); g.add(fer);
     });
     const body = createRoundedBox(w, h - 0.14, d, 0.018, 0.008, walRich);
     body.position.set(0, 0.14 + (h - 0.14) * 0.5, 0); g.add(body);
     const top = createRoundedBox(w + 0.04, 0.040, d + 0.04, 0.015, 0.008, walDark);
     top.position.y = h; g.add(top);
 
-    // Top 2 Drawers + 3 Full-Width Lower Drawers
     [-0.25, 0.25].forEach(dx => {
       const drw = createRoundedBox(0.48, 0.16, 0.024, 0.008, 0.004, walRich);
       drw.position.set(dx, 0.92, d * 0.5 + 0.005); g.add(drw);
@@ -4234,7 +4356,6 @@
       groove.position.set(0, dy + 0.04, d * 0.5 + 0.018); g.add(groove);
     });
 
-    // Tabletop Wooden Tilt Mirror + Jewelry Tray + Pastel Perfume Bottles + Small Potted Plant!
     const mirStand = createRoundedBox(0.32, 0.036, 0.14, 0.010, 0.004, walDark);
     mirStand.position.set(-0.28, h + 0.036, -0.06); g.add(mirStand);
     const mirFrame = createRoundedBox(0.30, 0.38, 0.028, 0.016, 0.006, walRich);
@@ -4253,7 +4374,6 @@
     const smallPlant = buildTerracottaHerbPot(1.05, 0x4b9448, 0);
     smallPlant.position.set(0.38, h + 0.02, 0.02); g.add(smallPlant);
 
-    // 2 Woven Macrame Wall Tapestries hanging gracefully above the Vanity Chest!
     [-0.18, 0.24].forEach((mx, mi) => {
       const dowel = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.30, 7), M.oakWarm);
       dowel.rotation.z = Math.PI / 2;
@@ -4275,12 +4395,11 @@
     frame.position.set(0, 0.89, 0); frame.rotation.x = -0.14; g.add(frame);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 1.66), LS.makeToonMat(0xdcf1fa, { roughness: 0.10, metalness: 0.42 }));
     glass.position.set(0, 0.89, 0.028); glass.rotation.x = -0.14; g.add(glass);
-    // Rear easel support leg
     const easel = createRoundedBox(0.46, 1.32, 0.036, 0.010, 0.004, walRich);
     easel.position.set(0, 0.64, -0.28); easel.rotation.x = 0.24; g.add(easel);
 
-    // Woven Rattan Blanket Basket overflowing with Folded Terracotta & Cream Throws!
-    const bask = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.36, 16), LS.makeSurfaceMat(getWovenRattanTex()));
+    const rattanMat = texCache.rattanBasketMat || (texCache.rattanBasketMat = LS.makeSurfaceMat(getWovenRattanTex()));
+    const bask = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.36, 16), rattanMat);
     bask.position.set(0.52, 0.18, 0.12); bask.castShadow = true; g.add(bask);
     const bl1 = createSculptedPillow(0.32, 0.16, 0.26, LS.makeToonMat(0xc8744a), 1.2);
     bl1.position.set(0.50, 0.36, 0.10); g.add(bl1);
@@ -4293,27 +4412,33 @@
   F.buildParentsReadingNook = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
+    const sharedBookMat = getSharedBookMat();
+    const sharedCeramicMat = getSharedCeramicMat();
+    const chairSh = makeContactShadow(1.38, 1.05, 0.004, false);
+    chairSh.position.set(0.24, 0.004, 0.04); g.add(chairSh);
+
     const chair = F.buildWoodenArmchair(0xebdfc8);
     g.add(chair);
     const bohoPil = createSculptedPillow(0.42, 0.30, 0.14, LS.makeToonMat(0xc46b45), 3.3);
     bohoPil.position.set(0, 0.62, -0.06); bohoPil.rotation.x = 0.12; g.add(bohoPil);
 
-    // Carved Solid Wooden Tree-Stump Side Table beside Chair
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.50, 12), M.oakLight);
     stump.position.set(0.62, 0.25, 0.08); stump.castShadow = true; g.add(stump);
-    const bk = createRoundedBox(0.22, 0.036, 0.16, 0.006, 0.003, LS.makeToonMat(0x6e8554));
+    const bk = tintMesh(createRoundedBox(0.22, 0.036, 0.16, 0.006, 0.003, sharedBookMat), '#6e8554');
     bk.position.set(0.58, 0.52, 0.12); bk.rotation.y = 0.28; g.add(bk);
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.040, 0.085, 10), LS.makeToonMat(0xf8efe2));
-    mug.position.set(0.70, 0.54, -0.02); g.add(mug);
+    const mug = tintMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.040, 0.085, 10), sharedCeramicMat), '#f8efe2');
+    mug.position.set(0.70, 0.54, -0.02); mug.castShadow = true; mug.receiveShadow = true; g.add(mug);
     return g;
   };
 
-  // 11.6 Fringed Sand & Terracotta Kilim Rug w/ Curled-Up Sleeping Brown Tabby Cat!
+  // 11.6 Fringed Sand & Terracotta Kilim Rug w/ Curled-Up Sleeping Brown Tabby Cat & Contact Shadow!
   F.buildParentsKilimRugWithCat = function () {
     const g = new THREE.Group();
+    const fab = getGreyLinenFabricTextures();
+    g.add(makeContactShadow(3.42, 2.36, 0.004, false));
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(3.2, 2.15),
-      LS.makeSurfaceMat(getParentsKilimRugTex(), { roughness: 0.92 })
+      LS.makeStylizedPBRMat(0xffffff, { map: getParentsKilimRugTex(), bumpMap: fab.bumpMap, bumpScale: 0.015, roughness: 0.92 })
     );
     rug.rotation.x = -Math.PI / 2;
     rug.position.y = 0.015;
