@@ -1611,6 +1611,7 @@ window.LailaSalma = window.LailaSalma || {};
   let ngscTimer = null;
   LS.closeAllModals = function () {
     LS.runtime.modalOpen = false;
+    if (LS.stopFishing) LS.stopFishing();
     clearInterval(timerInterval);
     if (tvGameTimer) { clearInterval(tvGameTimer); tvGameTimer = null; }
     if (cosmoGameTimer) { clearInterval(cosmoGameTimer); cosmoGameTimer = null; }
@@ -1623,7 +1624,7 @@ window.LailaSalma = window.LailaSalma || {};
       'safari-guide-modal', 'safari-campfire-modal', 'safari-tent-modal',
       'kitchen-modal', 'piano-modal', 'tv-game-modal', 'home-restaurant-modal', 'globe-modal', 'quest-modal',
       'eatery-modal', 'yiwan-modal', 'cosmo-arcade-modal', 'mai-lasagna-modal', 'board-game-modal',
-      'ngsc-game-modal', 'wave1-game-modal', 'bookshelf-modal'
+      'ngsc-game-modal', 'wave1-game-modal', 'bookshelf-modal', 'fishing-modal'
     ].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');

@@ -177,7 +177,7 @@ window.LailaSalma = window.LailaSalma || {};
       nanaGedoHouse:   { x: 50.0,  z: -6.5,  rotY: -0.26 },
       gedoMahmoudHouse:{ x: 77.0,  z: -8.0,  rotY: -0.25 },
       lagoonPond:      { x: 42.5,  z: 17.5 },
-      lagoonPier:      { x: 48.0,  z: 13.8,  rotY: -0.42 },
+      lagoonPier:      { x: 47.4,  z: 8.0,   rotY: -0.18 },
       communityPark:   { x: 75.0,  z: 16.0,  rotY: -0.22 },
 
       galleria:        { x: 2.0,   z: 33.5,  rotY: 0.08 },

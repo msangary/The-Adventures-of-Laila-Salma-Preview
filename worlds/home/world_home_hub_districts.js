@@ -1043,14 +1043,41 @@ window.LailaSalma = window.LailaSalma || {};
         });
       }
 
-      // B. Landscaped Lagoon & Wooden Fishing Pier (Phase 1 geometry only — Phase 2 adds fishing!)
+      // B. Landscaped Lagoon, Fishing Pier & Shoreline (Phase 2 · Area 1: fishing + polish)
       const lg = D.lagoonPond;
+      const pr = D.lagoonPier;
       const lagShape = new THREE.Shape();
       lagShape.moveTo(-11.5, 0);
       lagShape.bezierCurveTo(-12.5, 7.8, -3.5, 10.2, 2.2, 9.6);
       lagShape.bezierCurveTo(10.8, 8.8, 12.6, 2.8, 11.0, -3.5);
       lagShape.bezierCurveTo(9.2, -9.2, -0.5, -10.0, -6.2, -7.8);
       lagShape.bezierCurveTo(-10.5, -6.0, -10.8, -3.0, -11.5, 0);
+      // World-space outline of the water (shape +Y maps to world -Z after rotateX(-PI/2))
+      const lagPts = lagShape.getPoints(48).map(p => ({ x: lg.x + p.x, z: lg.z - p.y }));
+      const inLagoon = (x, z) => {
+        let inside = false;
+        for (let i = 0, j = lagPts.length - 1; i < lagPts.length; j = i++) {
+          const a = lagPts[i], b = lagPts[j];
+          if (((a.z > z) !== (b.z > z)) && (x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x)) inside = !inside;
+        }
+        return inside;
+      };
+      const pierLocal = (x, z) => {
+        const c = Math.cos(pr.rotY), s = Math.sin(pr.rotY);
+        const dx = x - pr.x, dz = z - pr.z;
+        return { lx: dx * c - dz * s, lz: dx * s + dz * c };
+      };
+      const pierW = (lx, lz) => toWorld(pr.x, pr.z, pr.rotY, lx, lz);
+      const nearPier = (x, z, padX, loZ, hiZ) => {
+        const q = pierLocal(x, z);
+        return Math.abs(q.lx) < padX && q.lz > loZ && q.lz < hiZ;
+      };
+      let lagSeed = 11;
+      const lrnd = () => { lagSeed = (lagSeed * 16807) % 2147483647; return (lagSeed - 1) / 2147483646; };
+
+      // Moored rowboat position (west of the pier) — keep plants & ducks away from it
+      const boatW = pierW(-3.7, 2.6);
+
       const lagGeo = new THREE.ShapeGeometry(lagShape, 24);
       lagGeo.rotateX(-Math.PI / 2);
       if (lagGeo.attributes.uv) {
@@ -1058,37 +1085,525 @@ window.LailaSalma = window.LailaSalma || {};
         for (let i = 0; i < luv.count; i++) luv.setXY(i, 0.5, 0.5);
         luv.needsUpdate = true;
       }
+      // Deep-teal basin under the water gives the lagoon a soft shallow-to-deep gradient
+      const depthGeo = lagGeo.clone();
+      depthGeo.scale(0.8, 1, 0.8);
+      const lagDepth = new THREE.Mesh(depthGeo, LS.makeToonMat(0x0f5f7e));
+      lagDepth.position.set(lg.x, 0.052, lg.z);
+      worldGroup.add(lagDepth);
       const lagWater = new THREE.Mesh(lagGeo, LS.makeWaterMat(0.94));
       lagWater.position.set(lg.x, 0.06, lg.z);
       lagWater.receiveShadow = true;
       worldGroup.add(lagWater);
 
-      // Reeds & Lily Pads around the Lagoon edge
-      const padMat = LS.makeToonMat(0x3f8f47);
-      [[-5.5, 4.2], [-2.2, -5.0], [5.5, 3.8], [3.5, -4.5], [-6.8, -1.5]].forEach(lp => {
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 10), padMat);
-        pad.position.set(lg.x + lp[0], 0.09, lg.z + lp[1]);
-        worldGroup.add(pad);
+      // Shoreline outward normals (for rocks + reeds)
+      const shore = lagPts.map((p, i) => {
+        const a = lagPts[(i + lagPts.length - 1) % lagPts.length], b = lagPts[(i + 1) % lagPts.length];
+        let nx = b.z - a.z, nz = -(b.x - a.x);
+        const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+        if (nx * (p.x - lg.x) + nz * (p.z - lg.z) < 0) { nx = -nx; nz = -nz; }
+        return { x: p.x, z: p.z, nx, nz };
       });
-      addCircleCol(lg.x, lg.z, 9.5);
 
-      // Wooden Fishing Pier extending onto the north/east shore
-      const pr = D.lagoonPier;
+      const dummy = new THREE.Object3D();
+      // Stone rim of rounded boulders (1 InstancedMesh)
+      (function buildRockRim() {
+        const spots = shore.filter((s, i) => i % 3 === 0 && !nearPier(s.x, s.z, 2.6, -3.5, 9.5));
+        const rim = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.42, 0), LS.makeToonMat(0xffffff), spots.length);
+        const tint = [0x9aa59d, 0xb4ada0, 0x8b958f, 0xa8a090];
+        spots.forEach((s, i) => {
+          const off = 0.1 + lrnd() * 0.55;
+          dummy.position.set(s.x + s.nx * off, 0.1 + lrnd() * 0.06, s.z + s.nz * off);
+          dummy.rotation.set(lrnd() * 3, lrnd() * 6, lrnd() * 3);
+          dummy.scale.set(0.75 + lrnd() * 0.95, 0.5 + lrnd() * 0.45, 0.75 + lrnd() * 0.95);
+          dummy.updateMatrix();
+          rim.setMatrixAt(i, dummy.matrix);
+          rim.setColorAt(i, new THREE.Color(tint[i % tint.length]));
+        });
+        rim.instanceMatrix.needsUpdate = true;
+        if (rim.instanceColor) rim.instanceColor.needsUpdate = true;
+        rim.castShadow = true; rim.receiveShadow = true;
+        worldGroup.add(rim);
+      })();
+
+      // Cattail reeds in soft clumps (stems + brown heads: 2 InstancedMeshes)
+      (function buildReeds() {
+        const stems = [], heads = [];
+        shore.forEach((s, i) => {
+          if (i % 7 !== 2) return;
+          if (nearPier(s.x, s.z, 3.4, -3.5, 9.5)) return;
+          const n = 4 + Math.floor(lrnd() * 3);
+          for (let k = 0; k < n; k++) {
+            const off = 0.35 + lrnd() * 0.8;
+            const sc = 0.75 + lrnd() * 0.65;
+            stems.push({ x: s.x + s.nx * off + (lrnd() - 0.5) * 0.7, z: s.z + s.nz * off + (lrnd() - 0.5) * 0.7, sc, tx: (lrnd() - 0.5) * 0.28, tz: (lrnd() - 0.5) * 0.28, head: lrnd() < 0.55 });
+          }
+        });
+        const sGeo = new THREE.CylinderGeometry(0.016, 0.03, 1.5, 5); sGeo.translate(0, 0.75, 0);
+        const hGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.28, 6); hGeo.translate(0, 0.14, 0);
+        const sIM = new THREE.InstancedMesh(sGeo, LS.makeToonMat(0xffffff), stems.length);
+        const headList = stems.filter(s => s.head);
+        const hIM = new THREE.InstancedMesh(hGeo, LS.makeToonMat(0x7a4a2b), headList.length);
+        stems.forEach((s, i) => {
+          dummy.position.set(s.x, 0.05, s.z); dummy.rotation.set(s.tx, 0, s.tz); dummy.scale.set(1, s.sc, 1);
+          dummy.updateMatrix(); sIM.setMatrixAt(i, dummy.matrix);
+          sIM.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x6fa24a : (i % 3 === 1 ? 0x5b9440 : 0x80b055)));
+        });
+        headList.forEach((s, i) => {
+          dummy.position.set(s.x + Math.sin(s.tz) * -1.5 * s.sc * 0.0 + s.tz * -1.45 * s.sc, 0.05 + 1.46 * s.sc, s.z + s.tx * 1.45 * s.sc);
+          dummy.rotation.set(s.tx, 0, s.tz); dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix(); hIM.setMatrixAt(i, dummy.matrix);
+        });
+        sIM.instanceMatrix.needsUpdate = true; hIM.instanceMatrix.needsUpdate = true;
+        if (sIM.instanceColor) sIM.instanceColor.needsUpdate = true;
+        worldGroup.add(sIM); worldGroup.add(hIM);
+      })();
+
+      // Lily pads + pink lotus blossoms (2 InstancedMeshes)
+      (function buildLilyPads() {
+        const padGeo = new THREE.CircleGeometry(0.6, 12, 0.35, Math.PI * 2 - 0.7);
+        padGeo.rotateX(-Math.PI / 2);
+        const spots = [];
+        let guard = 0;
+        while (spots.length < 20 && guard++ < 400) {
+          const x = lg.x + (lrnd() - 0.5) * 20, z = lg.z + (lrnd() - 0.5) * 18;
+          if (!inLagoon(x, z)) continue;
+          if (Math.hypot(x - lg.x, z - lg.z) > 8.6) continue;
+          if (nearPier(x, z, 2.7, -3.0, 10.5)) continue;
+          if (Math.hypot(x - boatW.x, z - boatW.z) < 2.6) continue;
+          if (spots.some(p => Math.hypot(p.x - x, p.z - z) < 1.5)) continue;
+          spots.push({ x, z, s: 0.65 + lrnd() * 0.7, r: lrnd() * 6.28, flower: spots.length % 3 === 0 });
+        }
+        const pads = new THREE.InstancedMesh(padGeo, LS.makeToonMat(0xffffff), spots.length);
+        const flowers = spots.filter(p => p.flower);
+        const fl = new THREE.InstancedMesh(new THREE.ConeGeometry(0.17, 0.3, 7), LS.makeToonMat(0xffffff), flowers.length);
+        const greens = [0x3f8f47, 0x4da356, 0x35803f];
+        const pinks = [0xff9ec4, 0xffc4dd, 0xfff1f6];
+        spots.forEach((p, i) => {
+          dummy.position.set(p.x, 0.082, p.z); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, 1, p.s);
+          dummy.updateMatrix(); pads.setMatrixAt(i, dummy.matrix);
+          pads.setColorAt(i, new THREE.Color(greens[i % 3]));
+        });
+        flowers.forEach((p, i) => {
+          dummy.position.set(p.x, 0.22, p.z); dummy.rotation.set(0, p.r, 0); dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix(); fl.setMatrixAt(i, dummy.matrix);
+          fl.setColorAt(i, new THREE.Color(pinks[i % 3]));
+        });
+        pads.instanceMatrix.needsUpdate = true; fl.instanceMatrix.needsUpdate = true;
+        if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
+        if (fl.instanceColor) fl.instanceColor.needsUpdate = true;
+        worldGroup.add(pads); worldGroup.add(fl);
+      })();
+
+      // Weeping willow on the south-east bank — layered organic puffs + trailing foliage clusters
+      (function buildWillow() {
+        let wx = lg.x + 9.6, wz = lg.z + 7.6;
+        for (let k = 0; k < 6 && inLagoon(wx, wz); k++) { wx += 0.8; wz += 0.6; }
+        const wg = new THREE.Group();
+        wg.position.set(wx, 0, wz);
+        const barkMat = LS.makeToonMat(0x7c5c3e);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 3.2, 8), barkMat);
+        trunk.position.y = 1.6; trunk.rotation.z = 0.08; trunk.castShadow = true; wg.add(trunk);
+        // Cluster multiple irregular crown puffs instead of a single flat sphere
+        const crownMat1 = LS.makeToonMat(0x7fb466), crownMat2 = LS.makeToonMat(0x699c54);
+        [[0, 4.15, 0, 1.9, 0.72], [-1.05, 3.85, 0.65, 1.35, 0.78], [1.1, 3.9, -0.5, 1.3, 0.76], [0.25, 3.95, 1.05, 1.25, 0.76]].forEach((c, idx) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(c[3], 10, 8), idx % 2 ? crownMat2 : crownMat1);
+          puff.position.set(c[0], c[1], c[2]); puff.scale.set(1.05, c[4], 1.0); puff.castShadow = true; wg.add(puff);
+        });
+        // Slender weeping willow vine curtains rooted cleanly under the canopy puffs
+        const drapeGeo = new THREE.CylinderGeometry(0.055, 0.015, 2.35, 5);
+        drapeGeo.translate(0, -1.18, 0);
+        const drapes = new THREE.InstancedMesh(drapeGeo, LS.makeToonMat(0xffffff), 54);
+        for (let i = 0; i < 54; i++) {
+          const a = (i / 54) * Math.PI * 2 + (lrnd() - 0.5) * 0.2;
+          const r = 1.05 + lrnd() * 1.15;
+          dummy.position.set(Math.cos(a) * r, 3.65 - lrnd() * 0.25, Math.sin(a) * r);
+          dummy.rotation.set((lrnd() - 0.5) * 0.14, lrnd() * 3.1, (lrnd() - 0.5) * 0.14);
+          dummy.scale.set(0.8 + lrnd() * 0.5, 0.65 + lrnd() * 0.45, 0.8 + lrnd() * 0.5);
+          dummy.updateMatrix(); drapes.setMatrixAt(i, dummy.matrix);
+          drapes.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x8bc174 : (i % 3 === 1 ? 0x6ea55a : 0x99cc82)));
+        }
+        drapes.instanceMatrix.needsUpdate = true;
+        if (drapes.instanceColor) drapes.instanceColor.needsUpdate = true;
+        wg.add(drapes);
+        worldGroup.add(wg);
+        addCircleCol(wx, wz, 0.58);
+      })();
+
+      // Lagoon water collision: a grid of small discs filling the basin, with a clear corridor for the pier
+      (function buildWaterColliders() {
+        const step = 1.8, rad = 1.2;
+        for (let x = lg.x - 12.6; x <= lg.x + 13.2; x += step) {
+          for (let z = lg.z - 10.4; z <= lg.z + 10.6; z += step) {
+            if (!inLagoon(x, z)) continue;
+            if (nearPier(x, z, 2.9, -4.5, 8.7)) continue;
+            addCircleCol(x, z, rad);
+          }
+        }
+      })();
+
+      // Wooden Fishing Pier — shore apron meets the road cleanly and deck reaches 7.4m over the water
+      const PIER_HALF_W = 1.75, PIER_Z0 = -2.2, PIER_Z1 = 7.4, PIER_TOP = 0.18;
+      W.pierHeightAt = function (x, z) {
+        const q = pierLocal(x, z);
+        if (Math.abs(q.lx) < PIER_HALF_W + 0.15 && q.lz >= PIER_Z0 - 0.4 && q.lz <= PIER_Z0) {
+          const t = (q.lz - (PIER_Z0 - 0.4)) / 0.4;
+          return Math.max(0, Math.min(PIER_TOP, t * PIER_TOP));
+        }
+        return (Math.abs(q.lx) < PIER_HALF_W && q.lz > PIER_Z0 && q.lz < PIER_Z1) ? PIER_TOP : 0;
+      };
       const pierG = new THREE.Group();
       pierG.position.set(pr.x, 0, pr.z);
       pierG.rotation.y = pr.rotY;
-      const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 6.8), woodDeckMat);
-      pierDeck.position.set(0, 0.42, 1.8); pierDeck.castShadow = true; pierDeck.receiveShadow = true; pierG.add(pierDeck);
-      [[-1.45, -1.2], [1.45, -1.2], [-1.45, 4.8], [1.45, 4.8]].forEach(pp => {
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.9, 8), darkWoodMat);
-        pil.position.set(pp[0], 0.3, pp[1]); pierG.add(pil);
+      // Stone threshold pad connecting east_garden_road sidewalk smoothly to the wood planks
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W + 0.8, 0.09, 2.2), sandstoneMat);
+      apron.position.set(0, 0.045, PIER_Z0 - 0.35); apron.receiveShadow = true; pierG.add(apron);
+      const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W, 0.16, PIER_Z1 - PIER_Z0), woodDeckMat);
+      pierDeck.position.set(0, 0.10, (PIER_Z0 + PIER_Z1) / 2); pierDeck.castShadow = true; pierDeck.receiveShadow = true; pierG.add(pierDeck);
+      [-1, 1].forEach(sd => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, PIER_Z1 - PIER_Z0 + 0.1), darkWoodMat);
+        beam.position.set(sd * PIER_HALF_W, 0.1, (PIER_Z0 + PIER_Z1) / 2); pierG.add(beam);
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, PIER_Z1 - 0.1), darkWoodMat);
+        topRail.position.set(sd * (PIER_HALF_W - 0.02), 1.04, (0.1 + PIER_Z1) / 2); pierG.add(topRail);
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, PIER_Z1 - 0.1), darkWoodMat);
+        midRail.position.set(sd * (PIER_HALF_W - 0.02), 0.62, (0.1 + PIER_Z1) / 2); pierG.add(midRail);
       });
-      const pierBench = createBench();
-      pierBench.scale.set(0.82, 0.82, 0.82);
-      pierBench.position.set(-0.6, 0.52, 3.6);
-      pierBench.rotation.y = Math.PI * 0.25;
-      pierG.add(pierBench);
+      const endBeam = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W + 0.1, 0.16, 0.16), darkWoodMat);
+      endBeam.position.set(0, 0.22, PIER_Z1 - 0.08); pierG.add(endBeam);
       worldGroup.add(pierG);
+
+      // Pilings + railing posts + lantern globes (InstancedMeshes keep draw calls low)
+      (function buildPierPosts() {
+        const pil = [], post = [], lant = [];
+        [-1, 1].forEach(sd => {
+          [-1.5, 1.5, 4.5, 7.1].forEach(lz => pil.push([sd * 1.54, lz]));
+          [-0.1, 1.85, 3.8, 5.7, 7.2].forEach((lz, i) => {
+            post.push([sd * (PIER_HALF_W - 0.02), lz]);
+            if (i === 1 || i === 3) lant.push([sd * (PIER_HALF_W - 0.02), lz]);
+          });
+        });
+        const pilIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.16, 1.3, 8), darkWoodMat, pil.length);
+        pil.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, -0.15, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pilIM.setMatrixAt(i, dummy.matrix); });
+        const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.075, 1.1, 6), darkWoodMat, post.length);
+        post.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, 0.62, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); postIM.setMatrixAt(i, dummy.matrix); });
+        const glowIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a }), lant.length);
+        lant.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, 1.26, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1.15, 1); dummy.updateMatrix(); glowIM.setMatrixAt(i, dummy.matrix); });
+        [pilIM, postIM, glowIM].forEach(m => { m.instanceMatrix.needsUpdate = true; worldGroup.add(m); });
+      })();
+
+      // Pier props: bench, bait bucket, rod rack, rope + welcome sign tucked to the left of the pier mouth
+      const pierProps = new THREE.Group();
+      pierProps.position.set(pr.x, 0, pr.z);
+      pierProps.rotation.y = pr.rotY;
+      const pierBench = createBench();
+      pierBench.scale.set(0.76, 0.76, 0.76);
+      pierBench.position.set(-1.12, PIER_TOP, 2.7);
+      pierBench.rotation.y = Math.PI / 2;
+      pierProps.add(pierBench);
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.34, 10), LS.makeToonMat(0xe76f51));
+      bucket.position.set(1.2, PIER_TOP + 0.17, 1.1); pierProps.add(bucket);
+      const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 5, 12), LS.makeToonMat(0xf2cc8f));
+      bucketRim.rotation.x = Math.PI / 2; bucketRim.position.set(1.2, PIER_TOP + 0.34, 1.1); pierProps.add(bucketRim);
+      const rope = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 6, 14), LS.makeToonMat(0xd9b878));
+      rope.rotation.x = Math.PI / 2; rope.position.set(1.05, PIER_TOP + 0.055, 6.45); pierProps.add(rope);
+      [0.92, 1.44].forEach((rx, i) => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, 1.85, 5), darkWoodMat);
+        rod.position.set(rx, PIER_TOP + 0.92, 4.7 - i * 0.25); rod.rotation.set(0, 0, i ? -0.18 : 0.12); pierProps.add(rod);
+      });
+      const welcome = new THREE.Group();
+      welcome.position.set(-2.55, 0, -0.75);
+      const wPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.55, 6), darkWoodMat);
+      wPole.position.y = 0.78; welcome.add(wPole);
+      const wBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.45, 0.62, 0.1),
+        makeSign('🎣 LAGOON PIER · Cast a Line!', '#eef7ed', '#2a9d8f', '#1b4332', 460, 112, 'bold 24px sans-serif')
+      );
+      wBoard.position.set(0, 1.45, 0); welcome.add(wBoard);
+      welcome.rotation.y = Math.PI;
+      pierProps.add(welcome);
+      worldGroup.add(pierProps);
+      const bw = pierW(-1.12, 2.7);
+      addObbCol(bw.x, bw.z, pr.rotY + Math.PI / 2, 0.30, 0.85);
+      const tipW = pierW(0, PIER_Z1 + 0.3);
+      addObbCol(tipW.x, tipW.z, pr.rotY, PIER_HALF_W, 0.3);
+
+      // Fishing spot near the end of the pier (facing straight out into open water)
+      const fishSpot = pierW(0.2, 6.1);
+      W.fishingSpot = { x: fishSpot.x, z: fishSpot.z, y: PIER_TOP, facing: pr.rotY, prX: pr.x, prZ: pr.z };
+      W.zones.push({
+        id: 'lagoon_fishing',
+        label: 'Cast a Line from the Pier 🎣✨',
+        pos: new THREE.Vector3(fishSpot.x, 0, fishSpot.z),
+        radius: 3.0
+      });
+
+      // ---- Living lagoon: bobbing rowboat, ducks, ripples, leaping fish + hand-held fishing rig (dynamic) ----
+      const lagoonDyn = new THREE.Group();
+      lagoonDyn.userData.dynamic = true; lagoonDyn.userData.noBatch = true;
+      worldGroup.add(lagoonDyn);
+
+      const boat = new THREE.Group();
+      boat.position.set(boatW.x, 0.02, boatW.z);
+      boat.rotation.y = pr.rotY + 0.12;
+      (function buildBoat() {
+        const outline = new THREE.Shape();
+        outline.moveTo(0, 1.7);
+        outline.bezierCurveTo(0.72, 0.9, 0.64, -0.9, 0.4, -1.5);
+        outline.lineTo(-0.4, -1.5);
+        outline.bezierCurveTo(-0.64, -0.9, -0.72, 0.9, 0, 1.7);
+        const hullGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.36, bevelEnabled: false, curveSegments: 10 });
+        hullGeo.rotateX(-Math.PI / 2);
+        const hull = new THREE.Mesh(hullGeo, LS.makeToonMat(0xd96c4a));
+        hull.castShadow = true; boat.add(hull);
+        const inner = new THREE.Mesh(new THREE.ShapeGeometry(outline, 10), LS.makeToonMat(0x8a5a36));
+        inner.geometry.rotateX(-Math.PI / 2);
+        inner.scale.set(0.8, 1, 0.86); inner.position.y = 0.375; boat.add(inner);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.26), woodDeckMat);
+        seat.position.set(0, 0.42, 0.2); boat.add(seat);
+        const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.1, 5), darkWoodMat);
+        oar.rotation.z = Math.PI / 2; oar.rotation.y = 0.25; oar.position.set(0, 0.5, -0.6); boat.add(oar);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.025, 4, 18, Math.PI), LS.makeToonMat(0xfff4dc));
+        band.rotation.x = -Math.PI / 2; band.rotation.z = Math.PI; band.scale.set(1, 1.25, 1); band.position.set(0, 0.34, 0.2); boat.add(band);
+      })();
+      lagoonDyn.add(boat);
+
+      const mkDuck = (hex) => {
+        const d = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), LS.makeToonMat(hex));
+        body.scale.set(1.0, 0.72, 1.45); body.position.y = 0.16; d.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 7), LS.makeToonMat(0x2f7d4f));
+        head.position.set(0, 0.42, 0.3); d.add(head);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.15, 6), LS.makeToonMat(0xf4a300));
+        beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.4, 0.46); d.add(beak);
+        d.userData.head = head;
+        return d;
+      };
+      const ducks = [
+        { g: mkDuck(0xfdf7e8), r: 5.6, a0: 2.4, amp: 0.8, sp: 0.21, ph: 0.0 },
+        { g: mkDuck(0xe8d9bd), r: 7.1, a0: 2.1, amp: 0.7, sp: 0.17, ph: 2.2 }
+      ];
+      ducks.forEach(d => lagoonDyn.add(d.g));
+
+      const ringGeo = new THREE.RingGeometry(0.18, 0.25, 28); ringGeo.rotateX(-Math.PI / 2);
+      const ripples = [];
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        m.position.y = 0.09; m.visible = false; m.userData.age = 9; m.userData.life = 2.2;
+        lagoonDyn.add(m); ripples.push(m);
+      }
+      let rippleIdx = 0;
+      const spawnRipple = (x, z, life) => {
+        const m = ripples[rippleIdx++ % ripples.length];
+        m.position.set(x, 0.09, z); m.userData.age = 0; m.userData.life = life || 2.2; m.visible = true;
+      };
+      const randWaterPoint = (maxR) => {
+        for (let k = 0; k < 20; k++) {
+          const x = lg.x + (lrnd() - 0.5) * 2 * maxR, z = lg.z + (lrnd() - 0.5) * 2 * maxR;
+          if (inLagoon(x, z) && !nearPier(x, z, 2.8, -3, 9.5) && Math.hypot(x - boatW.x, z - boatW.z) > 2.4) return { x, z };
+        }
+        return { x: lg.x - 3, z: lg.z + 3 };
+      };
+
+      const mkFish = (hex) => {
+        const f = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), LS.makeToonMat(hex));
+        body.scale.set(0.7, 0.8, 2.1); f.add(body);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), LS.makeToonMat(hex));
+        tail.rotation.x = -Math.PI / 2; tail.position.z = -0.3; tail.scale.set(0.45, 1, 1.4); f.add(tail);
+        f.visible = false; f.userData.body = body; f.userData.tail = tail;
+        return f;
+      };
+      const jumpers = [
+        { f: mkFish(0xff8c42), t: 1.5, next: 4.0, dur: 0.85, a: null, b: null },
+        { f: mkFish(0xcdd7dc), t: 7.0, next: 9.5, dur: 0.75, a: null, b: null }
+      ];
+      jumpers.forEach(j => lagoonDyn.add(j.f));
+
+      // Hand-held 3D fishing rig (rod + line + crisp cork bobber + caught fish)
+      const rig = new THREE.Group();
+      rig.visible = false;
+      const rodGeo = new THREE.CylinderGeometry(0.013, 0.028, 2.0, 6); rodGeo.translate(0, 1.0, 0);
+      const rodMesh = new THREE.Mesh(rodGeo, LS.makeToonMat(0x6b4a2b));
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.34, 7), LS.makeToonMat(0xc49563));
+      grip.position.y = 0.06; rodMesh.add(grip);
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 8), LS.makeToonMat(0xd9d9d9));
+      reel.rotation.z = Math.PI / 2; reel.position.set(0, 0.28, 0.05); rodMesh.add(reel);
+      const lineGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 1, 4); lineGeo.translate(0, 0.5, 0);
+      const lineMesh = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: 0xf4fbff }));
+      const bobber = new THREE.Group();
+      const bTop = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), LS.makeToonMat(0xef4444));
+      bobber.add(bTop);
+      const bBot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52), LS.makeToonMat(0xffffff));
+      bobber.add(bBot);
+      const bPin = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 5), LS.makeToonMat(0xffd166));
+      bPin.position.y = 0.065; bobber.add(bPin);
+      const catchFish = mkFish(0xff8c42);
+      rig.add(rodMesh); rig.add(lineMesh); rig.add(bobber); rig.add(catchFish);
+      lagoonDyn.add(rig);
+      lagoonDyn.traverse(o => { o.userData.dynamic = true; o.userData.noBatch = true; });
+      W.lagoonDynGroup = lagoonDyn;
+
+      const UP = new THREE.Vector3(0, 1, 0);
+      const _handPos = new THREE.Vector3(), _rodDir = new THREE.Vector3();
+      const FX = {
+        mode: 'off', startedAt: 0, base: new THREE.Vector3(), tip: new THREE.Vector3(), target: new THREE.Vector3(),
+        head: new THREE.Vector3(), bob: new THREE.Vector3(), leaderObj: null, ringT: 0, catchHex: 0xff8c42, catchScale: 1
+      };
+      const placeBetween = (mesh, a, b) => {
+        _rodDir.subVectors(b, a);
+        const len = _rodDir.length() || 0.001;
+        mesh.position.copy(a);
+        mesh.quaternion.setFromUnitVectors(UP, _rodDir.multiplyScalar(1 / len));
+        mesh.scale.set(1, len, 1);
+      };
+      const updateRodGrip = (elapsed) => {
+        const s = W.fishingSpot;
+        const f = { x: Math.sin(s.facing), z: Math.cos(s.facing) };
+        const rgt = { x: -f.z, z: f.x };
+        if (FX.leaderObj && FX.leaderObj.glbRig && FX.leaderObj.glbRig.bones && FX.leaderObj.glbRig.bones.rHand) {
+          FX.leaderObj.root.updateMatrixWorld(true);
+          FX.leaderObj.glbRig.bones.rHand.getWorldPosition(_handPos);
+          FX.base.set(_handPos.x + f.x * 0.04, _handPos.y - 0.03, _handPos.z + f.z * 0.04);
+        } else {
+          FX.base.set(s.x + f.x * 0.34 + rgt.x * 0.18, s.y + 0.94, s.z + f.z * 0.34 + rgt.z * 0.18);
+        }
+        const wt = (performance.now() - FX.startedAt) * 0.001;
+        let fReach = 1.55, upReach = 1.18, swayX = 0;
+        if (FX.mode === 'cast') {
+          const swing = Math.sin(Math.min(1, wt / 0.45) * Math.PI);
+          fReach = 1.35 + swing * 0.55; upReach = 1.5 - swing * 0.45;
+        } else if (FX.mode === 'bite') {
+          upReach = 1.04 - Math.abs(Math.sin(elapsed * 18)) * 0.14;
+          swayX = Math.sin(elapsed * 22) * 0.05;
+        } else if (FX.mode === 'fight') {
+          upReach = 0.85 + Math.sin(elapsed * 8) * 0.14;
+          fReach = 1.65;
+          swayX = Math.cos(elapsed * 3.1) * 0.25;
+        } else {
+          upReach = 1.18 + Math.sin(elapsed * 2.0) * 0.03;
+        }
+        FX.tip.set(FX.base.x + f.x * fReach + rgt.x * swayX, FX.base.y + upReach, FX.base.z + f.z * fReach + rgt.z * swayX);
+        _rodDir.subVectors(FX.tip, FX.base);
+        const rLen = _rodDir.length() || 2.0;
+        rodMesh.position.copy(FX.base);
+        rodMesh.quaternion.setFromUnitVectors(UP, _rodDir.multiplyScalar(1 / rLen));
+        rodMesh.scale.set(1, rLen / 2.0, 1);
+      };
+
+      W.fishingStart = function (leaderObj) {
+        const s = W.fishingSpot;
+        const f = { x: Math.sin(s.facing), z: Math.cos(s.facing) };
+        const rgt = { x: -f.z, z: f.x };
+        FX.leaderObj = leaderObj || null;
+        if (leaderObj && leaderObj.root) {
+          leaderObj.root.position.set(s.x, s.y, s.z);
+          leaderObj.root.rotation.y = s.facing;
+        }
+        FX.target.set(s.x + f.x * 5.2 + rgt.x * 0.35, 0.08, s.z + f.z * 5.2 + rgt.z * 0.35);
+        FX.head.set(s.x + f.x * 0.3, s.y + 1.55, s.z + f.z * 0.3);
+        FX.mode = 'idle'; FX.startedAt = performance.now();
+        updateRodGrip(0);
+        bobber.visible = false; lineMesh.visible = false; catchFish.visible = false;
+        rig.visible = true;
+      };
+      W.fishingMode = function (mode, opts) {
+        FX.mode = mode; FX.startedAt = performance.now();
+        if (opts && opts.hex != null) { FX.catchHex = opts.hex; FX.catchScale = opts.scale || 1; }
+        if (mode === 'cast') { bobber.visible = true; lineMesh.visible = true; }
+        if (mode === 'wait') { bobber.visible = true; lineMesh.visible = true; FX.bob.copy(FX.target); spawnRipple(FX.target.x, FX.target.z, 2.2); }
+        if (mode === 'catch') {
+          catchFish.userData.body.material.color.setHex(FX.catchHex);
+          catchFish.userData.tail.material.color.setHex(FX.catchHex);
+          catchFish.scale.setScalar(FX.catchScale); catchFish.visible = true;
+          bobber.visible = false; lineMesh.visible = false;
+          FX.from = FX.bob.clone();
+        }
+        if (mode === 'lose') FX.from = FX.bob.clone();
+      };
+      W.fishingStop = function () { FX.mode = 'off'; rig.visible = false; };
+
+      W.lagoonAnimate = function (dt, elapsed) {
+        // Rowboat gently rocking on the water
+        boat.position.y = 0.03 + Math.sin(elapsed * 1.3) * 0.025;
+        boat.rotation.z = Math.sin(elapsed * 0.9) * 0.035;
+        boat.rotation.x = Math.sin(elapsed * 1.1 + 1.0) * 0.025;
+        // Ducks paddle slowly through the south-west arc
+        ducks.forEach(d => {
+          const a = d.a0 + Math.sin(elapsed * d.sp + d.ph) * d.amp;
+          const da = Math.cos(elapsed * d.sp + d.ph) * d.amp * d.sp;
+          const x = lg.x + Math.cos(a) * d.r, z = lg.z + Math.sin(a) * d.r;
+          d.g.position.set(x, 0.05 + Math.sin(elapsed * 2.2 + d.ph) * 0.012, z);
+          d.g.rotation.y = Math.atan2(-Math.sin(a) * da, Math.cos(a) * da);
+          d.g.userData.head.rotation.x = Math.sin(elapsed * 3.1 + d.ph) * 0.12;
+        });
+        // Ripples
+        ripples.forEach(m => {
+          if (!m.visible) return;
+          m.userData.age += dt;
+          const k = m.userData.age / m.userData.life;
+          if (k >= 1) { m.visible = false; return; }
+          const s = 0.4 + k * 3.4;
+          m.scale.set(s, 1, s);
+          m.material.opacity = 0.55 * (1 - k) * (1 - k);
+        });
+        // Ambient: random soft ripples + leaping fish
+        W._lagoonRippleT = (W._lagoonRippleT || 0) - dt;
+        if (W._lagoonRippleT <= 0) { W._lagoonRippleT = 1.4 + lrnd() * 2.0; const p = randWaterPoint(8); spawnRipple(p.x, p.z, 2.6); }
+        jumpers.forEach(j => {
+          j.t += dt;
+          if (!j.f.visible) {
+            if (j.t >= j.next) {
+              j.a = randWaterPoint(7); const ang = lrnd() * 6.28, dist = 1.6 + lrnd() * 1.2;
+              j.b = { x: j.a.x + Math.cos(ang) * dist, z: j.a.z + Math.sin(ang) * dist };
+              if (!inLagoon(j.b.x, j.b.z) || nearPier(j.b.x, j.b.z, 2.6, -3, 9.5)) j.b = { x: j.a.x, z: j.a.z + 0.5 };
+              j.t = 0; j.f.visible = true; spawnRipple(j.a.x, j.a.z, 1.6);
+            }
+            return;
+          }
+          const k = Math.min(1, j.t / j.dur);
+          const x = j.a.x + (j.b.x - j.a.x) * k, z = j.a.z + (j.b.z - j.a.z) * k;
+          const y = 0.08 + Math.sin(k * Math.PI) * 0.95;
+          const vy = Math.cos(k * Math.PI) * 0.95 * Math.PI / j.dur;
+          j.f.position.set(x, y, z);
+          j.f.rotation.set(-Math.atan2(vy, 2.2), Math.atan2(j.b.x - j.a.x, j.b.z - j.a.z), 0, 'YXZ');
+          if (k >= 1) { j.f.visible = false; j.t = 0; j.next = 6 + lrnd() * 9; spawnRipple(j.b.x, j.b.z, 2.0); }
+        });
+        // Fishing rig state machine — driven by wall clock so cast & catch sync cleanly with the UI timer
+        if (FX.mode === 'off' || !rig.visible) return;
+        updateRodGrip(elapsed);
+        const wt = (performance.now() - FX.startedAt) * 0.001;
+        const T = FX.tip, G = FX.target;
+        if (FX.mode === 'cast') {
+          const e = Math.min(1, wt / 0.48);
+          FX.bob.set(T.x + (G.x - T.x) * e, T.y + (G.y - T.y) * e + Math.sin(e * Math.PI) * 1.4, T.z + (G.z - T.z) * e);
+          if (e >= 1) { FX.mode = 'wait'; FX.startedAt = performance.now(); spawnRipple(G.x, G.z, 2.4); }
+        } else if (FX.mode === 'wait') {
+          FX.bob.set(G.x, G.y + Math.sin(wt * 2.2) * 0.012, G.z);
+        } else if (FX.mode === 'bite') {
+          FX.bob.set(G.x + Math.sin(wt * 31) * 0.03, G.y - 0.055 * (0.5 + 0.5 * Math.sin(wt * 20)) - 0.015, G.z + Math.cos(wt * 27) * 0.03);
+          FX.ringT -= dt; if (FX.ringT <= 0) { FX.ringT = 0.28; spawnRipple(G.x, G.z, 1.3); }
+        } else if (FX.mode === 'fight') {
+          FX.bob.set(G.x + Math.cos(wt * 3.1) * 0.9, G.y - 0.025, G.z + Math.sin(wt * 2.4) * 0.7);
+          FX.ringT -= dt; if (FX.ringT <= 0) { FX.ringT = 0.22; spawnRipple(FX.bob.x, FX.bob.z, 1.2); }
+        } else if (FX.mode === 'lose') {
+          const e = Math.min(1, wt / 0.4);
+          FX.bob.set(FX.from.x + (T.x - FX.from.x) * e, FX.from.y + (T.y - FX.from.y) * e + Math.sin(e * Math.PI) * 0.4, FX.from.z + (T.z - FX.from.z) * e);
+          if (e >= 1) { FX.mode = 'idle'; bobber.visible = false; lineMesh.visible = false; }
+        } else if (FX.mode === 'catch') {
+          const e = Math.min(1, wt / 0.85);
+          const H = FX.head, F = FX.from;
+          catchFish.position.set(F.x + (H.x - F.x) * e, F.y + (H.y - F.y) * e + Math.sin(e * Math.PI) * 1.15, F.z + (H.z - F.z) * e);
+          catchFish.rotation.set(Math.sin(e * 14) * 0.5, Math.atan2(H.x - F.x, H.z - F.z), Math.sin(e * 9) * 0.6, 'YXZ');
+          if (e >= 1) { FX.mode = 'catchHold'; FX.startedAt = performance.now(); }
+          if (wt < 0.06) spawnRipple(F.x, F.z, 1.6);
+        } else if (FX.mode === 'catchHold') {
+          if (wt > 1.0) { catchFish.visible = false; FX.mode = 'idle'; }
+        }
+        if (bobber.visible) {
+          bobber.position.copy(FX.bob);
+          placeBetween(lineMesh, T, FX.bob);
+        }
+      };
 
       // C. Community Park & Pet Corner (East Fenced Lawn + Gazebo, rotated organically!)
       const cp = D.communityPark;
@@ -1340,7 +1855,7 @@ window.LailaSalma = window.LailaSalma || {};
         const rr = Math.hypot(x - rg.x, z - rg.z);
         if (rr < rg.outerRadius + 2.0 + ex) return false;
         if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.6 + ex) return false;
-        if (Math.hypot(x - lg.x, z - lg.z) < 12.2 + ex) return false;
+        if (Math.hypot(x - lg.x, z - lg.z) < 13.8 + ex) return false;
         if (z > RIV.shoreZAt(x) - 6.6) return false;
         if (z < -62 && x < -25) return false; // keep airport apron/runway clear
         if (Math.abs(x - D.galleria.x) < 16.5 && Math.abs(z - D.galleria.z) < 11.5) return false;
@@ -1349,6 +1864,8 @@ window.LailaSalma = window.LailaSalma || {};
         if (Math.abs(x - D.cosmoCity.x) < 13.5 && Math.abs(z - D.cosmoCity.z) < 12.0) return false;
         if (Math.abs(x - D.nanaGedoHouse.x) < 9.5 && Math.abs(z - D.nanaGedoHouse.z) < 8.5) return false;
         if (D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.5) return false;
+        if (D.lagoonPier && Math.hypot(x - D.lagoonPier.x, z - D.lagoonPier.z) < 6.5) return false;
+        if (Math.hypot(x - (lg.x + 9.6), z - (lg.z + 7.6)) < 5.0) return false;
         if (Math.abs(x - D.bakeryNorth.x) < 4.5 && Math.abs(z - D.bakeryNorth.z) < 4.5) return false;
         if (Math.abs(x - D.bakerySouth.x) < 4.5 && Math.abs(z - D.bakerySouth.z) < 4.5) return false;
         if (Math.abs(x - D.eatery.x) < 9.0 && Math.abs(z - D.eatery.z) < 6.5) return false;
@@ -1492,7 +2009,10 @@ window.LailaSalma = window.LailaSalma || {};
         const p = rc.curve.getPointAt(0.55);
         const t = rc.curve.getTangentAt(0.55);
         const off = rc.width * 0.5 + 1.3;
-        lampPts.push([p.x - t.z * off, p.z + t.x * off]);
+        const lx = p.x - t.z * off, lz = p.z + t.x * off;
+        if (D.lagoonPier && Math.hypot(lx - D.lagoonPier.x, lz - D.lagoonPier.z) < 7.0) return;
+        if (D.lagoonPond && Math.hypot(lx - D.lagoonPond.x, lz - D.lagoonPond.z) < 13.5) return;
+        lampPts.push([lx, lz]);
       });
 
       const lpPoleGeo = new THREE.CylinderGeometry(0.06, 0.11, 3.6, 7);

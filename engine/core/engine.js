@@ -581,6 +581,7 @@ window.LailaSalma = window.LailaSalma || {};
     const cullSq = (wDef && !wDef.isInterior && wDef.bounds && (wDef.bounds.maxX - wDef.bounds.minX) > 70) ? (32 * 32) : 1e9;
     for (let i = 0; i < zoneBeacons.length; i++) {
       const b = zoneBeacons[i];
+      if (LS.runtime.fishingPose && b.id === 'lagoon_fishing') { b.group.visible = false; continue; }
       const isNear = b.id === activeId;
       const dx = b.x - lx, dz = b.z - lz;
       const show = isNear || (dx * dx + dz * dz) < cullSq;
@@ -1666,6 +1667,7 @@ window.LailaSalma = window.LailaSalma || {};
     if (zid === 'tokyo_yellow_bike') LS.mountYellowBike();
     else if (zid === 'enter_home_apartment') LS.enterInterior('home_apartment');
     else if (zid === 'enter_gedo_mahmoud') LS.enterInterior('dest_gedo_mahmoud');
+    else if (zid === 'lagoon_fishing') { if (LS.openFishingModal) LS.openFishingModal(); }
     else if (zid === 'enter_grandparents') LS.enterInterior('dest_grandparents');
     else if (zid === 'enter_eatery') LS.enterInterior('dest_eatery');
     else if (zid === 'enter_yiwan') LS.enterInterior('dest_yiwan');
@@ -2210,6 +2212,16 @@ window.LailaSalma = window.LailaSalma || {};
       return;
     }
 
+    if (LS.runtime.fishingPose && LS.activeWorld && LS.activeWorld.fishingSpot) {
+      const fs = LS.activeWorld.fishingSpot;
+      const fx = Math.sin(fs.facing), fz = Math.cos(fs.facing), rx = -fz, rz = fx;
+      sp.set(fs.x + rx * 1.05 - fx * 0.15, fs.y, fs.z + rz * 1.05 - fz * 0.15);
+      follower.root.rotation.y = fs.facing - 0.14;
+      companionMoveState = 'idle';
+      const cheerPose = LS.runtime.fishingPose === 'fish_catch' ? 'wave' : 'idle';
+      if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, 0, cheerPose, elapsed + 0.4);
+      return;
+    }
     const meta = LS.WORLDS[LS.state.currentWorld];
     const inRoom = !!(meta && meta.isInterior);
     const sideOffset = LS.runtime.poseTimer > 0 ? 1.05 : (inRoom ? 0.52 : 0.68);
@@ -2384,6 +2396,23 @@ window.LailaSalma = window.LailaSalma || {};
 
       eat.bowlObj.oishii.position.y = eat.bowlObj.baseOishiiY + Math.sin(elapsed * 3.5) * 0.12;
       if (eat.timer >= eat.duration) LS.finishEatingAnimation(scene);
+      return;
+    }
+
+    if (LS.runtime.fishingPose && LS.activeWorld && LS.activeWorld.fishingSpot) {
+      const fs = LS.activeWorld.fishingSpot;
+      const pLeader = getLeader();
+      if (pLeader && pLeader.root) {
+        pLeader.root.position.set(fs.x, fs.y, fs.z);
+        pLeader.root.rotation.y = fs.facing;
+        pLeader.rightArm.rotation.x = -0.95;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(pLeader, 0, LS.runtime.fishingPose, elapsed);
+      }
+      updateSalmaCompanion(dt, elapsed, false, 0);
+      const zoneEl = document.getElementById('compass-zone');
+      if (zoneEl && LS.activeWorld.getZoneLabel) {
+        zoneEl.textContent = LS.activeWorld.getZoneLabel(fs.x, fs.z);
+      }
       return;
     }
 
@@ -3012,6 +3041,9 @@ window.LailaSalma = window.LailaSalma || {};
           follower.headGroup.rotation.z = 0.08 - Math.sin(elapsed * 4.5) * 0.08;
           if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, 0, 'wave', elapsed + 0.4);
         }
+      } else if (LS.runtime.fishingPose) {
+        leader.rightArm.rotation.x = -0.95;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, 0, LS.runtime.fishingPose, elapsed);
       } else {
         if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, 0, !grounded ? 'jump' : 'idle', elapsed);
         leader.rightArm.rotation.x *= 0.82;
@@ -3300,6 +3332,18 @@ window.LailaSalma = window.LailaSalma || {};
     camDist += (targetCamDist - camDist) * damp;
 
     const p = leader.root.position;
+
+    if (LS.runtime.fishingPose && LS.activeWorld && LS.activeWorld.fishingSpot) {
+      const fs = LS.activeWorld.fishingSpot;
+      const fx = Math.sin(fs.facing), fz = Math.cos(fs.facing), rx = -fz, rz = fx;
+      _chasePos.set(fs.x - rx * 4.4 + fx * 1.4, fs.y + 3.25, fs.z - rz * 4.4 + fz * 1.4);
+      _chaseLook.set(fs.x + fx * 2.6 + rx * 0.15, fs.y + 0.48, fs.z + fz * 2.6 + rz * 0.15);
+      camera.position.lerp(_chasePos, Math.min(1, dt * 6.0));
+      camTarget.lerp(_chaseLook, Math.min(1, dt * 7.0));
+      camera.lookAt(camTarget);
+      camSnapNext = false;
+      return;
+    }
 
     if (LS.runtime.eating && LS.runtime.eating.camPos) {
       camera.position.lerp(LS.runtime.eating.camPos, Math.min(1, dt * 8.5));

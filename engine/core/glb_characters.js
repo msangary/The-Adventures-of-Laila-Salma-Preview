@@ -242,7 +242,8 @@ window.LailaSalma = window.LailaSalma || {};
         const isJump = stateName === 'jump';
         const isWave = stateName === 'wave';
         const isBike = stateName === 'bike_pedal';
-        const isMoving = !isSitSofa && !isSitChair && !isSitFloor && !isJump && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
+        const isFish = Boolean(stateName && stateName.indexOf('fish_') === 0);
+        const isMoving = !isSitSofa && !isSitChair && !isSitFloor && !isJump && !isFish && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
         const isRun = isMoving && (stateName === 'run' || (stateName !== 'walk' && speed > 6.4));
 
         // Natural relaxed arm drop calibrated from each GLB's rest A-Pose angle
@@ -402,6 +403,34 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('rArm', -0.45, 0, -0.55, alpha);
           poseBone('lForeArm', -0.55, 0, 0, alpha);
           poseBone('rForeArm', -0.55, 0, 0, alpha);
+        } else if (isFish) {
+          const castP = stateName === 'fish_cast';
+          const fightP = stateName === 'fish_fight' || stateName === 'fish_bite';
+          const catchP = stateName === 'fish_catch';
+          const pull = stateName === 'fish_fight' ? Math.sin(pt * 9.0) * 0.18 : (stateName === 'fish_bite' ? Math.sin(pt * 18.0) * 0.06 : 0);
+          const breath = Math.sin(pt * 1.8) * 0.025;
+          poseBone('hips', 0.03, -0.08, 0, alpha);
+          poseBone('spine', -0.02, -0.06, 0, alpha);
+          poseBone('spine1', -0.02 + breath, -0.04, 0, alpha);
+          poseBone('head', 0.06, 0.06, 0, alpha);
+          poseBone('lUpLeg', -0.06, 0, 0.04, alpha);
+          poseBone('rUpLeg', 0.04, 0, -0.04, alpha);
+          poseBone('lLeg', 0.1, 0, 0, alpha);
+          poseBone('rLeg', 0.04, 0, 0, alpha);
+          poseBone('rShoulder', 0, 0, 0.05, alpha);
+          poseBone('rArm', (castP ? -1.3 : (fightP ? -1.04 : (catchP ? -1.2 : -0.78))) + pull + breath, -0.06, RELAX_ARM_Z * 0.96, alpha);
+          poseBone('rForeArm', (castP ? -0.22 : (fightP ? -0.78 : -0.58)) + pull * 0.5, 0, 0, alpha);
+          poseBone('lShoulder', 0, 0, -0.05, alpha);
+          if (catchP) {
+            poseBone('lArm', -0.35, 0, -RELAX_ARM_Z + 0.85, alpha);
+            poseBone('lForeArm', -0.42, 0, 0, alpha);
+          } else if (fightP) {
+            poseBone('lArm', -0.68 + pull * 0.6, 0.28, -RELAX_ARM_Z * 0.96, alpha);
+            poseBone('lForeArm', -0.68, 0, 0, alpha);
+          } else {
+            poseBone('lArm', 0.05, 0, -RELAX_ARM_Z - breath * 0.5, alpha);
+            poseBone('lForeArm', -0.22, 0.06, 0, alpha);
+          }
         } else if (isBike) {
           if (speed > 0.25) walkPhase += safeDt * Math.min(14.0, 5.0 + speed * 0.72);
           const p = speed > 0.25 ? Math.sin(walkPhase) : 0;

@@ -460,6 +460,8 @@ window.LailaSalma = window.LailaSalma || {};
     { id: 'home_gamer', world: 'home_neighborhood', emoji: '🎮', title: 'TV Room Star', desc: 'Watched cozy cartoons or played the TV Star-Catcher game' },
     { id: 'home_school', world: 'home_neighborhood', emoji: '🏫', title: 'Neighborhood Honor Roll', desc: 'Completed a quiz at Laila & Salma\'s neighborhood school' },
     { id: 'home_dinner', world: 'home_neighborhood', emoji: '🏡', title: 'Gedo Mahmoud & Nana Omaima', desc: "Visited Gedo Mahmoud & Nana Omaima's house on East Garden Lane" },
+    { id: 'home_fishing', world: 'home_neighborhood', emoji: '🎣', title: 'Pier Angler', desc: 'Caught your first fish from the Lagoon Pier' },
+    { id: 'home_fish_album', world: 'home_neighborhood', emoji: '🐠', title: 'Lagoon Fish Master', desc: 'Caught a Tilapia, Rainbow Koi, Golden Carp and Baby Turtle' },
     { id: 'home_pets', world: 'home_neighborhood', emoji: '🐶', title: 'Community Puppy Pal', desc: 'Found all 5 hiding puppies in the Gated Community' },
     { id: 'dest_eatery', world: 'home_neighborhood', emoji: '🍲', title: 'Eatery Molokhia Fan', desc: 'Enjoyed rice, molokhia & chicken or pasta at Eatery' },
     { id: 'dest_yiwan', world: 'home_neighborhood', emoji: '🥟', title: 'Yiwan Feast Foodie', desc: 'Shared dumplings, sweet & sour chicken & rice at Yiwan' },

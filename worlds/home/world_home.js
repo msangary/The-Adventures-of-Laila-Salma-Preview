@@ -500,7 +500,7 @@ window.LailaSalma = window.LailaSalma || {};
       W.colliders.push({ type: 'obb', x: x, z: z, rotY: rotY, hx: hx, hz: hz });
     }
 
-    W.getGroundHeight = function () { return 0; };
+    W.getGroundHeight = function (x, z) { return W.pierHeightAt ? W.pierHeightAt(x, z) : 0; };
 
     // Sky Dome + Horizon Hills
     safeRun('sky', () => {
@@ -1006,15 +1006,16 @@ window.LailaSalma = window.LailaSalma || {};
           char: { scale: 0.92, skinColor: 0xe2b090, hairColor: 0x2c1e1a, topColor: 0xe07a5f, bottomColor: 0x4a5568, hairBun: true }
         },
         {
-          name: 'Grandpa Sami',
-          line: 'Look how peaceful the Landscaped Lagoon and Marina look today, {leader}! 🦆🌿',
+          name: 'Grandpa Sami (Pier) 🎣',
+          line: 'Welcome to my fishing pier, {leader}! Walk to the end and cast a line! 🎣☀️',
           lines: [
-            'Look how peaceful the Landscaped Lagoon and Marina look today, {leader}! 🦆🌿',
-            'Soon Gedo will bring his fishing rod down to this wooden pier, {leader}! 🎣☀️',
+            'Welcome to my fishing pier, {leader}! Walk to the end and cast a line! 🎣☀️',
+            'When the bobber dips, tap REEL fast — then keep the marker inside the green zone! 🐟',
+            'Golden Carp are shy but worth 30 coins, {leader}! And please set the baby turtles free 🐢💛',
             'Have you spotted any playful puppies hiding around town, {leader}? 🐶'
           ],
-          pos: new THREE.Vector3(34.0, 0, 14.5),
-          baseRot: Math.PI * 0.45,
+          pos: new THREE.Vector3(45.4, 0, 6.6),
+          baseRot: Math.PI * 0.5,
           waveOnNear: true,
           char: { scale: 0.95, skinColor: 0xdca783, hairColor: 0xd9d9d9, topColor: 0x6b8f71, bottomColor: 0x4a3f35, pants: true, faceOpts: { glasses: true, mustache: true } }
         },
@@ -1210,7 +1211,7 @@ window.LailaSalma = window.LailaSalma || {};
       const dummy = new THREE.Object3D();
       const shrubSpots = [
         [-12.0, -7.2], [10.0, -7.2], [-12.0, 8.2], [10.0, 8.2],
-        [-12.0, -32.0], [16.0, -32.0], [32.0, 12.0], [52.0, 22.0],
+        [-12.0, -32.0], [16.0, -32.0], [32.0, 12.0], [56.8, 22.0],
         [-30.0, 10.0], [-65.0, 16.0], [66.0, 4.0], [84.0, 14.0]
       ];
       const bushAmp = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.wind && LS.GRAPHICS_CONFIG.wind.bushAmp) || 0.075;
@@ -1249,8 +1250,8 @@ window.LailaSalma = window.LailaSalma || {};
       if (Math.hypot(x + 1.0, z + 41.5) < 17.0) return 'Town Square Fountain & Monorail Station ⛲🚝';
       if (x < -28 && z >= -16 && z < 30) return 'West Dining Promenade & Library 🍲🥟🍨';
       if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 14.0) return "Gedo Mahmoud & Nana Omaima's House 🏡🌿";
+      if (Math.hypot(x - 42.5, z - 17.5) < 15.0 || (x > 40 && x < 56 && z > 5 && z < 12)) return 'Landscaped Lagoon & Fishing Pier 🎣🌊';
       if (x > 32 && z >= -18 && z < 8) return "Nano & Gedo's Cottage 🫖💛";
-      if (Math.hypot(x - 42.5, z - 17.5) < 15.0) return 'Landscaped Lagoon & Fishing Pier 🌊';
       if (x >= 56 && z >= 0 && z < 32) return 'Community Park & Pet Corner 🐾🌳';
       if (x < -28 && z >= 30) return 'Waterfront Marina & Boats 🦢⛵';
       if (x > 40 && z >= 30) return "Mai & Mostafa's Apartments Tower 🏙️";
@@ -1270,6 +1271,7 @@ window.LailaSalma = window.LailaSalma || {};
       });
       if (W.swingPivot) W.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * 0.24;
       if (W.schoolFlag) W.schoolFlag.rotation.y = Math.sin(elapsed * 3.8) * 0.18;
+      if (W.lagoonAnimate) W.lagoonAnimate(dt, elapsed);
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
