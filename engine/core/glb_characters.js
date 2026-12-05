@@ -263,20 +263,24 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('lFoot', 0.08, 0, 0, alpha);
           poseBone('rFoot', 0.08, 0, 0, alpha);
 
-          poseBone('lShoulder', 0, 0, -0.04, alpha);
-          poseBone('rShoulder', 0, 0, 0.04, alpha);
+          poseBone('lShoulder', 0, 0, -0.05, alpha);
+          poseBone('rShoulder', 0, 0, 0.05, alpha);
           if (isTallMale) {
-            // Dad: arms lowered comfortably, forearms bent down-forward with palms down toward thighs
-            poseBone('lArm', -0.18, 0.14, -RELAX_ARM_Z, alpha);
-            poseBone('rArm', -0.12, -0.14, RELAX_ARM_Z + 0.08, alpha);
-            poseBone('lForeArm', -0.72, -0.35, 0.25, alpha);
-            poseBone('rForeArm', -0.62, 0.25, -0.18, alpha);
+            // Dad: natural relaxed sofa sit — elbows softly by his sides, hands resting on his thighs
+            poseBone('lArm', 0.02, 0.06, -(RELAX_ARM_Z + 0.04), alpha);
+            poseBone('rArm', 0.06, -0.06, (RELAX_ARM_Z + 0.05), alpha);
+            poseBone('lForeArm', -0.68, -0.22, -0.24, alpha);
+            poseBone('rForeArm', -0.58, 0.16, 0.18, alpha);
+            poseBone('lHand', 0.16, 0, -0.12, alpha);
+            poseBone('rHand', 0.14, 0, 0.10, alpha);
           } else {
-            // Mom: arms relaxed softly forward/inward with palms turned down resting gently on lap
-            poseBone('lArm', -0.18, 0.16, -(RELAX_ARM_Z + 0.02), alpha);
-            poseBone('rArm', -0.18, -0.16, (RELAX_ARM_Z + 0.02), alpha);
-            poseBone('lForeArm', -0.74, -0.45, 0.32, alpha);
-            poseBone('rForeArm', -0.74, 0.45, -0.32, alpha);
+            // Mom: poised, organic lap posture — elbows tucked gently by waist, hands resting softly onto lap
+            poseBone('lArm', 0.05, 0.05, -(RELAX_ARM_Z + 0.05), alpha);
+            poseBone('rArm', 0.05, -0.05, (RELAX_ARM_Z + 0.05), alpha);
+            poseBone('lForeArm', -0.58, -0.24, -0.22, alpha);
+            poseBone('rForeArm', -0.58, 0.24, 0.22, alpha);
+            poseBone('lHand', 0.14, 0, -0.10, alpha);
+            poseBone('rHand', 0.14, 0, 0.10, alpha);
           }
         } else if (isSitChair) {
           hipDropY = sofaHipDropLocal;
