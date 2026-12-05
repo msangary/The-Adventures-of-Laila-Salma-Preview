@@ -4068,6 +4068,7 @@ window.LailaSalma = window.LailaSalma || {};
   }
 
   LS.applyArticulatedPose = function (charObj, swing, mode, elapsed) {
+    if (charObj) charObj._desiredPoseMode = mode || 'idle';
     if (charObj && charObj.glbRig) {
       charObj.glbRig.playState(mode || 'idle');
       return;
@@ -4084,17 +4085,19 @@ window.LailaSalma = window.LailaSalma || {};
       charObj.leftElbow.rotation.x = -0.22 - Math.max(0, swing * 0.65);
       charObj.rightElbow.rotation.x = -0.22 - Math.max(0, -swing * 0.65);
       charObj.bodyPivot.position.y = Math.abs(Math.sin(Math.abs(swing) * Math.PI)) * (mode === 'run' ? 0.032 : 0.016);
+      charObj.bodyPivot.rotation.x = 0;
       charObj.bodyPivot.scale.y = 1.0;
-    } else if (mode === 'chair_sit') {
-      charObj.leftKnee.rotation.x = 1.55;
+    } else if (mode === 'chair_sit' || mode === 'sofa_sit') {
       const sp = charObj.seatPose;
-      charObj.leftLeg.rotation.x = sp ? -sp.thigh : charObj.leftLeg.rotation.x;
-      charObj.rightLeg.rotation.x = sp ? -sp.thigh : charObj.rightLeg.rotation.x;
-      charObj.leftKnee.rotation.x = sp ? sp.thigh : 1.55;
-      charObj.rightKnee.rotation.x = sp ? sp.thigh : 1.55;
+      const thighRot = mode === 'sofa_sit' ? 1.52 : (sp ? sp.thigh : 1.52);
+      charObj.leftLeg.rotation.x = -thighRot;
+      charObj.rightLeg.rotation.x = -thighRot;
+      charObj.leftKnee.rotation.x = mode === 'sofa_sit' ? 1.52 : thighRot;
+      charObj.rightKnee.rotation.x = mode === 'sofa_sit' ? 1.52 : thighRot;
       charObj.leftElbow.rotation.x = -0.82;
       charObj.rightElbow.rotation.x = -0.82;
       charObj.bodyPivot.position.y = sp ? sp.bodyY : -0.382;
+      charObj.bodyPivot.rotation.x = mode === 'sofa_sit' ? -0.16 : -0.10;
       if (elapsed !== undefined) {
         charObj.bodyPivot.scale.y = 1.0 + Math.sin(elapsed * 1.8) * 0.005;
       }
@@ -4108,18 +4111,23 @@ window.LailaSalma = window.LailaSalma || {};
       charObj.leftElbow.rotation.x = -0.52;
       charObj.rightElbow.rotation.x = -0.52;
       charObj.bodyPivot.position.y = -0.715;
+      charObj.bodyPivot.rotation.x = -0.06;
     } else if (mode === 'sit') {
-      charObj.leftKnee.rotation.x = 1.45;
-      charObj.rightKnee.rotation.x = 1.45;
+      charObj.leftLeg.rotation.x = -1.52;
+      charObj.rightLeg.rotation.x = -1.52;
+      charObj.leftKnee.rotation.x = 1.50;
+      charObj.rightKnee.rotation.x = 1.50;
       charObj.leftElbow.rotation.x = -0.55;
       charObj.rightElbow.rotation.x = -0.55;
-      charObj.bodyPivot.position.y = 0;
+      charObj.bodyPivot.position.y = -0.36;
+      charObj.bodyPivot.rotation.x = -0.12;
     } else if (mode === 'bike_pedal') {
       charObj.leftKnee.rotation.x = Math.max(0.18, 0.72 - swing * 0.44);
       charObj.rightKnee.rotation.x = Math.max(0.18, 0.72 + swing * 0.44);
       charObj.leftElbow.rotation.x = -0.34;
       charObj.rightElbow.rotation.x = -0.34;
       charObj.bodyPivot.position.y = 0;
+      charObj.bodyPivot.rotation.x = 0.08;
     } else {
       // Natural relaxed standing posture + subtle lifelike breathing
       charObj.leftKnee.rotation.x *= 0.82;
@@ -4127,6 +4135,7 @@ window.LailaSalma = window.LailaSalma || {};
       charObj.leftElbow.rotation.x += (-0.11 - charObj.leftElbow.rotation.x) * 0.18;
       charObj.rightElbow.rotation.x += (-0.11 - charObj.rightElbow.rotation.x) * 0.18;
       charObj.bodyPivot.position.y *= 0.82;
+      charObj.bodyPivot.rotation.x *= 0.82;
       if (elapsed !== undefined) {
         charObj.bodyPivot.scale.y = 1.0 + Math.sin(elapsed * 2.1) * 0.007;
       }

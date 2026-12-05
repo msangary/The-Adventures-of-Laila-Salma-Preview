@@ -163,15 +163,20 @@ window.LailaSalma = window.LailaSalma || {};
     const autoRelaxArmZ = Math.max(0.08, measuredArmAngle + 0.02);
 
     let sofaHipDropLocal = -0.15;
+    let isAdultChar = false;
+    let isTallMale = false;
     if (entries.hips && entries.lUpLeg && entries.lLeg) {
       entries.hips.bone.getWorldPosition(_vC);
       entries.lUpLeg.bone.getWorldPosition(_vA);
       entries.lLeg.bone.getWorldPosition(_vB);
       const modelS = Math.max(0.05, model.scale ? model.scale.y : 1.0);
-      // Living room sectional seat cushion top is y = 0.49m.
-      // Keep hips at ~0.538m (Mom) / ~0.552m (Dad) so pelvis & thighs sit right ON TOP of cushion with zero clipping!
-      const isAdultMale = _vC.y > 0.80;
-      const targetHipsWorldY = isAdultMale ? 0.552 : 0.538;
+      // Living room sectional seat cushion crown is ~0.468m.
+      // Anchor relative to hip joint (lUpLeg) so thighs sink ~1-2 cm into cushion and adult shoes rest cleanly on the rug/floor!
+      isTallMale = _vC.y > 0.80;
+      isAdultChar = _vC.y >= 0.68;
+      const hipsAboveUpLeg = Math.max(0, _vC.y - _vA.y);
+      const targetUpLegWorldY = isTallMale ? 0.472 : (isAdultChar ? 0.446 : 0.476);
+      const targetHipsWorldY = targetUpLegWorldY + hipsAboveUpLeg;
       const hipDropWorld = targetHipsWorldY - _vC.y;
       sofaHipDropLocal = hipDropWorld / modelS;
     }
@@ -215,7 +220,6 @@ window.LailaSalma = window.LailaSalma || {};
 
     let walkPhase = 0;
     let firstFrame = true;
-    const isTallMale = Boolean(entries.hips && entries.hips.bone.getWorldPosition(_vC).y > 0.80);
 
     return {
       bones,
@@ -247,56 +251,66 @@ window.LailaSalma = window.LailaSalma || {};
         if (isSitSofa) {
           const breath = Math.sin(t * 1.7);
           hipDropY = sofaHipDropLocal;
+          // -X rotation on +Y upward spine tilts torso BACKWARD (~12 deg) into couch backrest; +X neck/head counter-tilt keeps gaze level!
           poseBone('hips', -0.06, 0, 0, alpha);
-          poseBone('spine', -0.06, 0, 0, alpha);
-          poseBone('spine1', -0.04 + breath * 0.012, 0, 0, alpha);
-          poseBone('spine2', -0.03 + breath * 0.012, 0, 0, alpha);
-          poseBone('neck', 0.06, 0, 0, alpha);
-          poseBone('head', 0.09, Math.sin(t * 0.55) * 0.09, Math.sin(t * 0.75) * 0.025, alpha);
+          poseBone('spine', -0.065, 0, 0, alpha);
+          poseBone('spine1', -0.05 + breath * 0.010, 0, 0, alpha);
+          poseBone('spine2', -0.035 + breath * 0.010, 0, 0, alpha);
+          poseBone('neck', 0.08, 0, 0, alpha);
+          poseBone('head', 0.12, Math.sin(t * 0.55) * 0.08, Math.sin(t * 0.72) * 0.02, alpha);
 
-          // Thighs angled forward cleanly over cushion, knees bent comfortably to floor
-          const kneeSpread = isTallMale ? 0.08 : 0.02;
-          poseBone('lUpLeg', -1.38, kneeSpread, -0.01, alpha);
-          poseBone('rUpLeg', -1.38, -kneeSpread, 0.01, alpha);
-          poseBone('lLeg', 1.32, 0, 0, alpha);
-          poseBone('rLeg', 1.32, 0, 0, alpha);
-          poseBone('lFoot', 0.08, 0, 0, alpha);
-          poseBone('rFoot', 0.08, 0, 0, alpha);
+          // Thighs flat (~86-88 deg forward) resting on cushions; adult feet on rug, younger kids relaxed angle
+          const kneeSpread = isTallMale ? 0.07 : 0.02;
+          const thighAngle = isAdultChar ? -1.51 : -1.52;
+          const kneeAngle = isTallMale ? 1.48 : (isAdultChar ? 1.44 : 1.22);
+          const ankleAngle = isAdultChar ? 0.06 : 0.14;
+          poseBone('lUpLeg', thighAngle, kneeSpread, -0.01, alpha);
+          poseBone('rUpLeg', thighAngle, -kneeSpread, 0.01, alpha);
+          poseBone('lLeg', kneeAngle, 0, 0, alpha);
+          poseBone('rLeg', kneeAngle, 0, 0, alpha);
+          poseBone('lFoot', ankleAngle, 0, 0, alpha);
+          poseBone('rFoot', ankleAngle, 0, 0, alpha);
 
           poseBone('lShoulder', 0, 0, -0.05, alpha);
           poseBone('rShoulder', 0, 0, 0.05, alpha);
           if (isTallMale) {
-            // Dad: natural relaxed sofa sit — elbows softly by his sides, hands resting on his thighs
-            poseBone('lArm', 0.02, 0.06, -(RELAX_ARM_Z + 0.04), alpha);
-            poseBone('rArm', 0.06, -0.06, (RELAX_ARM_Z + 0.05), alpha);
-            poseBone('lForeArm', -0.68, -0.22, -0.24, alpha);
-            poseBone('rForeArm', -0.58, 0.16, 0.18, alpha);
-            poseBone('lHand', 0.16, 0, -0.12, alpha);
-            poseBone('rHand', 0.14, 0, 0.10, alpha);
+            // Dad: relaxed reclined sofa sit — elbows softly by ribs, hands resting naturally on thighs
+            poseBone('lArm', 0.04, 0.06, -(RELAX_ARM_Z + 0.04), alpha);
+            poseBone('rArm', 0.08, -0.06, (RELAX_ARM_Z + 0.05), alpha);
+            poseBone('lForeArm', -0.72, -0.22, -0.22, alpha);
+            poseBone('rForeArm', -0.62, 0.16, 0.18, alpha);
+            poseBone('lHand', 0.14, 0, -0.12, alpha);
+            poseBone('rHand', 0.12, 0, 0.10, alpha);
           } else {
-            // Mom: poised, organic lap posture — elbows tucked gently by waist, hands resting softly onto lap
-            poseBone('lArm', 0.05, 0.05, -(RELAX_ARM_Z + 0.05), alpha);
-            poseBone('rArm', 0.05, -0.05, (RELAX_ARM_Z + 0.05), alpha);
-            poseBone('lForeArm', -0.58, -0.24, -0.22, alpha);
-            poseBone('rForeArm', -0.58, 0.24, 0.22, alpha);
-            poseBone('lHand', 0.14, 0, -0.10, alpha);
-            poseBone('rHand', 0.14, 0, 0.10, alpha);
+            // Mom & kids: poised, organic reclined lap posture — elbows gently tucked, hands resting softly on lap
+            poseBone('lArm', 0.06, 0.05, -(RELAX_ARM_Z + 0.05), alpha);
+            poseBone('rArm', 0.06, -0.05, (RELAX_ARM_Z + 0.05), alpha);
+            poseBone('lForeArm', -0.64, -0.24, -0.20, alpha);
+            poseBone('rForeArm', -0.64, 0.24, 0.20, alpha);
+            poseBone('lHand', 0.12, 0, -0.10, alpha);
+            poseBone('rHand', 0.12, 0, 0.10, alpha);
           }
         } else if (isSitChair) {
+          const breath = Math.sin(t * 1.9);
           hipDropY = sofaHipDropLocal;
-          poseBone('hips', 0.02, 0, 0, alpha);
-          poseBone('spine', -0.04, 0, 0, alpha);
-          poseBone('spine1', 0.01 + Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
-          poseBone('spine2', Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
-          poseBone('head', 0.03, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.03, alpha);
-          poseBone('lUpLeg', -1.36, 0.04, 0.01, alpha);
-          poseBone('rUpLeg', -1.36, -0.04, -0.01, alpha);
-          poseBone('lLeg', 1.32, 0, 0, alpha);
-          poseBone('rLeg', 1.32, 0, 0, alpha);
-          poseBone('lArm', -0.18, 0, -RELAX_ARM_Z, alpha);
-          poseBone('rArm', -0.18, 0, RELAX_ARM_Z, alpha);
-          poseBone('lForeArm', -0.62, 0.24, -0.14, alpha);
-          poseBone('rForeArm', -0.62, -0.24, 0.14, alpha);
+          poseBone('hips', -0.03, 0, 0, alpha);
+          poseBone('spine', -0.05, 0, 0, alpha);
+          poseBone('spine1', -0.04 + breath * 0.012, 0, 0, alpha);
+          poseBone('spine2', -0.02 + breath * 0.012, 0, 0, alpha);
+          poseBone('neck', 0.05, 0, 0, alpha);
+          poseBone('head', 0.07, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.025, alpha);
+          const thighAngle = isAdultChar ? -1.51 : -1.52;
+          const kneeAngle = isTallMale ? 1.48 : (isAdultChar ? 1.54 : 1.24);
+          poseBone('lUpLeg', thighAngle, 0.04, 0.01, alpha);
+          poseBone('rUpLeg', thighAngle, -0.04, -0.01, alpha);
+          poseBone('lLeg', kneeAngle, 0, 0, alpha);
+          poseBone('rLeg', kneeAngle, 0, 0, alpha);
+          poseBone('lFoot', isAdultChar ? 0.03 : 0.12, 0, 0, alpha);
+          poseBone('rFoot', isAdultChar ? 0.03 : 0.12, 0, 0, alpha);
+          poseBone('lArm', -0.14, 0, -RELAX_ARM_Z, alpha);
+          poseBone('rArm', -0.14, 0, RELAX_ARM_Z, alpha);
+          poseBone('lForeArm', -0.66, 0.24, -0.14, alpha);
+          poseBone('rForeArm', -0.66, -0.24, 0.14, alpha);
         } else if (isSitFloor) {
           hipDropY = -0.34;
           poseBone('hips', -0.06, 0, 0, alpha);
@@ -705,9 +719,10 @@ window.LailaSalma = window.LailaSalma || {};
         manualClipIndex = -1;
         const normalized = stateName || 'idle';
         const stateChanged = normalized !== currentState;
+        const isAnySit = normalized === 'sofa_sit' || normalized === 'chair_sit' || normalized === 'sit';
         if (!mixer) {
           currentState = normalized;
-          if (stateChanged && humanoidAnimator && (normalized === 'sofa_sit' || normalized === 'chair_sit') && humanoidAnimator.snapNext) {
+          if (stateChanged && humanoidAnimator && isAnySit && humanoidAnimator.snapNext) {
             humanoidAnimator.snapNext();
             humanoidAnimator.update(0.016, 0, normalized, 0);
           }
@@ -724,7 +739,7 @@ window.LailaSalma = window.LailaSalma || {};
           idleElapsed = 0;
           idleVariantIdx = 0;
         }
-        const clip = (normalized === 'sofa_sit' && humanoidAnimator) ? null : clipMap[normalized];
+        const clip = (isAnySit && humanoidAnimator) ? null : clipMap[normalized];
         if (clip) {
           if (normalized === 'idle' && !stateChanged && activeAction && idleVariants.includes(activeAction.getClip())) {
             return;
@@ -736,7 +751,7 @@ window.LailaSalma = window.LailaSalma || {};
             actions.forEach(act => { act.stopFading(); act.stop(); act.setEffectiveWeight(0.0); });
             activeAction = null;
           }
-          if (stateChanged && (normalized === 'sofa_sit' || normalized === 'chair_sit') && humanoidAnimator.snapNext) {
+          if (stateChanged && isAnySit && humanoidAnimator.snapNext) {
             humanoidAnimator.snapNext();
             humanoidAnimator.update(0.016, 0, normalized, 0);
           }
@@ -979,6 +994,10 @@ window.LailaSalma = window.LailaSalma || {};
     charObj.glbRig = rig;
     charObj.glbKey = portraitStyle || null;
     activeRigs.add(rig);
+    if (charObj._desiredPoseMode) {
+      rig.playState(charObj._desiredPoseMode);
+      rig.update(0.016, 0, 0);
+    }
     return rig;
   };
 

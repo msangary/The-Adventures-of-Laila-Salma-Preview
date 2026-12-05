@@ -3273,56 +3273,56 @@
     wApron.position.set(-10.82, 0.142, -3.14); g.add(wApron);
 
     // 4. North Main Base & Backrest Frame (x -11.35..-5.65, z -5.25, facing +Z)
-    const nBase = createFabricRoundedBox(5.66, 0.21, 1.08, 0.055, 0.024, greyBase, 0.55, 0);
-    nBase.position.set(-8.50, 0.26, -5.25); g.add(nBase);
+    const nBase = createFabricRoundedBox(5.66, 0.19, 1.08, 0.055, 0.024, greyBase, 0.55, 0);
+    nBase.position.set(-8.50, 0.24, -5.25); g.add(nBase);
     const nBack = createFabricRoundedBox(5.72, 0.72, 0.24, 0.065, 0.028, greyBase, 0.55, 0);
-    nBack.position.set(-8.50, 0.56, -5.72); g.add(nBack);
+    nBack.position.set(-8.50, 0.54, -5.72); g.add(nBack);
 
-    // 4 Plush Lofted Seat Cushions + 4 Angled Back Cushions along North Main Section
+    // 4 Plush Lofted Seat Cushions (~0.468m top) + 4 Angled Plush Back Cushions (front face ~-5.25) along North Main Section
     [-10.45, -9.15, -7.85, -6.55].forEach((cx, idx) => {
       const seat = createFabricRoundedBox(1.24, 0.155, 0.92, 0.065, 0.030, greyCush, 0.52, 0.016);
-      seat.position.set(cx, 0.415, -5.18); g.add(seat);
-      const bk = createAngledPlushBackCushion(1.22, 0.54, 0.25, greyCush, idx + 0.5, 0.52);
-      bk.position.set(cx, 0.69, -5.50); bk.rotation.x = -0.11; g.add(bk);
+      seat.position.set(cx, 0.388, -5.18); g.add(seat);
+      const bk = createAngledPlushBackCushion(1.22, 0.56, 0.33, greyCush, idx + 0.5, 0.52);
+      bk.position.set(cx, 0.67, -5.42); bk.rotation.x = -0.14; g.add(bk);
     });
 
     // East Armrest Frame + Plush Pillow-Top Bolster Cap
     const rArm = createFabricRoundedBox(0.24, 0.45, 1.10, 0.055, 0.024, greyBase, 0.55, 0);
-    rArm.position.set(-5.76, 0.39, -5.25); g.add(rArm);
+    rArm.position.set(-5.76, 0.37, -5.25); g.add(rArm);
     const rArmCap = createFabricRoundedBox(0.28, 0.10, 1.12, 0.045, 0.024, greyCush, 0.50, 0.014);
-    rArmCap.position.set(-5.76, 0.610, -5.25); g.add(rArmCap);
+    rArmCap.position.set(-5.76, 0.590, -5.25); g.add(rArmCap);
 
     // 5. West L-Chaise Return Section (x -10.82, z -4.72..-1.56, facing +X, zero corner z-fighting)
-    const wBase = createFabricRoundedBox(1.10, 0.208, 3.16, 0.055, 0.024, greyBase, 0.55, 0);
-    wBase.position.set(-10.82, 0.259, -3.14); g.add(wBase);
+    const wBase = createFabricRoundedBox(1.10, 0.19, 3.16, 0.055, 0.024, greyBase, 0.55, 0);
+    wBase.position.set(-10.82, 0.239, -3.14); g.add(wBase);
     const wBack = createFabricRoundedBox(0.24, 0.716, 3.18, 0.065, 0.028, greyBase, 0.55, 0);
-    wBack.position.set(-11.28, 0.558, -3.14); g.add(wBack);
+    wBack.position.set(-11.28, 0.538, -3.14); g.add(wBack);
 
     // 2 Plush Lofted Chaise Seat Cushions + 2 Angled Chaise Back Cushions (snug into NW corner)
     [-4.02, -2.68].forEach((cz, idx) => {
       const seat = createFabricRoundedBox(0.92, 0.155, 1.28, 0.065, 0.030, greyCush, 0.52, 0.016);
-      seat.position.set(-10.74, 0.415, cz); g.add(seat);
-      const bk = createAngledPlushBackCushion(1.26, 0.54, 0.25, greyCush, idx + 3.2, 0.52);
-      bk.position.set(-11.04, 0.69, cz);
+      seat.position.set(-10.74, 0.388, cz); g.add(seat);
+      const bk = createAngledPlushBackCushion(1.26, 0.56, 0.28, greyCush, idx + 3.2, 0.52);
+      bk.position.set(-11.00, 0.67, cz);
       bk.rotation.order = 'YXZ';
       bk.rotation.y = Math.PI / 2;
-      bk.rotation.x = -0.11;
+      bk.rotation.x = -0.14;
       g.add(bk);
     });
 
     // South Chaise Armrest Frame + Plush Pillow-Top Bolster Cap
     const fArm = createFabricRoundedBox(1.10, 0.45, 0.24, 0.055, 0.024, greyBase, 0.55, 0);
-    fArm.position.set(-10.82, 0.39, -1.62); g.add(fArm);
+    fArm.position.set(-10.82, 0.37, -1.62); g.add(fArm);
     const fArmCap = createFabricRoundedBox(1.12, 0.10, 0.28, 0.045, 0.024, greyCush, 0.50, 0.014);
-    fArmCap.position.set(-10.82, 0.610, -1.62); g.add(fArmCap);
+    fArmCap.position.set(-10.82, 0.590, -1.62); g.add(fArmCap);
 
     // 6. Five Sculpted Accent Throw Pillows nestled smoothly onto cushions & backrests
     [
-      [-10.64, 0.645, -5.24, pilMustard, 0.52,  1.1, 0.40, 0.37, 0.16, -0.14],
-      [-6.06,  0.645, -5.25, pilTeal,   -0.46,  2.3, 0.40, 0.37, 0.16, -0.14],
-      [-6.38,  0.615, -5.32, pilCream,  -0.18,  4.1, 0.32, 0.29, 0.14, -0.16],
-      [-10.70, 0.640, -1.86, pilOrange,  0.26,  3.4, 0.39, 0.36, 0.16,  0.18],
-      [-10.84, 0.630, -3.76, pilBlue,    1.45,  5.2, 0.36, 0.33, 0.15, -0.14]
+      [-10.64, 0.625, -5.18, pilMustard, 0.52,  1.1, 0.40, 0.37, 0.16, -0.14],
+      [-6.06,  0.625, -5.20, pilTeal,   -0.46,  2.3, 0.40, 0.37, 0.16, -0.14],
+      [-6.38,  0.595, -5.26, pilCream,  -0.18,  4.1, 0.32, 0.29, 0.14, -0.16],
+      [-10.70, 0.620, -1.86, pilOrange,  0.26,  3.4, 0.39, 0.36, 0.16,  0.18],
+      [-10.82, 0.610, -3.76, pilBlue,    1.45,  5.2, 0.36, 0.33, 0.15, -0.14]
     ].forEach(p => {
       const pil = createUprightThrowPillow(p[6], p[7], p[8], p[3], p[5]);
       pil.position.set(p[0], p[1], p[2]);
@@ -3335,7 +3335,7 @@
     // 7. Draped Cream Waffle-Knit Throw Blanket flowing smoothly over the West Chaise front edge
     //    (rotation.y = PI/2 -> local Z maps to +X across the 0.92m wide cushion so footDrop drapes cleanly over x=-10.28!)
     const throwDrape = createDrapedBlanket(0.84, 0.92, 0.026, 0.03, 0.22, throwCream, { segX: 14, segZ: 16, waveAmp: 0.008, seed: 2.2 });
-    throwDrape.position.set(-10.74, 0.495, -2.68);
+    throwDrape.position.set(-10.74, 0.468, -2.68);
     throwDrape.rotation.y = Math.PI / 2;
     g.add(throwDrape);
 
