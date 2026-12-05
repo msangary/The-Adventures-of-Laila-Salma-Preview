@@ -2801,13 +2801,7 @@ window.LailaSalma = window.LailaSalma || {};
       W.colliders.push({ type: 'circle', x: -4.30, z: -4.45, r: 0.36 });
     }
 
-    // Round Boho Rug w/ Curled-Up Sleeping Ginger Tabby Cat listening near Laila's Piano!
-    if (AF && AF.buildBohoRugWithSleepingCat) {
-      const catRug = AF.buildBohoRugWithSleepingCat();
-      catRug.position.set(-5.55, 0, 1.35);
-      catRug.rotation.y = 0.45;
-      worldGroup.add(catRug);
-    }
+    // Round boho rug and sleeping cat removed from Living Room per user request
 
     // Warm Wall Sconces above Living Room L-Sectional (empty portrait frames removed!)
     addWallSconce(-9.4, 2.25, -6.04);
