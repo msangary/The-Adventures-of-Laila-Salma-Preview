@@ -3121,23 +3121,22 @@ window.LailaSalma = window.LailaSalma || {};
       pantryHutch.rotation.y = -Math.PI / 2;
       worldGroup.add(pantryHutch);
 
-      // 7) Center Kitchen: Warm-Oak Paneled Marble Kitchen Island w/ Wooden Fruit Bowl & 3 Industrial Bar Stools!
+      // 7) Center Kitchen: Warm-Oak Paneled Marble Kitchen Island w/ Ceramic Fruit Bowl & Single Counter Stool!
       const island = KF.buildKitchenIsland();
       island.position.set(2.22, 0, -3.82);
       worldGroup.add(island);
 
-      [1.54, 2.22, 2.90].forEach(sx => {
-        const stool = KF.buildIndustrialBarStool();
-        stool.position.set(sx, 0, -3.14);
-        worldGroup.add(stool);
-      });
+      const stool = KF.buildIndustrialBarStool();
+      stool.position.set(2.22, 0, -3.14);
+      worldGroup.add(stool);
     }
 
     // Kitchen colliders (wide, smooth wrap-around walkways around all 4 sides of the Island!)
     addCol(2.22, -7.02, 2.66, 0.44);   // North Kitchen Wall (Fridge + Stove + Sink + NE Counter)
     addCol(-0.06, -5.66, 0.40, 0.78);  // West Return Appliance Counter
     addCol(4.56, -5.30, 0.30, 0.64);   // East Glass-Front Pantry Hutch
-    addCol(2.22, -3.72, 1.15, 0.72);   // Kitchen Island + 3 Bar Stools
+    addCol(2.22, -3.82, 1.13, 0.56);   // Kitchen Island (clean unobstructed 4-sided walkways)
+    addCol(2.22, -3.14, 0.24, 0.24);   // Single Counter Stool in front of Island (no stool behind)
     W.zones.push({
       id: 'home_kitchen_snack',
       label: 'Grab a Healthy Snack at the Kitchen Island 🍎🫐',

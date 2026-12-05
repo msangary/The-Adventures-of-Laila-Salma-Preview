@@ -1028,28 +1028,49 @@
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     const bg = ctx.createLinearGradient(0, 0, 512, 512);
-    bg.addColorStop(0, '#faf8f4');
-    bg.addColorStop(0.5, '#f4f1eb');
-    bg.addColorStop(1, '#ede8df');
+    bg.addColorStop(0, '#fcfbf8');
+    bg.addColorStop(0.5, '#f6f4ef');
+    bg.addColorStop(1, '#eeeae2');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
-    // Soft hand-painted Carrara grey-taupe marble veins
-    for (let v = 0; v < 14; v++) {
-      ctx.strokeStyle = v % 3 === 0 ? 'rgba(138,136,132,0.28)' : 'rgba(176,172,166,0.20)';
-      ctx.lineWidth = v % 3 === 0 ? 2.8 : 1.4;
+    // Soft cloudy mineral patches for authentic Carrara depth
+    for (let p = 0; p < 18; p++) {
+      const gx = (p * 173) % 512, gy = (p * 227) % 512, gr = 48 + (p % 4) * 26;
+      const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+      g.addColorStop(0, 'rgba(182,180,176,0.14)');
+      g.addColorStop(1, 'rgba(182,180,176,0)');
+      ctx.fillStyle = g; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+    }
+    // Primary & secondary branched hand-painted white/grey marble veins
+    for (let v = 0; v < 18; v++) {
+      const strong = v % 3 === 0;
+      ctx.strokeStyle = strong ? 'rgba(124,126,130,0.34)' : 'rgba(168,168,166,0.22)';
+      ctx.lineWidth = strong ? 3.0 : 1.3;
       ctx.beginPath();
-      const y0 = (v * 41) % 512;
+      const y0 = (v * 34) % 512;
       ctx.moveTo(0, y0);
       ctx.bezierCurveTo(
-        140, y0 + Math.sin(v * 1.4) * 58,
-        340, y0 - Math.cos(v * 0.9) * 62,
-        512, (y0 + 74) % 512
+        130, y0 + Math.sin(v * 1.4) * 64,
+        340, y0 - Math.cos(v * 0.9) * 68,
+        512, (y0 + 78) % 512
       );
       ctx.stroke();
+      if (strong) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, y0 + 3);
+        ctx.bezierCurveTo(
+          130, y0 + 3 + Math.sin(v * 1.4) * 64,
+          340, y0 + 3 - Math.cos(v * 0.9) * 68,
+          512, (y0 + 81) % 512
+        );
+        ctx.stroke();
+      }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = LS.maxAnisotropy || 4;
+    tex.anisotropy = LS.maxAnisotropy || 8;
     texCache.kitchenMarble = tex;
     return tex;
   }
@@ -1060,17 +1081,19 @@
     c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
     const grad = ctx.createLinearGradient(0, 0, 256, 256);
-    grad.addColorStop(0, '#dde2e7');
-    grad.addColorStop(0.45, '#c6cdd4');
-    grad.addColorStop(1, '#b4bcc4');
+    grad.addColorStop(0, '#eef2f6');
+    grad.addColorStop(0.5, '#dde3ea');
+    grad.addColorStop(1, '#cdd4dc');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 2) {
-      ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(72,82,92,0.08)';
+    // Fine anisotropic brushed-silver hairline grain
+    for (let y = 0; y < 256; y++) {
+      ctx.fillStyle = y % 3 === 0 ? 'rgba(255,255,255,0.20)' : (y % 2 === 0 ? 'rgba(92,102,114,0.08)' : 'rgba(130,140,152,0.05)');
       ctx.fillRect(0, y, 256, 1);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = LS.maxAnisotropy || 8;
     texCache.brushedSteel = tex;
     return tex;
   }
@@ -1104,26 +1127,36 @@
     oakLightTex.encoding = THREE.sRGBEncoding;
     const oakWarmTex = getOakTex('warm');
     oakWarmTex.encoding = THREE.sRGBEncoding;
+    const woodBump = LS.ghibli ? LS.ghibli.getMicroDetailMaps('wood', 2, 2).normalMap : null;
+    const marbleMat = LS.makeSurfaceMat(getKitchenMarbleTex(), {
+      roughness: 0.25,
+      metalness: 0.05
+    });
+    const steelMat = LS.makeSurfaceMat(getBrushedSteelTex(), {
+      roughness: 0.28,
+      metalness: 0.65
+    });
+    steelMat.envMapIntensity = 0.95;
     texCache.kitchenOakMats = {
-      oakLight: LS.makeSurfaceMat(oakLightTex, { roughness: 0.72, metalness: 0.03 }),
-      oakWarm: LS.makeSurfaceMat(oakWarmTex, { roughness: 0.74, metalness: 0.03 }),
-      marble: LS.makeSurfaceMat(getKitchenMarbleTex(), { roughness: 0.34, metalness: 0.04 }),
-      steel: LS.makeSurfaceMat(getBrushedSteelTex(), { roughness: 0.32, metalness: 0.56 }),
-      chrome: LS.makeToonMat(0xe5eaef, { roughness: 0.22, metalness: 0.72 }),
-      darkMetal: LS.makeToonMat(0x2c3035, { roughness: 0.45, metalness: 0.36 }),
-      brass: LS.makeToonMat(0xdcb45c, { roughness: 0.34, metalness: 0.62 }),
+      oakLight: LS.makeSurfaceMat(oakLightTex, { normalMap: woodBump, roughness: 0.72, metalness: 0.03 }),
+      oakWarm: LS.makeSurfaceMat(oakWarmTex, { normalMap: woodBump, roughness: 0.74, metalness: 0.03 }),
+      marble: marbleMat,
+      steel: steelMat,
+      chrome: LS.makeToonMat(0xeef2f6, { roughness: 0.20, metalness: 0.75 }),
+      darkMetal: LS.makeToonMat(0x2c3035, { roughness: 0.44, metalness: 0.38 }),
+      brass: LS.makeToonMat(0xdcb45c, { roughness: 0.32, metalness: 0.64 }),
       glassClear: new THREE.MeshStandardMaterial({
         color: 0xe6f4fb,
-        roughness: 0.12,
+        roughness: 0.10,
         metalness: 0.08,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.28,
         depthWrite: false
       }),
       glassDark: new THREE.MeshStandardMaterial({
         color: 0x1e252c,
         roughness: 0.14,
-        metalness: 0.22,
+        metalness: 0.24,
         transparent: true,
         opacity: 0.72
       })
@@ -1229,28 +1262,34 @@
     const cd = d || 0.78;
     const h = 0.90;
 
+    // Floor contact shadow under counter cabinet
+    g.add(makeContactShadow(cw + 0.22, cd + 0.22, 0.004, false));
+
     // Recessed plinth toe-kick
     const plinth = createRoundedBox(cw - 0.06, 0.09, cd - 0.10, 0.01, 0.005, M.oakWarm);
     plinth.position.set(0, 0.045, -0.03); g.add(plinth);
     // Main beveled oak cabinet carcass
     const body = createRoundedBox(cw - 0.02, h - 0.14, cd - 0.06, 0.015, 0.008, M.oakLight);
     body.position.set(0, 0.09 + (h - 0.14) * 0.5, -0.01); g.add(body);
-    // White-veined marble countertop slab + low marble backsplash
-    const top = createRoundedBox(cw + 0.02, 0.055, cd + 0.02, 0.015, 0.008, M.marble);
-    top.position.set(0, h - 0.025, 0.01); g.add(top);
+    // White-veined marble countertop slab + chamfered trim band + low marble backsplash
+    const top = createRoundedBox(cw + 0.03, 0.058, cd + 0.03, 0.016, 0.010, M.marble);
+    top.position.set(0, h - 0.024, 0.01); g.add(top);
     if (cfg.backsplash !== false) {
-      const splash = createRoundedBox(cw + 0.01, 0.14, 0.026, 0.006, 0.004, M.marble);
-      splash.position.set(0, h + 0.065, -cd * 0.5 + 0.015); g.add(splash);
+      const splash = createRoundedBox(cw + 0.01, 0.15, 0.028, 0.008, 0.004, M.marble);
+      splash.position.set(0, h + 0.072, -cd * 0.5 + 0.016); g.add(splash);
     }
 
-    // Shaker doors & top drawers
+    // Shaker top drawers (w/ curved brass bar handles) & bottom recessed panel doors (w/ brass knobs)
     const doorCount = Math.max(2, Math.round(cw / 0.48));
     const slotW = (cw - 0.08) / doorCount;
     for (let i = 0; i < doorCount; i++) {
       const cx = -(cw - 0.08) * 0.5 + slotW * (i + 0.5);
-      const drw = createShakerFront(slotW - 0.022, 0.155, M.oakWarm, M.oakLight, M.brass, [0, 0]);
+      const drw = createShakerFront(slotW - 0.022, 0.155, M.oakWarm, M.oakLight, null, null);
       drw.position.set(cx, h - 0.14, cd * 0.5 - 0.032);
       g.add(drw);
+      const barH = createUHandle(Math.min(0.14, slotW * 0.34), 0.022, 0.006, M.brass, true);
+      barH.position.set(cx, h - 0.14, cd * 0.5 - 0.014);
+      g.add(barH);
       const knobSide = (i % 2 === 0) ? (slotW * 0.30) : (-slotW * 0.30);
       const door = createShakerFront(slotW - 0.022, 0.52, M.oakWarm, M.oakLight, M.brass, [knobSide, 0.14]);
       door.position.set(cx, 0.37, cd * 0.5 - 0.032);
@@ -1259,11 +1298,14 @@
     return g;
   };
 
-  // 8.1 WARM-OAK PANELED SINK BASE CABINET w/ Marble Top, Undermount Sink, Gooseneck Faucet & 3 Potted Herbs!
+  // 8.1 WARM-OAK PANELED SINK BASE CABINET w/ Marble Top, Brushed Silver Sink, Gooseneck Faucet & 3 Potted Herbs!
   F.buildKitchenSinkCabinet = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const cw = 1.78, cd = 0.78, h = 0.90;
+
+    // Floor contact shadow
+    g.add(makeContactShadow(cw + 0.24, cd + 0.24, 0.004, false));
 
     // Recessed toe-kick + warm-oak carcass
     const plinth = createRoundedBox(cw - 0.06, 0.09, cd - 0.10, 0.01, 0.005, M.oakWarm);
@@ -1271,33 +1313,35 @@
     const body = createRoundedBox(cw - 0.02, h - 0.14, cd - 0.06, 0.015, 0.008, M.oakLight);
     body.position.set(0, 0.09 + (h - 0.14) * 0.5, -0.01); g.add(body);
 
-    // Left 2 tall shaker doors under sink + Right 1 top drawer & 1 lower shaker door (exact reference layout!)
+    // Left 2 tall shaker doors under sink + Right 1 top drawer (with brass bar handle) & 1 lower shaker door
     const leftDoorW = 0.52;
     [-0.57, -0.02].forEach((dx, idx) => {
       const kSide = idx === 0 ? 0.18 : -0.18;
       const d = createShakerFront(leftDoorW, 0.70, M.oakWarm, M.oakLight, M.brass, [kSide, 0.22]);
       d.position.set(dx, 0.46, cd * 0.5 - 0.032); g.add(d);
     });
-    const rDrawer = createShakerFront(0.56, 0.165, M.oakWarm, M.oakLight, M.brass, [0, 0]);
+    const rDrawer = createShakerFront(0.56, 0.165, M.oakWarm, M.oakLight, null, null);
     rDrawer.position.set(0.56, 0.73, cd * 0.5 - 0.032); g.add(rDrawer);
+    const rDrwHandle = createUHandle(0.16, 0.024, 0.007, M.brass, true);
+    rDrwHandle.position.set(0.56, 0.73, cd * 0.5 - 0.014); g.add(rDrwHandle);
     const rDoor = createShakerFront(0.56, 0.51, M.oakWarm, M.oakLight, M.brass, [-0.20, 0.15]);
     rDoor.position.set(0.56, 0.37, cd * 0.5 - 0.032); g.add(rDoor);
 
-    // White-veined marble countertop + low marble backsplash
-    const top = createRoundedBox(cw + 0.02, 0.055, cd + 0.02, 0.015, 0.008, M.marble);
-    top.position.set(0, h - 0.025, 0.01); g.add(top);
-    const splash = createRoundedBox(cw + 0.01, 0.14, 0.026, 0.006, 0.004, M.marble);
-    splash.position.set(0, h + 0.065, -cd * 0.5 + 0.015); g.add(splash);
+    // White-veined beveled marble countertop + low marble backsplash
+    const top = createRoundedBox(cw + 0.03, 0.058, cd + 0.03, 0.016, 0.010, M.marble);
+    top.position.set(0, h - 0.024, 0.01); g.add(top);
+    const splash = createRoundedBox(cw + 0.01, 0.15, 0.028, 0.008, 0.004, M.marble);
+    splash.position.set(0, h + 0.072, -cd * 0.5 + 0.016); g.add(splash);
 
-    // Undermount Stainless Sink Basin (Left-Center)
-    const sinkRim = createRoundedBox(0.76, 0.020, 0.50, 0.05, 0.006, M.chrome);
+    // Undermount Brushed Silver Sink Basin (Left-Center)
+    const sinkRim = createRoundedBox(0.76, 0.020, 0.50, 0.05, 0.006, M.steel);
     sinkRim.position.set(-0.28, h + 0.003, 0.02); g.add(sinkRim);
-    const sinkWell = createRoundedBox(0.68, 0.022, 0.42, 0.04, 0.005, LS.makeToonMat(0x88939e, { roughness: 0.35, metalness: 0.52 }));
+    const sinkWell = createRoundedBox(0.68, 0.022, 0.42, 0.04, 0.005, M.darkMetal);
     sinkWell.position.set(-0.28, h + 0.006, 0.02); g.add(sinkWell);
-    const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), M.darkMetal);
+    const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), M.chrome);
     drain.position.set(-0.28, h + 0.016, 0.02); g.add(drain);
 
-    // Curved Chrome Gooseneck Faucet + Twin Lever Handles
+    // Curved Chrome Gooseneck Faucet + Twin Lever Handles + Soap Dispenser
     const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.04, 10), M.chrome);
     fBase.position.set(-0.28, h + 0.02, -0.26); g.add(fBase);
     const gooseCurve = new THREE.CatmullRomCurve3([
@@ -1314,6 +1358,10 @@
       const lever = createRoundedBox(0.052, 0.014, 0.018, 0.004, 0.002, M.chrome);
       lever.position.set(-0.28 + hx * 1.15, h + 0.052, -0.26); g.add(lever);
     });
+    const soapPump = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.055, 10), M.steel);
+    soapPump.position.set(-0.04, h + 0.030, -0.25); g.add(soapPump);
+    const soapNozzle = createRoundedBox(0.038, 0.010, 0.012, 0.004, 0.002, M.chrome);
+    soapNozzle.position.set(-0.04, h + 0.058, -0.232); g.add(soapNozzle);
 
     // 3 Cute Terracotta Potted Herbs lined up along the right side!
     [[0.36, -0.18, 0.96, 0x4b9448, 0], [0.56, -0.14, 1.06, 0x5aa352, 1], [0.74, -0.19, 0.90, 0x3f8444, 2]].forEach(hb => {
@@ -1324,56 +1372,70 @@
     return g;
   };
 
-  // 8.2 STAINLESS FREESTANDING 4-BURNER STOVE / OVEN w/ Simmering Red-Copper Saucepan!
+  // 8.2 BRUSHED SILVER FREESTANDING 4-BURNER GAS STOVE / OVEN w/ Cast-Iron Burner Grates, Knobs & Glass Door
   F.buildKitchenStoveOven = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const w = 0.88, d = 0.78, h = 0.90;
 
-    // Main brushed stainless range body
+    // Floor contact shadow under range
+    g.add(makeContactShadow(w + 0.24, d + 0.24, 0.004, false));
+
+    // Main brushed silver range body (metalness: 0.65, roughness: 0.28)
     const body = createRoundedBox(w, h, d, 0.024, 0.010, M.steel);
     body.position.set(0, h * 0.5, 0); g.add(body);
-    // Raised sloped backguard control panel
+    // Raised sloped backguard control panel + decorative side trims
     const backguard = createRoundedBox(w, 0.22, 0.13, 0.02, 0.008, M.steel);
     backguard.position.set(0, h + 0.10, -d * 0.5 + 0.065); g.add(backguard);
-    const clockPanel = createRoundedBox(0.24, 0.07, 0.018, 0.008, 0.003, M.darkMetal);
+    const clockPanel = createRoundedBox(0.26, 0.074, 0.018, 0.008, 0.003, M.darkMetal);
     clockPanel.position.set(0, h + 0.11, -d * 0.5 + 0.132); g.add(clockPanel);
     const clockGlow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.028, 0.006), LS.makeEmissiveMat(0xa8f5d2, 0x62e6b0, 0.85));
     clockGlow.position.set(0, h + 0.11, -d * 0.5 + 0.142); g.add(clockGlow);
 
-    // Recessed dark ceramic/enamel cooktop well + 4 dark coil burners
+    // Recessed dark enamel cooktop well + 4 dark burners + raised cast-iron spider burner grates
     const cooktopWell = createRoundedBox(w - 0.07, 0.018, d - 0.18, 0.02, 0.005, M.darkMetal);
     cooktopWell.position.set(0, h + 0.005, 0.03); g.add(cooktopWell);
-    [[-0.21, -0.12, 0.125], [0.21, -0.12, 0.105], [-0.21, 0.16, 0.105], [0.21, 0.16, 0.130]].forEach(bn => {
-      const outer = new THREE.Mesh(new THREE.CylinderGeometry(bn[2], bn[2], 0.014, 16), LS.makeToonMat(0x1f2226));
-      outer.position.set(bn[0], h + 0.016, bn[1]); g.add(outer);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(bn[2] * 0.65, 0.009, 6, 16), LS.makeToonMat(0x454b52));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(bn[0], h + 0.024, bn[1]); g.add(ring);
+    const grateMat = texCache.castIronMat || (texCache.castIronMat = LS.makeToonMat(0x202328, { roughness: 0.52, metalness: 0.38 }));
+    [[-0.21, -0.12, 0.115], [0.21, -0.12, 0.100], [-0.21, 0.16, 0.100], [0.21, 0.16, 0.120]].forEach(bn => {
+      const burnerBase = new THREE.Mesh(new THREE.CylinderGeometry(bn[2] * 0.66, bn[2] * 0.72, 0.014, 14), M.darkMetal);
+      burnerBase.position.set(bn[0], h + 0.016, bn[1]); g.add(burnerBase);
+      const flameCap = new THREE.Mesh(new THREE.CylinderGeometry(bn[2] * 0.44, bn[2] * 0.46, 0.008, 12), M.brass);
+      flameCap.position.set(bn[0], h + 0.024, bn[1]); g.add(flameCap);
+      // Raised cast-iron perimeter grate + crossed spider support bars
+      const grateRing = new THREE.Mesh(new THREE.TorusGeometry(bn[2] * 1.15, 0.008, 6, 16), grateMat);
+      grateRing.rotation.x = Math.PI / 2;
+      grateRing.position.set(bn[0], h + 0.031, bn[1]); g.add(grateRing);
+      [0, Math.PI / 2].forEach(ang => {
+        const bar = createRoundedBox(bn[2] * 2.45, 0.010, 0.014, 0.003, 0.002, grateMat);
+        bar.position.set(bn[0], h + 0.032, bn[1]);
+        bar.rotation.y = ang + Math.PI / 4;
+        g.add(bar);
+      });
     });
 
-    // 5 Front Control Knobs on angled fascia strip
+    // 5 Distinct Front Control Knobs (bezel + metallic dial + indicator pip)
     for (let k = 0; k < 5; k++) {
       const kx = -0.31 + k * 0.155;
-      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.012, 12), M.darkMetal);
+      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.012, 12), M.darkMetal);
       bezel.rotation.x = Math.PI / 2;
       bezel.position.set(kx, h - 0.068, d * 0.5 + 0.004); g.add(bezel);
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.026, 12), M.chrome);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.023, 0.028, 12), M.chrome);
       knob.rotation.x = Math.PI / 2;
       knob.position.set(kx, h - 0.068, d * 0.5 + 0.016); g.add(knob);
+      const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.014, 0.008), M.darkMetal);
+      indicator.position.set(kx, h - 0.056, d * 0.5 + 0.028); g.add(indicator);
     }
 
-    // Beveled Oven Door w/ Visible Interior Rack behind Tinted Glass & Curved Steel Handle
+    // Beveled Brushed Silver Oven Door w/ Framed Tinted Glass Window, Wire Racks & Curved Handle
     const ovenDoor = createRoundedBox(w - 0.08, 0.52, 0.036, 0.02, 0.008, M.steel);
     ovenDoor.position.set(0, 0.51, d * 0.5 + 0.008); g.add(ovenDoor);
-    const ovenInterior = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.30, 0.012), LS.makeToonMat(0x282d33));
-    ovenInterior.position.set(0, 0.49, d * 0.5 + 0.018); g.add(ovenInterior);
-    // Visible chrome wire rack bars inside oven window
+    const ovenBezel = createRoundedBox(0.62, 0.35, 0.016, 0.014, 0.004, M.darkMetal);
+    ovenBezel.position.set(0, 0.49, d * 0.5 + 0.018); g.add(ovenBezel);
     for (let r = 0; r < 2; r++) {
       const rack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.008, 0.008), M.chrome);
-      rack.position.set(0, 0.43 + r * 0.10, d * 0.5 + 0.024); g.add(rack);
+      rack.position.set(0, 0.43 + r * 0.10, d * 0.5 + 0.025); g.add(rack);
     }
-    const ovenGlass = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.32, 0.010), M.glassDark);
+    const ovenGlass = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.31, 0.010), M.glassDark);
     ovenGlass.position.set(0, 0.49, d * 0.5 + 0.027); g.add(ovenGlass);
     const ovenHandle = createCurvedBarHandle(0.64, 0.052, 0.013, true, M.chrome);
     ovenHandle.position.set(0, 0.71, d * 0.5 + 0.022); g.add(ovenHandle);
@@ -1384,10 +1446,10 @@
     const drwGrip = createRoundedBox(0.32, 0.018, 0.022, 0.005, 0.003, M.darkMetal);
     drwGrip.position.set(0, 0.18, d * 0.5 + 0.018); g.add(drwGrip);
 
-    // Simmering Red-Copper Saucepan w/ Domed Lid & Long Black Handle on Front-Right Burner!
+    // Simmering Red-Copper Saucepan w/ Domed Lid & Long Handle perched cleanly on Front-Right Grate!
     const panG = new THREE.Group();
-    panG.position.set(0.21, h + 0.022, 0.16);
-    const copperMat = LS.makeToonMat(0xc85d3b, { roughness: 0.30, metalness: 0.60 });
+    panG.position.set(0.21, h + 0.036, 0.16);
+    const copperMat = texCache.copperMat || (texCache.copperMat = LS.makeToonMat(0xcc633f, { roughness: 0.28, metalness: 0.62 }));
     const panPts = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.105, 0.0),
@@ -1418,7 +1480,7 @@
     return g;
   };
 
-  // Sculpted Brushed-Steel Chimney Range Hood (mounts above Stove)
+  // Sculpted Brushed-Silver Chimney Range Hood (mounts above Stove)
   F.buildRangeHood = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
@@ -1435,20 +1497,25 @@
     return g;
   };
 
-  // 8.3 INDUSTRIAL STEEL-FRAME BAR STOOL w/ Warm-Oak Rounded Seat & Cross Footrest Bars!
+  // 8.3 BRUSHED SILVER & WARM-OAK COUNTER STOOL w/ Contoured Seat, Brass Collars, Footrest & Contact Shadow!
   F.buildIndustrialBarStool = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const seatH = 0.66;
 
-    // Rounded beveled warm-oak seat
-    const seat = createRoundedBox(0.38, 0.048, 0.36, 0.055, 0.014, M.oakWarm);
+    // Soft radial floor contact shadow under single kitchen stool
+    g.add(makeContactShadow(0.56, 0.56, 0.004, true));
+
+    // Rounded beveled warm-oak main seat + subtle inset contoured seat pad
+    const seat = createRoundedBox(0.40, 0.048, 0.37, 0.065, 0.014, M.oakWarm);
     seat.position.set(0, seatH, 0); g.add(seat);
+    const seatPad = createRoundedBox(0.32, 0.016, 0.29, 0.050, 0.006, M.oakLight);
+    seatPad.position.set(0, seatH + 0.025, 0); g.add(seatPad);
     // Steel under-seat mounting frame
-    const under = createRoundedBox(0.30, 0.022, 0.28, 0.02, 0.004, M.darkMetal);
+    const under = createRoundedBox(0.31, 0.022, 0.29, 0.02, 0.004, M.darkMetal);
     under.position.set(0, seatH - 0.032, 0); g.add(under);
 
-    // 4 Splayed Tapered Brushed-Steel Legs
+    // 4 Splayed Tapered Brushed-Silver Legs + Brass Upper Collars + Floor Glides
     const topR = 0.135, botR = 0.185;
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(s => {
       const pTop = new THREE.Vector3(s[0] * topR, seatH - 0.03, s[1] * topR);
@@ -1460,11 +1527,15 @@
       leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
       leg.castShadow = true;
       g.add(leg);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.017, 0.022, 8), M.brass);
+      collar.position.copy(pTop).addScaledVector(dir, 0.06);
+      collar.quaternion.copy(leg.quaternion);
+      g.add(collar);
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.018, 8), M.darkMetal);
       foot.position.set(pBot.x, 0.009, pBot.z); g.add(foot);
     });
 
-    // 4 Horizontal Steel Footrest Stretcher Bars at y = 0.24m
+    // 4 Horizontal Brushed-Silver Footrest Stretcher Bars at y = 0.24m
     const stretchY = 0.24;
     const tFrac = (seatH - 0.03 - stretchY) / (seatH - 0.04);
     const sr = topR + (botR - topR) * tFrac;
@@ -1479,35 +1550,59 @@
     return g;
   };
 
-  // 8.4 ROUNDED-CORNER STAINLESS FRIDGE / FREEZER w/ Chrome Handles & 3 Pastel Magnets!
+  // 8.4 ROUNDED-CORNER BRUSHED SILVER FRIDGE / FREEZER w/ Dispenser, Chrome Handles & Pastel Magnets!
   F.buildKitchenFridge = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const w = 0.92, h = 2.06, d = 0.80;
+    const sharedCeramicMat = getSharedCeramicMat();
+    const sharedBookMat = getSharedBookMat();
 
-    // 4 short leveling feet
+    // Floor contact shadow under refrigerator
+    g.add(makeContactShadow(w + 0.26, d + 0.24, 0.004, false));
+
+    // 4 short leveling feet + top chrome hinge cover caps
     [[-0.36, -0.30], [0.36, -0.30], [-0.36, 0.30], [0.36, 0.30]].forEach(fp => {
       const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.06, 8), M.darkMetal);
       ft.position.set(fp[0], 0.03, fp[1]); g.add(ft);
     });
-    // Rounded stainless cabinet chassis
+    [-0.36, 0.36].forEach(hx => {
+      const cap = createRoundedBox(0.08, 0.024, 0.09, 0.008, 0.004, M.darkMetal);
+      cap.position.set(hx, h + 0.008, d * 0.5 - 0.06); g.add(cap);
+    });
+    // Rounded brushed silver cabinet chassis (metalness: 0.65, roughness: 0.28)
     const chassis = createRoundedBox(w, h - 0.05, d - 0.07, 0.06, 0.022, M.steel);
     chassis.position.set(0, 0.05 + (h - 0.05) * 0.5, -0.035); g.add(chassis);
     // Dark gasket recess
     const gasket = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.08, 0.025), M.darkMetal);
     gasket.position.set(0, 0.05 + (h - 0.05) * 0.5, d * 0.5 - 0.065); g.add(gasket);
 
-    // Top Freezer Door + Bottom Refrigerator Door (rounded beveled stainless slabs!)
+    // Top Freezer Door + Bottom Refrigerator Door (rounded beveled brushed silver slabs!)
     const freezerDoor = createRoundedBox(w - 0.015, 0.58, 0.068, 0.048, 0.018, M.steel);
     freezerDoor.position.set(0, 1.74, d * 0.5 - 0.025); g.add(freezerDoor);
     const fridgeDoor = createRoundedBox(w - 0.015, 1.36, 0.068, 0.048, 0.018, M.steel);
     fridgeDoor.position.set(0, 0.74, d * 0.5 - 0.025); g.add(fridgeDoor);
 
-    // Curved Vertical Chrome Handles (left side, matching reference!)
+    // Recessed Ice & Water Dispenser Niche on Fridge Door
+    const dispBezel = createRoundedBox(0.24, 0.30, 0.020, 0.018, 0.005, M.darkMetal);
+    dispBezel.position.set(0.10, 1.12, d * 0.5 + 0.005); g.add(dispBezel);
+    const dispPaddle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.12, 0.010), M.chrome);
+    dispPaddle.position.set(0.10, 1.11, d * 0.5 + 0.012); g.add(dispPaddle);
+    const dispTray = createRoundedBox(0.20, 0.022, 0.040, 0.006, 0.003, M.steel);
+    dispTray.position.set(0.10, 0.99, d * 0.5 + 0.020); g.add(dispTray);
+    const dispLed = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.006), LS.makeEmissiveMat(0xbef0ff, 0x67d8ff, 0.85));
+    dispLed.position.set(0.10, 1.24, d * 0.5 + 0.015); g.add(dispLed);
+
+    // Curved Vertical Chrome Handles w/ Cylindrical Mounting Standoff Bosses
     const hTop = createCurvedBarHandle(0.32, 0.055, 0.013, false, M.chrome);
     hTop.position.set(-w * 0.5 + 0.095, 1.66, d * 0.5 + 0.005); g.add(hTop);
     const hBot = createCurvedBarHandle(0.54, 0.055, 0.013, false, M.chrome);
     hBot.position.set(-w * 0.5 + 0.095, 1.06, d * 0.5 + 0.005); g.add(hBot);
+    [1.50, 1.82, 0.79, 1.33].forEach(hy => {
+      const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.020, 10), M.chrome);
+      boss.rotation.x = Math.PI / 2;
+      boss.position.set(-w * 0.5 + 0.095, hy, d * 0.5 + 0.012); g.add(boss);
+    });
 
     // Subtle embossed silver brand badge
     const badge = createRoundedBox(0.15, 0.026, 0.010, 0.006, 0.003, M.chrome);
@@ -1515,17 +1610,18 @@
 
     // 3 Cute Pastel Sticky-Notes & Round Magnets on Freezer Door!
     [
-      [0.08, 1.72, 0xfbe588, 0xe76f51, 0.07],
-      [0.24, 1.74, 0xb7ebd2, 0x3a86ff, -0.09],
-      [0.18, 1.56, 0xffcad4, 0xffbe0b, 0.05]
+      [0.08, 1.72, '#fbe588', '#e76f51', 0.07],
+      [0.24, 1.74, '#b7ebd2', '#3a86ff', -0.09],
+      [0.18, 1.56, '#ffcad4', '#ffbe0b', 0.05]
     ].forEach(nt => {
-      const note = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.115, 0.005), LS.makeToonMat(nt[2]));
+      const note = tintMesh(new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.115, 0.005), sharedBookMat), nt[2]);
       note.position.set(nt[0], nt[1], d * 0.5 + 0.013);
       note.rotation.z = nt[4];
       g.add(note);
-      const mag = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.009, 10), LS.makeToonMat(nt[3]));
+      const mag = tintMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.009, 10), sharedCeramicMat), nt[3]);
       mag.rotation.x = Math.PI / 2;
       mag.position.set(nt[0], nt[1] + 0.038, d * 0.5 + 0.018);
+      mag.castShadow = true; mag.receiveShadow = true;
       g.add(mag);
     });
     return g;
@@ -1536,14 +1632,19 @@
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const w = 1.22, h = 2.14, d = 0.52;
-    const rattanMat = LS.makeSurfaceMat(getWovenRattanTex(), { roughness: 0.84 });
+    const rattanMat = texCache.rattanBasketMat || (texCache.rattanBasketMat = LS.makeSurfaceMat(getWovenRattanTex()));
     const corkMat = LS.makeToonMat(0xb68652);
-    const ceramicMat = LS.makeToonMat(0xf5efe4, { roughness: 0.42 });
+    const sharedCeramicMat = getSharedCeramicMat();
 
-    // 4 Short Tapered Oak Legs
+    // Floor contact shadow under pantry cabinet
+    g.add(makeContactShadow(w + 0.26, d + 0.24, 0.004, false));
+
+    // 4 Short Tapered Oak Legs + Brass Ferrules
     [[-w * 0.43, -d * 0.38], [w * 0.43, -d * 0.38], [-w * 0.43, d * 0.38], [w * 0.43, d * 0.38]].forEach(lp => {
       const leg = createTaperedLeg(0.12, 0.032, 0.022, M.oakWarm);
       leg.position.set(lp[0], 0.06, lp[1]); g.add(leg);
+      const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.019, 0.024, 8), M.brass);
+      fer.position.set(lp[0], 0.012, lp[1]); g.add(fer);
     });
 
     // Cabinet Box (Open Front): Back, Left/Right Sides, Bottom, Top & Molded Crown Cornice
@@ -1577,8 +1678,8 @@
 
     // TIER 3 (y = 1.075): 3 Cream Ceramic Canisters w/ Oak Lids + Honey Jar!
     [[-0.36, 0.20, 0.072], [-0.10, 0.25, 0.082], [0.18, 0.19, 0.072]].forEach(cn => {
-      const can = new THREE.Mesh(new THREE.CylinderGeometry(cn[2], cn[2] * 0.96, cn[1], 12), ceramicMat);
-      can.position.set(cn[0], 1.08 + cn[1] * 0.5, -0.02); g.add(can);
+      const can = tintMesh(new THREE.Mesh(new THREE.CylinderGeometry(cn[2], cn[2] * 0.96, cn[1], 12), sharedCeramicMat), '#f5efe4');
+      can.position.set(cn[0], 1.08 + cn[1] * 0.5, -0.02); can.castShadow = true; can.receiveShadow = true; g.add(can);
       const lid = new THREE.Mesh(new THREE.CylinderGeometry(cn[2] * 1.02, cn[2] * 1.02, 0.024, 12), M.oakWarm);
       lid.position.set(cn[0], 1.08 + cn[1] + 0.012, -0.02); g.add(lid);
     });
@@ -1588,13 +1689,13 @@
     hLid.position.set(0.40, 1.24, -0.02); g.add(hLid);
 
     // TIER 2 (y = 0.615): Stacked Pastel Ceramic Bowls + Spice Jars!
-    [0x9ecae1, 0xf6b8c4, 0xf7e396].forEach((bHex, bi) => {
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.075, 0.068, 12), LS.makeToonMat(bHex));
-      bowl.position.set(-0.28, 0.65 + bi * 0.058, -0.02); g.add(bowl);
+    ['#9ecae1', '#f6b8c4', '#f7e396'].forEach((bHex, bi) => {
+      const bowl = tintMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.075, 0.068, 12), sharedCeramicMat), bHex);
+      bowl.position.set(-0.28, 0.65 + bi * 0.058, -0.02); bowl.castShadow = true; bowl.receiveShadow = true; g.add(bowl);
     });
-    [[0.08, 0x89a870], [0.24, 0xd4785a], [0.40, 0xf2e4c9]].forEach(sp => {
-      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.18, 10), LS.makeToonMat(sp[1]));
-      jar.position.set(sp[0], 0.705, -0.02); g.add(jar);
+    [[0.08, '#89a870'], [0.24, '#d4785a'], [0.40, '#f2e4c9']].forEach(sp => {
+      const jar = tintMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.18, 10), sharedCeramicMat), sp[1]);
+      jar.position.set(sp[0], 0.705, -0.02); jar.castShadow = true; jar.receiveShadow = true; g.add(jar);
       const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.032, 9), corkMat);
       cork.position.set(sp[0], 0.805, -0.02); g.add(cork);
     });
@@ -1614,7 +1715,6 @@
       const dg = new THREE.Group();
       dg.position.set(side * (doorW * 0.5 + 0.008), 0.16 + doorH * 0.5, d * 0.5 - 0.012);
       const fw = 0.052;
-      // Outer Oak Frame (Top, Bottom, Left, Right rails)
       [-1, 1].forEach(ry => {
         const rail = createRoundedBox(doorW, fw, 0.028, 0.006, 0.004, M.oakWarm);
         rail.position.y = ry * (doorH * 0.5 - fw * 0.5); dg.add(rail);
@@ -1623,15 +1723,12 @@
         const stile = createRoundedBox(fw, doorH - fw * 1.6, 0.028, 0.006, 0.004, M.oakWarm);
         stile.position.x = rx * (doorW * 0.5 - fw * 0.5); dg.add(stile);
       });
-      // Horizontal Oak Muntin Crossbars aligned with shelves
       [-0.48, -0.02, 0.46].forEach(my => {
         const mun = new THREE.Mesh(new THREE.BoxGeometry(doorW - fw * 1.6, 0.022, 0.018), M.oakWarm);
         mun.position.y = my; dg.add(mun);
       });
-      // Clear Glossy Glass Pane
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(doorW - fw * 1.7, doorH - fw * 1.7), M.glassClear);
       pane.position.z = 0.002; dg.add(pane);
-      // Turned Brass Door Knob
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 9, 7), M.brass);
       knob.position.set(-side * (doorW * 0.5 - 0.032), -0.04, 0.028); dg.add(knob);
       g.add(dg);
@@ -1640,101 +1737,141 @@
     return g;
   };
 
-  // 8.6 WARM-OAK PANELED KITCHEN ISLAND w/ White-Veined Marble Top & Wooden Fruit Bowl!
+  // 8.6 WARM-OAK PANELED KITCHEN ISLAND w/ Drawers, Recessed Doors, Beveled Marble Top & Colorful Ceramic Fruit Bowl!
   F.buildKitchenIsland = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
+    const sharedCeramicMat = getSharedCeramicMat();
     const w = 2.16, d = 0.98, h = 0.90;
 
-    // 4 Sturdy Square-Tapered Oak Corner Post Legs (open bottom clearance matching reference!)
+    // 1. Floor Contact Shadow under Island Base
+    g.add(makeContactShadow(w + 0.36, d + 0.36, 0.004, false));
+
+    // 2. 4 Sturdy Beveled Oak Corner Post Legs + Recessed Toe-Kick Plinth
     [[-w * 0.46, -d * 0.42], [w * 0.46, -d * 0.42], [-w * 0.46, d * 0.34], [w * 0.46, d * 0.34]].forEach(lp => {
-      const post = createRoundedBox(0.085, h - 0.04, 0.085, 0.015, 0.008, M.oakWarm);
+      const post = createRoundedBox(0.088, h - 0.04, 0.088, 0.016, 0.008, M.oakWarm);
       post.position.set(lp[0], (h - 0.04) * 0.5, lp[1]); g.add(post);
     });
-    // Recessed Shaker Paneled Oak Cabinet Box between corner posts (slightly set back on +Z for bar stool knee overhang!)
+    const plinth = createRoundedBox(w - 0.18, 0.095, d - 0.30, 0.012, 0.005, M.oakWarm);
+    plinth.position.set(0, 0.050, -0.05); g.add(plinth);
     const cabBody = createRoundedBox(w - 0.14, h - 0.20, d - 0.24, 0.015, 0.008, M.oakLight);
     cabBody.position.set(0, 0.14 + (h - 0.20) * 0.5, -0.06); g.add(cabBody);
 
-    // 3 Recessed Shaker Panels on BOTH North (-Z) and South (+Z) faces + Side Panels!
+    // 3. Top Row of 3 Drawers w/ Brass Bar Handles + Bottom Row of 3 Recessed Shaker Doors w/ Knobs (North & South!)
     [-0.64, 0.0, 0.64].forEach(px => {
-      const pFront = createShakerFront(0.58, 0.62, M.oakWarm, M.oakLight, null, null);
-      pFront.position.set(px, 0.49, d * 0.34 - 0.04); g.add(pFront);
-      const pBack = createShakerFront(0.58, 0.62, M.oakWarm, M.oakLight, M.brass, [px < 0 ? 0.20 : -0.20, 0.16]);
-      pBack.rotation.y = Math.PI;
-      pBack.position.set(px, 0.49, -d * 0.42 + 0.02); g.add(pBack);
+      // South (+Z) drawer + door
+      const sDrw = createShakerFront(0.58, 0.145, M.oakWarm, M.oakLight, null, null);
+      sDrw.position.set(px, 0.725, d * 0.34 - 0.04); g.add(sDrw);
+      const sBar = createUHandle(0.16, 0.024, 0.007, M.brass, true);
+      sBar.position.set(px, 0.725, d * 0.34 - 0.022); g.add(sBar);
+      const sDoor = createShakerFront(0.58, 0.44, M.oakWarm, M.oakLight, M.brass, [px < 0 ? 0.20 : -0.20, 0.13]);
+      sDoor.position.set(px, 0.405, d * 0.34 - 0.04); g.add(sDoor);
+
+      // North (-Z) drawer + door
+      const nDrw = createShakerFront(0.58, 0.145, M.oakWarm, M.oakLight, null, null);
+      nDrw.rotation.y = Math.PI;
+      nDrw.position.set(px, 0.725, -d * 0.42 + 0.02); g.add(nDrw);
+      const nBar = createUHandle(0.16, 0.024, 0.007, M.brass, true);
+      nBar.rotation.y = Math.PI;
+      nBar.position.set(px, 0.725, -d * 0.42 + 0.002); g.add(nBar);
+      const nDoor = createShakerFront(0.58, 0.44, M.oakWarm, M.oakLight, M.brass, [px < 0 ? 0.20 : -0.20, 0.13]);
+      nDoor.rotation.y = Math.PI;
+      nDoor.position.set(px, 0.405, -d * 0.42 + 0.02); g.add(nDoor);
     });
     [-1, 1].forEach(sx => {
       const pSide = createShakerFront(d - 0.28, 0.62, M.oakWarm, M.oakLight, null, null);
       pSide.rotation.y = sx * Math.PI / 2;
       pSide.position.set(sx * (w * 0.46 - 0.015), 0.49, -0.05); g.add(pSide);
     });
+    // Brass Towel Rail Bar mounted on East Side Panel
+    const towelBar = createCurvedBarHandle(0.44, 0.045, 0.010, true, M.brass);
+    towelBar.rotation.y = Math.PI / 2;
+    towelBar.position.set(w * 0.46 + 0.018, 0.72, -0.05); g.add(towelBar);
 
-    // Thick Beveled White-Veined Marble Countertop Slab (with comfortable South breakfast overhang!)
-    const top = createRoundedBox(w + 0.10, 0.072, d + 0.14, 0.022, 0.012, M.marble);
+    // 4. Thick Beveled White/Grey Veined Carrara Marble Countertop Slab (breakfast bar overhang on +Z!)
+    const top = createRoundedBox(w + 0.12, 0.076, d + 0.15, 0.026, 0.015, M.marble);
     top.position.set(0, h - 0.032, 0.04); g.add(top);
 
-    // Lathe-Turned Wooden Fruit Bowl w/ Red Apples, Bright Oranges & Green Pear!
+    // 5. Colorful Hand-Glazed Ceramic Fruit Bowl w/ Contrasting Painted Rim, Red Apples, Oranges, Lemon & Pear!
     const bowlG = new THREE.Group();
-    bowlG.position.set(-0.34, h + 0.004, -0.02);
+    bowlG.position.set(-0.34, h + 0.006, -0.02);
+    const bowlShadow = makeContactShadow(0.42, 0.42, 0.002, true);
+    bowlG.add(bowlShadow);
     const bowlPts = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.11, 0.0),
-      new THREE.Vector2(0.17, 0.035),
-      new THREE.Vector2(0.215, 0.105),
-      new THREE.Vector2(0.200, 0.112),
-      new THREE.Vector2(0.155, 0.042),
+      new THREE.Vector2(0.175, 0.036),
+      new THREE.Vector2(0.220, 0.108),
+      new THREE.Vector2(0.204, 0.116),
+      new THREE.Vector2(0.158, 0.044),
       new THREE.Vector2(0.0, 0.028)
     ];
-    const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 18), M.oakWarm);
-    bowl.castShadow = true; bowlG.add(bowl);
-    // Red Apples + Oranges + Green Pear nestled inside!
-    const appleMat = LS.makeToonMat(0xd63638, { roughness: 0.34 });
-    const orangeMat = LS.makeToonMat(0xf08c2b, { roughness: 0.56 });
-    const pearMat = LS.makeToonMat(0x7eb647, { roughness: 0.44 });
-    const stemMat = LS.makeToonMat(0x4e321e);
-    const leafMat = LS.makeToonMat(0x4b8f42);
-    [[-0.07, 0.088, 0.04, appleMat], [0.07, 0.088, 0.05, appleMat], [-0.01, 0.125, -0.03, appleMat]].forEach(ap => {
-      const a = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), ap[3]);
+    const bowl = tintMesh(new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 20), sharedCeramicMat), '#3b8da0');
+    bowl.castShadow = true; bowl.receiveShadow = true; bowlG.add(bowl);
+    const bowlRim = tintMesh(new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.011, 8, 22), sharedCeramicMat), '#e27d5f');
+    bowlRim.rotation.x = Math.PI / 2; bowlRim.position.y = 0.112;
+    bowlRim.castShadow = true; bowlRim.receiveShadow = true; bowlG.add(bowlRim);
+
+    const stemMat = texCache.stemGreenMat || (texCache.stemGreenMat = LS.makeStylizedPBRMat(0x3a703d, { roughness: 0.55 }));
+    const leafMat = texCache.herbLeafMat || (texCache.herbLeafMat = LS.makeToonMat(0x4e964b));
+    [[-0.072, 0.088, 0.040, '#d63638'], [0.072, 0.088, 0.052, '#d63638'], [-0.012, 0.128, -0.028, '#c92a2a']].forEach(ap => {
+      const a = tintMesh(new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), sharedCeramicMat), ap[3]);
       a.scale.set(1.04, 0.94, 1.04);
+      a.castShadow = true; a.receiveShadow = true;
       a.position.set(ap[0], ap[1], ap[2]); bowlG.add(a);
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 5), stemMat);
       st.position.set(ap[0], ap[1] + 0.056, ap[2]); bowlG.add(st);
     });
-    [[0.08, 0.085, -0.055], [-0.085, 0.085, -0.055]].forEach(or => {
-      const o = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), orangeMat);
+    [[0.082, 0.085, -0.056], [-0.086, 0.085, -0.056]].forEach(or => {
+      const o = tintMesh(new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), sharedCeramicMat), '#f08c2b');
+      o.castShadow = true; o.receiveShadow = true;
       o.position.set(or[0], or[1], or[2]); bowlG.add(o);
     });
+    const lemon = tintMesh(new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), sharedCeramicMat), '#f6cc3d');
+    lemon.scale.set(1.32, 0.88, 0.92); lemon.castShadow = true; lemon.receiveShadow = true;
+    lemon.position.set(-0.07, 0.125, -0.01); lemon.rotation.y = 0.5; bowlG.add(lemon);
     // Sculpted Green Pear
-    const pearB = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), pearMat);
+    const pearB = tintMesh(new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), sharedCeramicMat), '#7eb647');
+    pearB.castShadow = true; pearB.receiveShadow = true;
     pearB.position.set(0.01, 0.088, 0.075); bowlG.add(pearB);
-    const pearT = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.068, 10), pearMat);
+    const pearT = tintMesh(new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.068, 10), sharedCeramicMat), '#7eb647');
+    pearT.castShadow = true; pearT.receiveShadow = true;
     pearT.position.set(0.01, 0.145, 0.075); bowlG.add(pearT);
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 5), leafMat);
     leaf.scale.set(1.4, 0.32, 0.65); leaf.position.set(0.032, 0.175, 0.075); leaf.rotation.z = 0.4; bowlG.add(leaf);
     g.add(bowlG);
 
-    // Beveled Warm-Oak Cutting Board beside the Fruit Bowl!
+    // 6. Beveled Warm-Oak Cutting Board & Bread Loaf Accent beside the Fruit Bowl
     const board = createRoundedBox(0.46, 0.028, 0.32, 0.035, 0.008, M.oakLight);
     board.position.set(0.46, h + 0.018, -0.04); board.rotation.y = -0.08; g.add(board);
 
     return g;
   };
 
-  // 8.7 STAINLESS COUNTERTOP MICROWAVE w/ Dark Glass Door, Digital Clock & Keypad!
+  // 8.7 BRUSHED SILVER COUNTERTOP MICROWAVE w/ Dark Glass Door, Turntable, Digital Clock & Contact Shadow!
   F.buildMicrowave = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
     const w = 0.56, h = 0.34, d = 0.38;
 
+    // Subtle countertop contact shadow
+    g.add(makeContactShadow(w + 0.12, d + 0.10, 0.002, false));
+
     const body = createRoundedBox(w, h, d, 0.024, 0.012, M.steel);
     body.position.set(0, h * 0.5 + 0.012, 0); g.add(body);
+    [-0.08, 0.02].forEach(vz => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.008, 0.022), M.darkMetal);
+      vent.position.set(-0.04, h + 0.013, vz); g.add(vent);
+    });
     [[-0.22, -0.13], [0.22, -0.13], [-0.22, 0.13], [0.22, 0.13]].forEach(fp => {
       const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.016, 8), M.darkMetal);
       ft.position.set(fp[0], 0.008, fp[1]); g.add(ft);
     });
-    // Left Dark Glass Door + Vertical Chrome Handle
+    // Left Dark Glass Door + Interior Turntable Ring + Vertical Chrome Handle
     const door = createRoundedBox(0.37, 0.27, 0.022, 0.014, 0.005, M.darkMetal);
     door.position.set(-0.075, h * 0.5 + 0.012, d * 0.5 + 0.005); g.add(door);
+    const turntable = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.008, 14), M.chrome);
+    turntable.position.set(-0.085, h * 0.5 - 0.055, d * 0.5 + 0.010); g.add(turntable);
     const win = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.010), M.glassDark);
     win.position.set(-0.085, h * 0.5 + 0.012, d * 0.5 + 0.015); g.add(win);
     const handle = createCurvedBarHandle(0.20, 0.034, 0.009, false, M.chrome);
@@ -1850,7 +1987,7 @@
   F.buildCopperToaster = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
-    const copperMat = LS.makeToonMat(0xd47f56, { roughness: 0.28, metalness: 0.62 });
+    const copperMat = texCache.copperMat || (texCache.copperMat = LS.makeToonMat(0xcc633f, { roughness: 0.28, metalness: 0.62 }));
 
     // Rounded retro metallic copper body on 4 tiny dark feet
     const body = createRoundedBox(0.28, 0.18, 0.18, 0.055, 0.026, copperMat);
@@ -1877,12 +2014,15 @@
     return g;
   };
 
-  // 8.11 GLASS COUNTERTOP BLENDER w/ Tapered Steel Base, Speed Dial & Flared Glass Pitcher!
+  // 8.11 BRUSHED SILVER COUNTERTOP BLENDER w/ Tapered Motor Base, Speed Dial, Preset Buttons, Glass Pitcher & Contact Shadow!
   F.buildBlender = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
 
-    // Dark rubber foot ring + tapered brushed-steel motor base
+    // Countertop contact shadow
+    g.add(makeContactShadow(0.28, 0.28, 0.002, true));
+
+    // Dark rubber foot ring + brushed-silver tapered motor base + chrome trim ring
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.088, 0.020, 16), M.darkMetal);
     foot.position.y = 0.010; g.add(foot);
     const basePts = [
@@ -1894,11 +2034,18 @@
     ];
     const base = new THREE.Mesh(new THREE.LatheGeometry(basePts, 18), M.steel);
     base.castShadow = true; g.add(base);
-    // Front rotary chrome speed dial
+    const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.004, 6, 16), M.chrome);
+    collarRim.rotation.x = Math.PI / 2; collarRim.position.y = 0.151; g.add(collarRim);
+
+    // Front rotary chrome speed dial + 3 tactile preset push buttons
     const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.020, 12), M.chrome);
     dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.082, 0.080); g.add(dial);
     const dialRing = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0035, 6, 14), M.darkMetal);
     dialRing.position.set(0, 0.082, 0.080); g.add(dialRing);
+    [-0.028, 0, 0.028].forEach(bx => {
+      const pBtn = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.010, 0.008), M.chrome);
+      pBtn.position.set(bx, 0.044, 0.082); g.add(pBtn);
+    });
 
     // Blade collar + metallic interior cross-blades
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.024, 16), M.darkMetal);
@@ -2231,6 +2378,7 @@
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), texCache[key]);
     m.rotation.x = -Math.PI / 2;
     m.position.y = yPos !== undefined ? yPos : 0.004;
+    m.userData = { isContactShadow: true };
     return m;
   }
 

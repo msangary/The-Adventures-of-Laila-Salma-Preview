@@ -1377,7 +1377,8 @@ window.LailaSalma = window.LailaSalma || {};
       const mat = obj.material;
       if (!mat || Array.isArray(mat)) return;
       const leafSpecies = (mat.userData && mat.userData.ghibliLeafSpecies) || null;
-      if (mat.transparent || (mat.userData && mat.userData.hasCustomShader)) return;
+      const isShadow = !!(obj.userData && obj.userData.isContactShadow);
+      if ((mat.transparent && !isShadow) || (mat.userData && mat.userData.hasCustomShader)) return;
       if (mat.isShaderMaterial && !leafSpecies) return;
       // Preserve ceiling planes & negative-scale mirrored meshes cleanly
       const geo = obj.geometry;
@@ -1385,7 +1386,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (obj.matrixWorld.determinant() < 0) return;
       if (geo.type === 'PlaneGeometry' && obj.position.y > 4.2 && obj.position.y < 5.0) return;
 
-      const isSolidUntextured = !leafSpecies && !mat.map && !mat.normalMap && !mat.bumpMap && !mat.roughnessMap &&
+      const isSolidUntextured = !leafSpecies && !isShadow && !mat.map && !mat.normalMap && !mat.bumpMap && !mat.roughnessMap &&
         (!mat.emissive || mat.emissive.getHex() === 0) && !mat.alphaTest;
 
       const sig = leafSpecies
@@ -1403,6 +1404,7 @@ window.LailaSalma = window.LailaSalma || {};
           ].join('|')
         : [
             mat.type,
+            mat.transparent ? 'tr1' : 'tr0',
             mat.color ? mat.color.getHexString() : 'none',
             mat.emissive ? mat.emissive.getHexString() : 'none',
             mat.emissiveIntensity !== undefined ? mat.emissiveIntensity.toFixed(2) : '0',
