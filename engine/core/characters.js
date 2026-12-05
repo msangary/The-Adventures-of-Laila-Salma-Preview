@@ -3788,6 +3788,7 @@ window.LailaSalma = window.LailaSalma || {};
       const model = LS.createAnimeCharacter(cfg.char);
       model.root.position.copy(cfg.pos);
       if (cfg.baseRot !== undefined) model.root.rotation.y = cfg.baseRot;
+      const seatedPose = cfg.seatedMode || 'chair_sit';
       if (cfg.seated) {
         model.leftLeg.rotation.x = model.seatPose ? -model.seatPose.thigh : -1.55;
         model.rightLeg.rotation.x = model.seatPose ? -model.seatPose.thigh : -1.55;
@@ -3795,7 +3796,7 @@ window.LailaSalma = window.LailaSalma || {};
         model.rightArm.rotation.x = -0.26;
         model.leftArm.rotation.z = -0.06;
         model.rightArm.rotation.z = 0.06;
-        if (LS.applyArticulatedPose) LS.applyArticulatedPose(model, 0, 'chair_sit', 0);
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(model, 0, seatedPose, 0);
       }
       const bubble = LS.createSpeechBubbleSprite(cfg.name, cfg.line, {
         lines: cfg.lines,
@@ -3819,6 +3820,7 @@ window.LailaSalma = window.LailaSalma || {};
         bubble,
         patrol: cfg.patrol || null,
         seated: Boolean(cfg.seated),
+        seatedMode: cfg.seatedMode || null,
         dir: 1,
         waveOnNear: Boolean(cfg.waveOnNear),
         baseRot: cfg.baseRot || 0
@@ -4161,7 +4163,7 @@ window.LailaSalma = window.LailaSalma || {};
         npc.model.rightArm.rotation.x = -0.28 + Math.sin(elapsed * 1.4 + idx) * 0.06;
         npc.model.leftArm.rotation.z = -0.06;
         npc.model.rightArm.rotation.z = 0.06;
-        LS.applyArticulatedPose(npc.model, 0, 'chair_sit', elapsed + idx);
+        LS.applyArticulatedPose(npc.model, 0, npc.seatedMode || 'chair_sit', elapsed + idx);
         return;
       }
 

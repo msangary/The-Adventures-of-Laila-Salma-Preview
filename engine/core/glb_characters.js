@@ -150,6 +150,32 @@ window.LailaSalma = window.LailaSalma || {};
       return null;
     }
 
+    // Measure rest arm drop & leg proportions in model-root space so both Mom & Dad
+    // drop their arms cleanly beside their hips and place their shoes right on the floor!
+    const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _vC = new THREE.Vector3();
+    let measuredArmAngle = 0.30;
+    if (entries.lArm && entries.lForeArm) {
+      entries.lArm.bone.getWorldPosition(_vA);
+      entries.lForeArm.bone.getWorldPosition(_vB);
+      const dx = Math.abs(_vB.x - _vA.x), dy = Math.max(0.01, _vA.y - _vB.y);
+      measuredArmAngle = Math.atan2(dx, dy);
+    }
+    const autoRelaxArmZ = Math.max(0.08, measuredArmAngle + 0.02);
+
+    let sofaHipDropLocal = -0.15;
+    if (entries.lUpLeg && entries.lLeg) {
+      entries.lUpLeg.bone.getWorldPosition(_vA);
+      entries.lLeg.bone.getWorldPosition(_vB);
+      entries.hips.bone.getWorldPosition(_vC);
+      const modelS = Math.max(0.05, model.scale ? model.scale.y : 1.0);
+      const thighWorld = Math.max(0.20, _vA.y - _vB.y);
+      const shinPlusFootWorld = Math.max(0.28, _vB.y);
+      // Seat cushion top is ~0.49m; keep hip at ~0.535m+ so thighs rest cleanly on top without clipping cushion!
+      const targetHipWorldY = Math.max(0.538, shinPlusFootWorld * 0.99 + thighWorld * 0.28);
+      const hipDropWorld = targetHipWorldY - _vA.y;
+      sofaHipDropLocal = hipDropWorld / modelS;
+    }
+
     const _axis = new THREE.Vector3();
     const _qStep = new THREE.Quaternion();
     const _qTotal = new THREE.Quaternion();
@@ -198,36 +224,58 @@ window.LailaSalma = window.LailaSalma || {};
         const alpha = firstFrame ? 1.0 : Math.min(1, safeDt * 12.5);
         firstFrame = false;
 
-        const isSitChair = stateName === 'chair_sit' || stateName === 'sit';
+        const isSitSofa = stateName === 'sofa_sit';
+        const isSitChair = !isSitSofa && (stateName === 'chair_sit' || stateName === 'sit');
         const isSitFloor = stateName === 'floor_sit';
         const isJump = stateName === 'jump';
         const isWave = stateName === 'wave';
         const isBike = stateName === 'bike_pedal';
-        const isMoving = !isSitChair && !isSitFloor && !isJump && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
+        const isMoving = !isSitSofa && !isSitChair && !isSitFloor && !isJump && (speed > 0.16 || stateName === 'walk' || stateName === 'run');
         const isRun = isMoving && (stateName === 'run' || (stateName !== 'walk' && speed > 6.4));
 
-        // Natural relaxed arm drop from Tripo/Mixamo 38° A-Pose down toward sides
-        const RELAX_ARM_Z = 0.50; // LeftArm uses -RELAX_ARM_Z, RightArm uses +RELAX_ARM_Z
+        // Natural relaxed arm drop calibrated from each GLB's rest A-Pose angle
+        const RELAX_ARM_Z = autoRelaxArmZ;
 
         // Reset hip height subtly by default
         let hipDropY = 0;
         let hipSwayX = 0;
 
-        if (isSitChair) {
-          hipDropY = -0.15;
-          poseBone('hips', 0.04, 0, 0, alpha);
-          poseBone('spine', -0.04, 0, 0, alpha);
-          poseBone('spine1', 0.02 + Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
-          poseBone('spine2', Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
-          poseBone('head', 0.03, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.03, alpha);
-          poseBone('lUpLeg', -1.18, 0.06, 0.04, alpha);
-          poseBone('rUpLeg', -1.18, -0.06, -0.04, alpha);
+        if (isSitSofa) {
+          const breath = Math.sin(t * 1.7);
+          hipDropY = sofaHipDropLocal;
+          poseBone('hips', -0.04, 0, 0, alpha);
+          poseBone('spine', -0.05, 0, 0, alpha);
+          poseBone('spine1', -0.04 + breath * 0.012, 0, 0, alpha);
+          poseBone('spine2', -0.03 + breath * 0.012, 0, 0, alpha);
+          poseBone('neck', 0.05, 0, 0, alpha);
+          poseBone('head', 0.08, Math.sin(t * 0.55) * 0.09, Math.sin(t * 0.75) * 0.025, alpha);
+          poseBone('lUpLeg', -1.26, 0.03, -0.01, alpha);
+          poseBone('rUpLeg', -1.26, -0.03, 0.01, alpha);
           poseBone('lLeg', 1.22, 0, 0, alpha);
           poseBone('rLeg', 1.22, 0, 0, alpha);
-          poseBone('lArm', -0.34, 0, -RELAX_ARM_Z - 0.05, alpha);
-          poseBone('rArm', -0.34, 0, RELAX_ARM_Z + 0.05, alpha);
-          poseBone('lForeArm', -0.58, 0.28, -0.22, alpha);
-          poseBone('rForeArm', -0.58, -0.28, 0.22, alpha);
+          poseBone('lFoot', 0.06, 0, 0, alpha);
+          poseBone('rFoot', 0.06, 0, 0, alpha);
+          poseBone('lShoulder', 0, 0, -0.03, alpha);
+          poseBone('rShoulder', 0, 0, 0.03, alpha);
+          poseBone('lArm', -0.18, 0.08, -RELAX_ARM_Z, alpha);
+          poseBone('rArm', -0.18, -0.08, RELAX_ARM_Z, alpha);
+          poseBone('lForeArm', -0.68, 0.30, -0.22, alpha);
+          poseBone('rForeArm', -0.68, -0.30, 0.22, alpha);
+        } else if (isSitChair) {
+          hipDropY = sofaHipDropLocal;
+          poseBone('hips', 0.02, 0, 0, alpha);
+          poseBone('spine', -0.04, 0, 0, alpha);
+          poseBone('spine1', 0.01 + Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
+          poseBone('spine2', Math.sin(t * 1.9) * 0.015, 0, 0, alpha);
+          poseBone('head', 0.03, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.03, alpha);
+          poseBone('lUpLeg', -1.36, 0.04, 0.01, alpha);
+          poseBone('rUpLeg', -1.36, -0.04, -0.01, alpha);
+          poseBone('lLeg', 1.32, 0, 0, alpha);
+          poseBone('rLeg', 1.32, 0, 0, alpha);
+          poseBone('lArm', -0.18, 0, -RELAX_ARM_Z, alpha);
+          poseBone('rArm', -0.18, 0, RELAX_ARM_Z, alpha);
+          poseBone('lForeArm', -0.62, 0.24, -0.14, alpha);
+          poseBone('rForeArm', -0.62, -0.24, 0.14, alpha);
         } else if (isSitFloor) {
           hipDropY = -0.34;
           poseBone('hips', -0.06, 0, 0, alpha);
@@ -645,13 +693,16 @@ window.LailaSalma = window.LailaSalma || {};
           idleElapsed = 0;
           idleVariantIdx = 0;
         }
-        const clip = clipMap[normalized];
+        const clip = (normalized === 'sofa_sit' && humanoidAnimator) ? null : clipMap[normalized];
         if (clip) {
           if (normalized === 'idle' && !stateChanged && activeAction && idleVariants.includes(activeAction.getClip())) {
             return;
           }
           const ts = normalized === 'jump' ? 1.65 : 1.0;
           fadeToClip(clip, normalized === 'jump' ? 0.10 : 0.20, ts);
+        } else if (humanoidAnimator && activeAction) {
+          actions.forEach(act => { act.stopFading(); act.stop(); act.setEffectiveWeight(0.0); });
+          activeAction = null;
         } else if (!humanoidAnimator && clipMap.idle) {
           fadeToClip(clipMap.idle, 0.20, 1.0);
         }
