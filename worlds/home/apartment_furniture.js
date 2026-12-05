@@ -2301,65 +2301,501 @@
     return g;
   };
 
-  // 9.3 SCULPTED GREY L-SHAPED SECTIONAL SOFA w/ Mustard, Teal & Orange Pillows + Knit Throw (Sheets 4 & 5!)
-  // Preserves exact NW Living Room footprint & 0.44m seat height for Mom & 3D Dad!
+  // --------------------------------------------------------------------------
+  // LIVING ROOM L-SECTIONAL PROCEDURAL TEXTURES & SCULPTED CUSHION HELPERS
+  // --------------------------------------------------------------------------
+  function getGreyLinenFabricTextures() {
+    if (texCache.greyLinenPack) return texCache.greyLinenPack;
+    const size = 512;
+
+    // 1. Color Map: Painterly warm-grey tonal wash + woven cross-hatch linen grain
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#74716c';
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle organic watercolor tonal variation across the upholstery
+    const washes = [
+      [110, 120, 180, 'rgba(136,131,123,0.22)'],
+      [390, 160, 200, 'rgba(96,95,94,0.20)'],
+      [250, 380, 220, 'rgba(142,136,127,0.18)'],
+      [80,  420, 160, 'rgba(90,92,98,0.16)'],
+      [420, 410, 175, 'rgba(128,124,118,0.20)']
+    ];
+    washes.forEach(w => {
+      const grad = ctx.createRadialGradient(w[0], w[1], 10, w[0], w[1], w[2]);
+      grad.addColorStop(0, w[3]);
+      grad.addColorStop(1, 'rgba(116,113,108,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    });
+
+    // Crisp woven warp & weft cross-hatch thread grain + bump/roughness heightfield
+    const bCanvas = document.createElement('canvas');
+    bCanvas.width = size; bCanvas.height = size;
+    const bCtx = bCanvas.getContext('2d');
+    bCtx.fillStyle = 'rgb(128,128,128)';
+    bCtx.fillRect(0, 0, size, size);
+
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = size; rCanvas.height = size;
+    const rCtx = rCanvas.getContext('2d');
+    rCtx.fillStyle = 'rgb(228,228,228)';
+    rCtx.fillRect(0, 0, size, size);
+
+    const step = 4;
+    for (let y = 0; y < size; y += step) {
+      const rowJitter = Math.sin(y * 0.37) * 0.5 + Math.cos(y * 0.13) * 0.5;
+      // Horizontal weft thread highlight/shadow
+      ctx.fillStyle = (y / step) % 2 === 0
+        ? `rgba(246, 240, 232, ${(0.08 + 0.03 * rowJitter).toFixed(3)})`
+        : `rgba(42, 40, 38, ${(0.09 - 0.02 * rowJitter).toFixed(3)})`;
+      ctx.fillRect(0, y, size, 2);
+
+      bCtx.fillStyle = (y / step) % 2 === 0 ? 'rgba(218,218,218,0.45)' : 'rgba(84,84,84,0.45)';
+      bCtx.fillRect(0, y, size, 2);
+      rCtx.fillStyle = (y / step) % 2 === 0 ? 'rgba(208,208,208,0.55)' : 'rgba(244,244,244,0.55)';
+      rCtx.fillRect(0, y, size, 2);
+    }
+
+    for (let x = 0; x < size; x += step) {
+      const colJitter = Math.cos(x * 0.41) * 0.5 + Math.sin(x * 0.17) * 0.5;
+      ctx.fillStyle = (x / step) % 2 === 0
+        ? `rgba(250, 244, 236, ${(0.075 + 0.025 * colJitter).toFixed(3)})`
+        : `rgba(38, 37, 36, ${(0.085 - 0.02 * colJitter).toFixed(3)})`;
+      ctx.fillRect(x, 0, 2, size);
+
+      bCtx.fillStyle = (x / step) % 2 === 0 ? 'rgba(226,226,226,0.42)' : 'rgba(78,78,78,0.42)';
+      bCtx.fillRect(x, 0, 2, size);
+    }
+
+    // Subtle interlaced basket-weave knots for organic hand-loomed texture
+    for (let y = 0; y < size; y += step * 2) {
+      for (let x = 0; x < size; x += step * 2) {
+        const checker = ((x + y) / (step * 2)) % 2 === 0;
+        const slub = Math.sin(x * 0.19 + y * 0.23);
+        ctx.fillStyle = checker
+          ? `rgba(255,250,242,${(0.06 + 0.03 * slub).toFixed(3)})`
+          : `rgba(48,45,42,${(0.06 - 0.02 * slub).toFixed(3)})`;
+        ctx.fillRect(x, y, step, step);
+        bCtx.fillStyle = checker ? 'rgba(242,242,242,0.34)' : 'rgba(74,74,74,0.34)';
+        bCtx.fillRect(x, y, step, step);
+      }
+    }
+
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.encoding = THREE.sRGBEncoding;
+    map.anisotropy = LS.maxAnisotropy || 8;
+
+    const bumpMap = new THREE.CanvasTexture(bCanvas);
+    bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.encoding = THREE.LinearEncoding;
+    bumpMap.anisotropy = LS.maxAnisotropy || 4;
+
+    const roughnessMap = new THREE.CanvasTexture(rCanvas);
+    roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.encoding = THREE.LinearEncoding;
+    roughnessMap.anisotropy = LS.maxAnisotropy || 4;
+
+    texCache.greyLinenPack = { map, bumpMap, roughnessMap };
+    return texCache.greyLinenPack;
+  }
+
+  function getAccentPillowTex(baseHex, accentHex, stripeMode) {
+    const key = 'accentPil_' + baseHex + '_' + accentHex + '_' + (stripeMode ? '1' : '0');
+    if (texCache[key]) return texCache[key];
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, size, size);
+
+    // Painterly radial highlight for soft Studio Ghibli fabric bloom
+    const grad = ctx.createRadialGradient(size * 0.5, size * 0.46, 12, size * 0.5, size * 0.5, size * 0.55);
+    grad.addColorStop(0, 'rgba(255,250,238,0.22)');
+    grad.addColorStop(1, 'rgba(34,26,22,0.16)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Fine hand-woven slub cross-hatch
+    for (let i = 0; i < size; i += 4) {
+      ctx.fillStyle = (i / 4) % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(30,24,20,0.06)';
+      ctx.fillRect(0, i, size, 2);
+      ctx.fillRect(i, 0, 2, size);
+    }
+
+    if (stripeMode) {
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(0, size * 0.42, size, 12);
+      ctx.fillRect(0, size * 0.54, size, 8);
+      ctx.globalAlpha = 1.0;
+    }
+
+    // Subtle stitched border seam
+    ctx.strokeStyle = 'rgba(42,32,26,0.28)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.strokeRect(10, 10, size - 20, size - 20);
+    ctx.setLineDash([]);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = LS.maxAnisotropy || 4;
+    texCache[key] = tex;
+    return tex;
+  }
+
+  function getWaffleThrowTex() {
+    if (texCache.waffleThrow) return texCache.waffleThrow;
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#efe3cf';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 12) {
+      for (let x = 0; x < size; x += 12) {
+        ctx.fillStyle = 'rgba(182,162,136,0.34)';
+        ctx.fillRect(x + 2, y + 2, 7, 7);
+        ctx.fillStyle = 'rgba(255,252,245,0.42)';
+        ctx.fillRect(x, y, 2, 12);
+        ctx.fillRect(x, y, 12, 2);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = LS.maxAnisotropy || 4;
+    texCache.waffleThrow = tex;
+    return tex;
+  }
+
+  function getCouchContactShadowTex() {
+    if (texCache.couchContactShadow) return texCache.couchContactShadow;
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    // Multi-pass soft rounded AO (works cleanly across Chrome, Firefox, & Safari without ctx.filter)
+    function drawSoftBar(cx, cy, halfW, halfH, steps, maxAlpha) {
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const pad = (1 - t) * 26;
+        const a = (maxAlpha / steps) * (0.65 + 0.7 * t);
+        ctx.fillStyle = `rgba(18, 13, 10, ${a.toFixed(3)})`;
+        const x = cx - halfW - pad, y = cy - halfH - pad;
+        const w = (halfW + pad) * 2, h = (halfH + pad) * 2;
+        const r = Math.min(28, w * 0.4, h * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // L-footprint mapped into [0..512] -> world x: [-11.55..-5.45] (6.10m), z: [-5.95..-1.40] (4.55m)
+    drawSoftBar(255, 84, 224, 52, 8, 0.56);   // North main frame AO
+    drawSoftBar(68, 298, 40, 174, 8, 0.56);   // West chaise AO
+
+    // Deeper contact pools directly around the 9 tapered wooden leg footprints
+    const legUVs = [
+      [0.06, 0.06], [0.35, 0.06], [0.66, 0.06], [0.94, 0.06],
+      [0.94, 0.25], [0.50, 0.25],
+      [0.06, 0.60], [0.06, 0.93], [0.19, 0.93]
+    ];
+    legUVs.forEach(lp => {
+      const px = lp[0] * size, py = lp[1] * size;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, 28);
+      g.addColorStop(0, 'rgba(10,7,5,0.68)');
+      g.addColorStop(1, 'rgba(10,7,5,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, 28, 0, Math.PI * 2); ctx.fill();
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    texCache.couchContactShadow = tex;
+    return tex;
+  }
+
+  function applyBoxUVs(geo, tileMeters) {
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    if (!pos || !norm) return geo;
+    const tile = tileMeters || 0.55;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const ax = Math.abs(norm.getX(i)), ay = Math.abs(norm.getY(i)), az = Math.abs(norm.getZ(i));
+      let u = 0, v = 0;
+      if (ay >= ax && ay >= az) {
+        u = x / tile; v = z / tile;
+      } else if (ax >= ay && ax >= az) {
+        u = z / tile; v = y / tile;
+      } else {
+        u = x / tile; v = y / tile;
+      }
+      uvs[i * 2] = u + 0.5;
+      uvs[i * 2 + 1] = v + 0.5;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    return geo;
+  }
+
+  function createFabricRoundedBox(w, h, d, radius, bevel, mat, tileMeters, loftTop) {
+    const b = Math.min(bevel || 0.022, w * 0.2, h * 0.25, d * 0.2);
+    const shape = makeRoundedShape(Math.max(0.01, w - b * 2), Math.max(0.01, h - b * 2), radius || 0.05);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.005, d - b * 2),
+      bevelEnabled: true,
+      bevelThickness: b,
+      bevelSize: b,
+      bevelSegments: 4,
+      curveSegments: 8
+    });
+    geo.center();
+    if (loftTop && loftTop > 0) {
+      const pos = geo.attributes.position;
+      const hw = Math.max(0.01, w * 0.5), hd = Math.max(0.01, d * 0.5), hh = Math.max(0.01, h * 0.5);
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+        if (py > 0) {
+          const nx = Math.min(1, Math.abs(px) / hw), nz = Math.min(1, Math.abs(pz) / hd);
+          const puff = Math.cos(nx * Math.PI * 0.48) * Math.cos(nz * Math.PI * 0.48);
+          const weight = Math.max(0, py / hh);
+          pos.setY(i, py + Math.max(0, puff) * loftTop * weight);
+        }
+      }
+      geo.computeVertexNormals();
+    }
+    applyBoxUVs(geo, tileMeters || 0.55);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function createAngledPlushBackCushion(w, h, d, mat, seed, tileMeters) {
+    const geo = new THREE.BoxGeometry(w, h, d, 12, 10, 6);
+    const pos = geo.attributes.position;
+    const hw = w * 0.5, hh = h * 0.5;
+    const s = seed || 1.0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const nx = x / hw, ny = y / hh;
+      const edgeSoft = Math.cos(nx * Math.PI * 0.44) * Math.cos(ny * Math.PI * 0.44);
+      const lumbar = 1.0 + 0.16 * Math.max(0, -ny + 0.25);
+      const tuft = Math.cos(nx * Math.PI) * 0.008;
+      const organic = Math.sin(nx * 2.7 + s) * Math.cos(ny * 2.2 + s) * 0.009;
+      const zOut = z * (0.42 + 0.72 * Math.max(0, edgeSoft) * lumbar) - tuft + organic;
+      const cornerRound = 1.0 - 0.08 * Math.pow(Math.abs(nx * ny), 2);
+      pos.setXYZ(i, x * cornerRound, y * cornerRound, zOut);
+    }
+    geo.computeVertexNormals();
+    applyBoxUVs(geo, tileMeters || 0.55);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function createUprightThrowPillow(w, h, d, mat, seed) {
+    const geo = new THREE.BoxGeometry(w, h, d, 10, 10, 6);
+    const pos = geo.attributes.position;
+    const hw = w * 0.5, hh = h * 0.5;
+    const s = seed || 1.0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const nx = x / hw, ny = y / hh;
+      const puff = Math.cos(nx * Math.PI * 0.46) * Math.cos(ny * Math.PI * 0.46);
+      const pinch = 0.22 + 0.88 * Math.max(0, puff);
+      const crease = Math.sin(nx * 3.1 + s) * Math.cos(ny * 2.7 + s) * 0.009;
+      const cornerFlare = 1.0 + 0.07 * Math.abs(nx * ny);
+      pos.setXYZ(i, x * cornerFlare, y * cornerFlare, z * pinch + crease);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // 9.3 SCULPTED GREY L-SHAPED SECTIONAL SOFA w/ Woven Linen Texture, Plush Pillows,
+  //     Exposed Tapered Oak Base & Contact Shadow (Studio Ghibli 3D Upgrade!)
+  //     Preserves exact NW Living Room footprint & 0.49m cushion top for Mom & 3D Dad!
   F.buildSculptedGreySectional = function () {
     const g = new THREE.Group();
     const M = makeKitchenOakMats();
-    const greyBase = LS.makeToonMat(0x4c5157, { roughness: 0.88 });
-    const greyCush = LS.makeToonMat(0x636972, { roughness: 0.86 });
-    const pilMustard = LS.makeToonMat(0xdca03c, { roughness: 0.86 });
-    const pilTeal = LS.makeToonMat(0x4b878c, { roughness: 0.86 });
-    const pilOrange = LS.makeToonMat(0xd67449, { roughness: 0.86 });
-    const throwCream = LS.makeToonMat(0xf0e4d2, { roughness: 0.90 });
+    const fab = getGreyLinenFabricTextures();
 
-    // Short Tapered Oak Legs under both L-sections
-    [[-11.1, -5.68], [-8.5, -5.68], [-5.85, -5.68], [-5.85, -4.78], [-11.1, -1.75], [-10.35, -1.75]].forEach(lp => {
-      const leg = createTaperedLeg(0.12, 0.032, 0.022, M.oakWarm);
-      leg.position.set(lp[0], 0.06, lp[1]); g.add(leg);
+    const greyBase = LS.makeToonMat(0xd6d3ce, {
+      map: fab.map,
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.018,
+      roughnessMap: fab.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.02,
+      rimLight: true,
+      rimStrength: 0.10
+    });
+    const greyCush = LS.makeToonMat(0xf0ede8, {
+      map: fab.map,
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.022,
+      roughnessMap: fab.roughnessMap,
+      roughness: 0.90,
+      metalness: 0.02,
+      rimLight: true,
+      rimStrength: 0.14
     });
 
-    // North Main Section (x -11.35..-5.65, z -5.25, facing +Z)
-    const nBase = createRoundedBox(5.60, 0.24, 1.08, 0.05, 0.02, greyBase);
-    nBase.position.set(-8.50, 0.23, -5.25); g.add(nBase);
-    const nBack = createRoundedBox(5.60, 0.72, 0.24, 0.06, 0.02, greyBase);
-    nBack.position.set(-8.50, 0.56, -5.72); g.add(nBack);
-    [-10.45, -9.15, -7.85, -6.55].forEach((cx, idx) => {
-      const seat = createRoundedBox(1.24, 0.16, 0.92, 0.055, 0.022, greyCush);
-      seat.position.set(cx, 0.41, -5.18); g.add(seat);
-      const bk = createSculptedPillow(1.22, 0.54, 0.25, greyCush, idx + 0.5);
-      bk.position.set(cx, 0.71, -5.52); bk.rotation.x = 0.10; g.add(bk);
+    const pilMustard = LS.makeToonMat(0xffffff, {
+      map: getAccentPillowTex('#dca03c', '#f5dfa2', true),
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.88
     });
-    const rArm = createRoundedBox(0.24, 0.52, 1.12, 0.055, 0.02, greyBase);
-    rArm.position.set(-5.76, 0.42, -5.25); g.add(rArm);
-
-    // West L-Chaise Return Section (x -10.82, z -4.7..-1.55, facing +X)
-    const wBase = createRoundedBox(1.10, 0.24, 3.20, 0.05, 0.02, greyBase);
-    wBase.position.set(-10.82, 0.23, -3.15); g.add(wBase);
-    const wBack = createRoundedBox(0.24, 0.72, 3.20, 0.06, 0.02, greyBase);
-    wBack.position.set(-11.28, 0.56, -3.15); g.add(wBack);
-    [-3.95, -2.65].forEach((cz, idx) => {
-      const seat = createRoundedBox(0.92, 0.16, 1.24, 0.055, 0.022, greyCush);
-      seat.position.set(-10.74, 0.41, cz); g.add(seat);
-      const bk = createSculptedPillow(0.25, 0.54, 1.22, greyCush, idx + 3.2);
-      bk.position.set(-11.06, 0.71, cz); bk.rotation.z = -0.10; g.add(bk);
+    const pilTeal = LS.makeToonMat(0xffffff, {
+      map: getAccentPillowTex('#4b878c', '#98c9c8', false),
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.88
     });
-    const fArm = createRoundedBox(1.12, 0.52, 0.24, 0.055, 0.02, greyBase);
-    fArm.position.set(-10.82, 0.42, -1.62); g.add(fArm);
+    const pilOrange = LS.makeToonMat(0xffffff, {
+      map: getAccentPillowTex('#d67449', '#f3b794', true),
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.88
+    });
+    const pilBlue = LS.makeToonMat(0xffffff, {
+      map: getAccentPillowTex('#6f849c', '#cad6e2', false),
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.88
+    });
+    const pilCream = LS.makeToonMat(0xffffff, {
+      map: getAccentPillowTex('#ebe0cd', '#bfa989', true),
+      bumpMap: fab.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.90
+    });
+    const throwCream = LS.makeToonMat(0xffffff, {
+      map: getWaffleThrowTex(),
+      bumpMap: getWaffleThrowTex(),
+      bumpScale: 0.016,
+      roughness: 0.92
+    });
 
-    // Cozy Sculpted Mustard, Teal & Terracotta-Orange Accent Pillows!
+    // 1. Grounding Dark Contact-Shadow Plane directly under the L-shaped couch footprint
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.10, 4.55),
+      new THREE.MeshBasicMaterial({
+        map: getCouchContactShadowTex(),
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.set(-8.50, 0.004, -3.675);
+    g.add(shadowPlane);
+
+    // 2. Nine Tapered Mid-Century Warm-Oak Legs (with gentle outward splay)
     [
-      [-10.62, 0.72, -5.28, pilMustard, 0.48, 1.1],
-      [-6.08,  0.72, -5.26, pilTeal,   -0.42, 2.3],
-      [-10.72, 0.72, -2.02, pilOrange,  0.35, 3.4]
-    ].forEach(p => {
-      const pil = createSculptedPillow(0.38, 0.36, 0.16, p[3], p[5]);
-      pil.position.set(p[0], p[1], p[2]); pil.rotation.y = p[4]; g.add(pil);
+      [-11.20, -5.68, -0.06, -0.06], [-9.40, -5.68, 0, -0.06],
+      [-7.55,  -5.68, 0, -0.06],     [-5.82, -5.68, 0.06, -0.06],
+      [-5.82,  -4.80, 0.06, 0.06],   [-8.50, -4.80, 0, 0.06],
+      [-11.20, -3.20, -0.06, 0],     [-11.20, -1.72, -0.06, 0.06],
+      [-10.36, -1.72, 0.06, 0.06]
+    ].forEach(lp => {
+      const leg = createTaperedLeg(0.13, 0.034, 0.020, M.oakWarm);
+      leg.position.set(lp[0], 0.062, lp[1]);
+      leg.rotation.z = -lp[2];
+      leg.rotation.x = lp[3];
+      g.add(leg);
     });
 
-    // Draped Cream Knit Throw Blanket over the West Chaise Return!
-    const throwDrape = createDrapedBlanket(0.76, 0.72, 0.03, 0.16, 0.14, throwCream, { segX: 12, segZ: 12, waveAmp: 0.015, seed: 2.2 });
-    throwDrape.position.set(-10.72, 0.48, -2.62);
+    // 3. Exposed Warm-Oak Perimeter Apron Rails (separates tapered legs from woven upholstery)
+    const nApron = createFabricRoundedBox(5.66, 0.046, 1.04, 0.03, 0.010, M.oakWarm, 0.70, 0);
+    nApron.position.set(-8.50, 0.144, -5.25); g.add(nApron);
+    const wApron = createFabricRoundedBox(1.06, 0.044, 3.16, 0.03, 0.010, M.oakWarm, 0.70, 0);
+    wApron.position.set(-10.82, 0.142, -3.14); g.add(wApron);
+
+    // 4. North Main Base & Backrest Frame (x -11.35..-5.65, z -5.25, facing +Z)
+    const nBase = createFabricRoundedBox(5.66, 0.21, 1.08, 0.055, 0.024, greyBase, 0.55, 0);
+    nBase.position.set(-8.50, 0.26, -5.25); g.add(nBase);
+    const nBack = createFabricRoundedBox(5.72, 0.72, 0.24, 0.065, 0.028, greyBase, 0.55, 0);
+    nBack.position.set(-8.50, 0.56, -5.72); g.add(nBack);
+
+    // 4 Plush Lofted Seat Cushions + 4 Angled Back Cushions along North Main Section
+    [-10.45, -9.15, -7.85, -6.55].forEach((cx, idx) => {
+      const seat = createFabricRoundedBox(1.24, 0.155, 0.92, 0.065, 0.030, greyCush, 0.52, 0.016);
+      seat.position.set(cx, 0.415, -5.18); g.add(seat);
+      const bk = createAngledPlushBackCushion(1.22, 0.54, 0.25, greyCush, idx + 0.5, 0.52);
+      bk.position.set(cx, 0.69, -5.50); bk.rotation.x = -0.11; g.add(bk);
+    });
+
+    // East Armrest Frame + Plush Pillow-Top Bolster Cap
+    const rArm = createFabricRoundedBox(0.24, 0.45, 1.10, 0.055, 0.024, greyBase, 0.55, 0);
+    rArm.position.set(-5.76, 0.39, -5.25); g.add(rArm);
+    const rArmCap = createFabricRoundedBox(0.28, 0.10, 1.12, 0.045, 0.024, greyCush, 0.50, 0.014);
+    rArmCap.position.set(-5.76, 0.610, -5.25); g.add(rArmCap);
+
+    // 5. West L-Chaise Return Section (x -10.82, z -4.72..-1.56, facing +X, zero corner z-fighting)
+    const wBase = createFabricRoundedBox(1.10, 0.208, 3.16, 0.055, 0.024, greyBase, 0.55, 0);
+    wBase.position.set(-10.82, 0.259, -3.14); g.add(wBase);
+    const wBack = createFabricRoundedBox(0.24, 0.716, 3.18, 0.065, 0.028, greyBase, 0.55, 0);
+    wBack.position.set(-11.28, 0.558, -3.14); g.add(wBack);
+
+    // 2 Plush Lofted Chaise Seat Cushions + 2 Angled Chaise Back Cushions (snug into NW corner)
+    [-4.02, -2.68].forEach((cz, idx) => {
+      const seat = createFabricRoundedBox(0.92, 0.155, 1.28, 0.065, 0.030, greyCush, 0.52, 0.016);
+      seat.position.set(-10.74, 0.415, cz); g.add(seat);
+      const bk = createAngledPlushBackCushion(1.26, 0.54, 0.25, greyCush, idx + 3.2, 0.52);
+      bk.position.set(-11.04, 0.69, cz);
+      bk.rotation.order = 'YXZ';
+      bk.rotation.y = Math.PI / 2;
+      bk.rotation.x = -0.11;
+      g.add(bk);
+    });
+
+    // South Chaise Armrest Frame + Plush Pillow-Top Bolster Cap
+    const fArm = createFabricRoundedBox(1.10, 0.45, 0.24, 0.055, 0.024, greyBase, 0.55, 0);
+    fArm.position.set(-10.82, 0.39, -1.62); g.add(fArm);
+    const fArmCap = createFabricRoundedBox(1.12, 0.10, 0.28, 0.045, 0.024, greyCush, 0.50, 0.014);
+    fArmCap.position.set(-10.82, 0.610, -1.62); g.add(fArmCap);
+
+    // 6. Five Sculpted Accent Throw Pillows nestled smoothly onto cushions & backrests
+    [
+      [-10.64, 0.645, -5.24, pilMustard, 0.52,  1.1, 0.40, 0.37, 0.16, -0.14],
+      [-6.06,  0.645, -5.25, pilTeal,   -0.46,  2.3, 0.40, 0.37, 0.16, -0.14],
+      [-6.38,  0.615, -5.32, pilCream,  -0.18,  4.1, 0.32, 0.29, 0.14, -0.16],
+      [-10.70, 0.640, -1.86, pilOrange,  0.26,  3.4, 0.39, 0.36, 0.16,  0.18],
+      [-10.84, 0.630, -3.76, pilBlue,    1.45,  5.2, 0.36, 0.33, 0.15, -0.14]
+    ].forEach(p => {
+      const pil = createUprightThrowPillow(p[6], p[7], p[8], p[3], p[5]);
+      pil.position.set(p[0], p[1], p[2]);
+      pil.rotation.order = 'YXZ';
+      pil.rotation.y = p[4];
+      pil.rotation.x = p[9];
+      g.add(pil);
+    });
+
+    // 7. Draped Cream Waffle-Knit Throw Blanket flowing smoothly over the West Chaise front edge
+    //    (rotation.y = PI/2 -> local Z maps to +X across the 0.92m wide cushion so footDrop drapes cleanly over x=-10.28!)
+    const throwDrape = createDrapedBlanket(0.84, 0.92, 0.026, 0.03, 0.22, throwCream, { segX: 14, segZ: 16, waveAmp: 0.008, seed: 2.2 });
+    throwDrape.position.set(-10.74, 0.495, -2.68);
     throwDrape.rotation.y = Math.PI / 2;
     g.add(throwDrape);
 
