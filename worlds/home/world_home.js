@@ -2754,14 +2754,20 @@ window.LailaSalma = window.LailaSalma || {};
     // Arch Floor Lamp, Vinyl Turntable Stand, Boho Rug w/ Sleeping Ginger Cat,
     // Potted Monstera, Family Portrait Gallery, & Sculpted Upright Walnut Piano!
     // -----------------------------------------------------------------------
-    const livingRug = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 4.2),
-      LS.makeSurfaceMat(LS.createWovenRugTexture('#6e6259', '#4d433c', '#a89684'))
-    );
-    livingRug.rotation.x = -Math.PI / 2;
-    livingRug.position.set(-7.6, 0.014, -1.8);
-    livingRug.receiveShadow = true;
-    worldGroup.add(livingRug);
+    if (AF && AF.buildBalconyKilimRug) {
+      const livingRug = AF.buildBalconyKilimRug('terracotta', 5.0, 3.5);
+      livingRug.position.set(-7.6, 0, -1.8);
+      worldGroup.add(livingRug);
+    } else {
+      const livingRug = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.2, 4.2),
+        LS.makeSurfaceMat(LS.createWovenRugTexture('#6e6259', '#4d433c', '#a89684'))
+      );
+      livingRug.rotation.x = -Math.PI / 2;
+      livingRug.position.set(-7.6, 0.014, -1.8);
+      livingRug.receiveShadow = true;
+      worldGroup.add(livingRug);
+    }
 
     if (AF && AF.buildSculptedGreySectional) {
       worldGroup.add(AF.buildSculptedGreySectional());
@@ -2880,7 +2886,6 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 3. OPEN-SKY SOUTH-WEST BALCONY (x -12.0..-6.2, z +3.2..+6.8)
-    // Two Fringed Anatolian Kilim Carpets (Terracotta & Sage-Green),
     // Open sliding glass doors, 2 Sculpted Wooden Mid-Century Armchairs,
     // Round Oak Bistro Table, Potted Monstera & Variegated Snake Plant!
     // -----------------------------------------------------------------------
@@ -2893,18 +2898,8 @@ window.LailaSalma = window.LailaSalma || {};
       gPane.position.set(gx, 1.46, 3.24); worldGroup.add(gPane);
     });
 
-    if (AF && AF.buildBalconyKilimRug) {
-      const terraRug = AF.buildBalconyKilimRug('terracotta', 2.30, 1.72);
-      terraRug.position.set(-10.48, 0, 5.15);
-      worldGroup.add(terraRug);
-
-      const sageRug = AF.buildBalconyKilimRug('sage', 2.30, 1.72);
-      sageRug.position.set(-7.72, 0, 5.15);
-      worldGroup.add(sageRug);
-    }
-
     if (AF && AF.buildWoodenArmchair) {
-      [[-10.45, 5.15, 0.56, 0xe7d8c2], [-7.75, 5.15, -0.56, 0xd8c3a5]].forEach(ch => {
+      [[-10.15, 5.15, 0.62, 0xe7d8c2], [-8.05, 5.15, -0.62, 0xd8c3a5]].forEach(ch => {
         const arm = AF.buildWoodenArmchair(ch[3]);
         arm.position.set(ch[0], 0, ch[1]);
         arm.rotation.y = ch[2];
@@ -2920,9 +2915,9 @@ window.LailaSalma = window.LailaSalma || {};
     W.colliders.push({ type: 'circle', x: -9.10, z: 5.25, r: 0.40 });
     if (AF && AF.buildSculptedHouseplant) {
       const bMon = AF.buildSculptedHouseplant('monstera');
-      bMon.position.set(-11.40, 0, 6.05); worldGroup.add(bMon);
+      bMon.position.set(-11.35, 0, 5.75); worldGroup.add(bMon);
       const bSnk = AF.buildSculptedHouseplant('snake');
-      bSnk.position.set(-6.80, 0, 6.05); worldGroup.add(bSnk);
+      bSnk.position.set(-6.85, 0, 5.75); worldGroup.add(bSnk);
     }
 
     // -----------------------------------------------------------------------
@@ -2931,11 +2926,18 @@ window.LailaSalma = window.LailaSalma || {};
     // opposite the Turquoise-Teal 3-Seat Sofa (z = 5.35), ONE Enchanted Bookshelf
     // w/ Pothos, Glass Coffee Table, Snake Plant & Sunny Window!
     // -----------------------------------------------------------------------
-    const tvRug = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 3.8),
-      LS.makeSurfaceMat(LS.createWovenRugTexture('#8c7f73', '#665b52', '#baa998'))
-    );
-    tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.6, 0.014, 5.35); worldGroup.add(tvRug);
+    if (AF && AF.buildBalconyKilimRug) {
+      const tvRug = AF.buildBalconyKilimRug('sage', 4.2, 3.4);
+      tvRug.position.set(-2.6, 0, 5.35);
+      tvRug.rotation.y = Math.PI / 2;
+      worldGroup.add(tvRug);
+    } else {
+      const tvRug = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 3.8),
+        LS.makeSurfaceMat(LS.createWovenRugTexture('#8c7f73', '#665b52', '#baa998'))
+      );
+      tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.6, 0.014, 5.35); worldGroup.add(tvRug);
+    }
 
     if (AF && AF.buildMidCenturyMediaConsole) {
       const tvStand = AF.buildMidCenturyMediaConsole();
