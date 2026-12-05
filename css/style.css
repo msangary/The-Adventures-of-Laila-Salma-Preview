@@ -587,6 +587,11 @@ html, body {
   color: #fff;
   border-color: #b85d19;
 }
+.bike-btn.active {
+  background: #0d9488;
+  color: #fff;
+  border-color: #0f766e;
+}
 .action-btn:active { transform: scale(0.95); }
 
 /* Modals */

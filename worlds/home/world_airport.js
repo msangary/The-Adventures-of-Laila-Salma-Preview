@@ -514,17 +514,10 @@ window.LailaSalma = window.LailaSalma || {};
       }
     });
 
-    // 7. Parked Gray Nissan Qashqai waiting at Departures Curb to drive Home or anywhere local!
-    if (LS.createNissanQashqai) {
-      const suv = LS.createNissanQashqai();
-      suv.position.set(-5.6, 0.04, 12.2);
-      suv.rotation.y = Math.PI * 0.5;
-      worldGroup.add(suv);
-      addCol(-5.6, 12.2, 2.3, 1.15);
-    }
+    // 7. Departures Curb Exit back to Sunnyside Home Town
     W.zones.push({
-      id: 'home_qashqai',
-      label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙',
+      id: 'exit_interior',
+      label: 'Step Back Outside to Home Town 🚪✨',
       pos: new THREE.Vector3(-4.2, 0, 10.2),
       radius: 3.1
     });
@@ -615,7 +608,7 @@ window.LailaSalma = window.LailaSalma || {};
         lines: [
           'Hi {leader}! Are you flying to Marrakech or the African Safari today? 🦁🕌',
           'I just flew back from Morocco — the mint tea and orange trees were dreamy, {leader}! 🍊🫖',
-          'Don\'t forget the gray Qashqai is parked right outside whenever you head home, {leader}! 🚙'
+          'You can head right back outside to Home Town anytime from the departures curb, {leader}! 🚪'
         ],
         pos: new THREE.Vector3(2.5, 0.08, 4.6),
         baseRot: Math.PI * 0.5,
@@ -628,7 +621,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (z < -1.5) return 'Gate A1 — International Departures ✈️';
       if (x < -5.5 && z < 6.5) return 'Baggage Claim Carousel 🧳';
       if (x > 5.5 && z < 6.5) return 'Skyview Travelers Lounge ☕';
-      if (z >= 7.5) return 'Departures Curb & Gray Qashqai 🚙';
+      if (z >= 7.5) return 'Departures Curb & Terminal Exit ✈️';
       return 'Sunnyside International Airport ✈️';
     };
 
@@ -671,7 +664,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#334155';
       ctx.fillText('BAGGAGE', toX(-10.5), toY(1.2));
       ctx.fillText('LOUNGE', toX(10.5), toY(1.2));
-      ctx.fillText('🚙 QASHQAI', toX(-4.5), toY(10.2));
+      ctx.fillText('🚪 EXIT', toX(-4.5), toY(10.2));
     };
 
     return W;

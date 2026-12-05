@@ -204,80 +204,126 @@ window.LailaSalma = window.LailaSalma || {};
     return g;
   }
 
-  // Hero Family SUV: Metallic Gray Nissan Qashqai Crossover! (used at Home Gate & Destinations)
-  LS.createNissanQashqai = function () {
+  // Helper: Procedural Spoked Wheel Texture + Ghibli Home Bicycle Builder (used by Laila & Salma in Home Town)
+  let _wheelSpokeTex = null;
+  function getWheelSpokeTex() {
+    if (_wheelSpokeTex) return _wheelSpokeTex;
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(64, 64);
+      ctx.lineTo(64 + Math.cos(a) * 55, 64 + Math.sin(a) * 55);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#475569';
+    ctx.beginPath(); ctx.arc(64, 64, 8, 0, Math.PI * 2); ctx.fill();
+    _wheelSpokeTex = new THREE.CanvasTexture(c);
+    _wheelSpokeTex.encoding = THREE.sRGBEncoding;
+    return _wheelSpokeTex;
+  }
+
+  function mergePartsSimple(parts) {
+    const nonIdx = parts.map(p => {
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx || 0, p.ry || 0, p.rz || 0));
+      m.compose(new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), q, new THREE.Vector3(p.sx || 1, p.sy || 1, p.sz || 1));
+      g.applyMatrix4(m);
+      return g;
+    });
+    let totalVerts = 0;
+    nonIdx.forEach(g => { totalVerts += g.attributes.position.count; });
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    const uv = new Float32Array(totalVerts * 2);
+    let vOff = 0;
+    nonIdx.forEach(g => {
+      const pAttr = g.attributes.position;
+      const nAttr = g.attributes.normal;
+      const uAttr = g.attributes.uv;
+      pos.set(pAttr.array, vOff * 3);
+      if (nAttr) norm.set(nAttr.array, vOff * 3);
+      if (uAttr) uv.set(uAttr.array, vOff * 2);
+      vOff += pAttr.count;
+      g.dispose();
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return out;
+  }
+
+  LS.createHomeBike = function (frameHex, bikeScale) {
+    const s = bikeScale || 0.96;
     const g = new THREE.Group();
-    const grayBody = LS.makeToonMat(0x747d88);
-    const darkTrim = LS.makeToonMat(0x2b3038);
-    const silverChrome = LS.makeToonMat(0xdce2ea);
-    const glassMat = LS.makeToonMat(0x3a4f66);
-    const tireMat = LS.makeToonMat(0x1f2329);
-    const ledMat = LS.makeEmissiveMat(0xf5fbff, 0xd8f3ff, 0.85);
-    const tailMat = LS.makeEmissiveMat(0xe63946, 0xff4d5a, 0.65);
+    const inner = new THREE.Group();
+    inner.scale.setScalar(s);
+    g.add(inner);
 
-    // Sculpted SUV lower cladding + sleek metallic gray body + crossover cabin
-    const lowerClad = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.28, 4.32), darkTrim);
-    lowerClad.position.set(0, 0.38, 0); g.add(lowerClad);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.66, 4.28), grayBody);
-    body.position.set(0, 0.80, 0); body.castShadow = true; g.add(body);
-    // Slightly sloped crossover hood & hatchback cabin
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.64, 2.38), grayBody);
-    cabin.position.set(0, 1.38, -0.34); cabin.castShadow = true; g.add(cabin);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.50, 2.42), glassMat);
-    windshield.position.set(0, 1.36, -0.34); g.add(windshield);
-    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.44, 2.02), glassMat);
-    sideGlass.position.set(0, 1.36, -0.34); g.add(sideGlass);
+    const tireMat = LS.makeStylizedPBRMat(0x25282e, { roughness: 0.78 });
+    const frameMat = LS.makeStylizedPBRMat(frameHex || 0xf59e0b, { roughness: 0.42, metalness: 0.25 });
+    const chromeMat = LS.makeStylizedPBRMat(0xdce2ea, { roughness: 0.25, metalness: 0.72 });
+    const warmMat = LS.makeStylizedPBRMat(0x7c4a26, { roughness: 0.65 });
+    const spokeMat = new THREE.MeshBasicMaterial({ map: getWheelSpokeTex(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide });
 
-    // Silver roof rails + rear hatchback spoiler!
-    [-0.66, 0.66].forEach(rx => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 1.95), silverChrome);
-      rail.position.set(rx, 1.74, -0.34); g.add(rail);
+    function makeWheel(wz) {
+      const wg = new THREE.Group();
+      wg.position.set(0, 0.34, wz);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.036, 8, 18), tireMat);
+      tire.rotation.y = Math.PI / 2;
+      tire.castShadow = true;
+      wg.add(tire);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.285, 16), spokeMat);
+      disc.rotation.y = Math.PI / 2;
+      wg.add(disc);
+      inner.add(wg);
+      return wg;
+    }
+
+    const frontWheel = makeWheel(0.52);
+    const rearWheel = makeWheel(-0.52);
+
+    const frameGeo = mergePartsSimple([
+      { geo: new THREE.CylinderGeometry(0.022, 0.022, 0.62, 6), x: 0, y: 0.49, z: 0.14, rx: 1.15 },
+      { geo: new THREE.CylinderGeometry(0.022, 0.022, 0.54, 6), x: 0, y: 0.60, z: -0.15, rx: -0.25 },
+      { geo: new THREE.CylinderGeometry(0.020, 0.020, 0.48, 6), x: 0, y: 0.71, z: 0.08, rx: 1.48 },
+      { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.44, 6), x: 0, y: 0.44, z: -0.35, rx: 1.25 },
+      { geo: new THREE.CylinderGeometry(0.022, 0.022, 0.58, 6), x: 0, y: 0.60, z: 0.46, rx: -0.26 }
+    ]);
+    const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+    frameMesh.castShadow = true;
+    inner.add(frameMesh);
+
+    const chromeGeo = mergePartsSimple([
+      { geo: new THREE.CylinderGeometry(0.016, 0.016, 0.48, 6), x: 0, y: 0.96, z: 0.34, rz: Math.PI / 2 },
+      { geo: new THREE.CylinderGeometry(0.016, 0.016, 0.20, 6), x: 0, y: 0.88, z: 0.38, rx: -0.24 },
+      { geo: new THREE.CylinderGeometry(0.016, 0.016, 0.16, 6), x: 0, y: 0.85, z: -0.20, rx: -0.22 },
+      { geo: new THREE.BoxGeometry(0.18, 0.025, 0.36), x: 0, y: 0.68, z: -0.50 }
+    ]);
+    inner.add(new THREE.Mesh(chromeGeo, chromeMat));
+
+    const warmGeo = mergePartsSimple([
+      { geo: new THREE.SphereGeometry(0.11, 10, 8), x: 0, y: 0.92, z: -0.22, sx: 0.85, sy: 0.38, sz: 1.3 },
+      { geo: new THREE.BoxGeometry(0.30, 0.20, 0.22), x: 0, y: 0.80, z: 0.52 },
+      { geo: new THREE.CylinderGeometry(0.022, 0.022, 0.11, 6), x: -0.21, y: 0.96, z: 0.34, rz: Math.PI / 2 },
+      { geo: new THREE.CylinderGeometry(0.022, 0.022, 0.11, 6), x: 0.21, y: 0.96, z: 0.34, rz: Math.PI / 2 }
+    ]);
+    inner.add(new THREE.Mesh(warmGeo, warmMat));
+
+    g.traverse(o => {
+      o.userData.dynamic = true;
+      o.userData.noBatch = true;
     });
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.09, 0.28), grayBody);
-    spoiler.position.set(0, 1.66, -1.60); g.add(spoiler);
-
-    // Side mirrors
-    [-1.04, 1.04].forEach(mx => {
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.18), grayBody);
-      mir.position.set(mx, 1.16, 0.62); g.add(mir);
-    });
-
-    // Iconic Nissan V-Motion Black & Chrome Front Grille + Swept LED Headlights!
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.36, 0.10), darkTrim);
-    grille.position.set(0, 0.74, 2.14); g.add(grille);
-    [-0.38, 0.38].forEach(vx => {
-      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.12), silverChrome);
-      vBar.position.set(vx * 0.72, 0.74, 2.16);
-      vBar.rotation.z = vx > 0 ? -0.34 : 0.34;
-      g.add(vBar);
-    });
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.05, 12), silverChrome);
-    badge.rotation.x = Math.PI / 2; badge.position.set(0, 0.78, 2.18); g.add(badge);
-
-    [-0.68, 0.68].forEach(hx => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.15, 0.10), ledMat);
-      hl.position.set(hx, 0.84, 2.13); hl.rotation.y = hx > 0 ? -0.18 : 0.18; g.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.16, 0.10), tailMat);
-      tl.position.set(hx, 0.88, -2.13); g.add(tl);
-    });
-
-    // License plates front & back
-    const plateMat = new THREE.MeshBasicMaterial({
-      map: LS.createSignTexture('QASHQAI', { bg: '#ffffff', border: '#1d4ed8', color: '#111827', font: 'bold 34px sans-serif', width: 220, height: 70 })
-    });
-    const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.05), plateMat);
-    fPlate.position.set(0, 0.44, 2.18); g.add(fPlate);
-    const bPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.05), plateMat);
-    bPlate.position.set(0, 0.56, -2.18); g.add(bPlate);
-
-    // 4 SUV Wheels with silver alloy hubs
-    [[-0.96, 1.34], [0.96, 1.34], [-0.96, -1.34], [0.96, -1.34]].forEach(wp => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 14), tireMat);
-      wheel.rotation.z = Math.PI / 2; wheel.position.set(wp[0], 0.38, wp[1]); wheel.castShadow = true; g.add(wheel);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 10), silverChrome);
-      rim.rotation.z = Math.PI / 2; rim.position.set(wp[0], 0.38, wp[1]); g.add(rim);
-    });
-
+    g.userData = { frontWheel, rearWheel, scale: s, wheelRadius: 0.34 * s, dynamic: true, noBatch: true };
     return g;
   };
 
@@ -529,7 +575,8 @@ window.LailaSalma = window.LailaSalma || {};
       if (LS.buildOpenHubDistricts) {
         LS.buildOpenHubDistricts(worldGroup, W, {
           addCollider, addCircleCol, addObbCol, makeWarmWindowMat,
-          createParkBench, createStreetLamp, createFlowerPlanter, createDetailedWindow, createPottedTree
+          createParkBench, createStreetLamp, createFlowerPlanter, createDetailedWindow, createPottedTree,
+          createSchoolMiniBus
         });
       }
 
@@ -552,6 +599,7 @@ window.LailaSalma = window.LailaSalma || {};
           if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.8) return false; // Town Square
           if (Math.hypot(x - 42.5, z - 17.5) < 12.8) return false; // East Lagoon
           if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC
+          if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false; // Schoolyard
           if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo
           if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade
           if (Math.abs(x - 2) < 18 && z > 22 && z < 45) return false; // Galleria
@@ -799,32 +847,17 @@ window.LailaSalma = window.LailaSalma || {};
         addObbCol(b[0], b[1], b[2], 1.12, 0.36);
       });
 
-      // Gray Nissan Qashqai parked along the SE outer shoulder of the Circular Ring Road!
-      const qc = D ? D.qashqaiCar : { x: 11.8, z: 20.8, rotY: -0.48 };
-      const qashqai = LS.createNissanQashqai();
-      qashqai.position.set(qc.x, 0, qc.z);
-      qashqai.rotation.y = qc.rotY;
-      worldGroup.add(qashqai);
-      addObbCol(qc.x, qc.z, qc.rotY, 1.35, 2.35);
-
-      const qSign = new THREE.Mesh(
-        new THREE.BoxGeometry(2.35, 0.72, 0.14),
-        new THREE.MeshBasicMaterial({
-          map: LS.createSignTexture('🚙 FAMILY QASHQAI', {
-            bg: '#eef2f6', border: '#4b5563', color: '#1f2937', font: 'bold 26px sans-serif', width: 320, height: 100
-          })
-        })
-      );
-      qSign.position.set(qc.x + 2.2, 1.55, qc.z + 1.0);
-      qSign.rotation.y = qc.rotY + 0.35;
-      worldGroup.add(qSign);
-
-      W.zones.push({
-        id: 'home_qashqai',
-        label: 'Drive the Gray Nissan Qashqai 🚙✨',
-        pos: new THREE.Vector3(qc.x - 2.1, 0, qc.z + 1.6),
-        radius: 3.6
-      });
+      // Toggleable Home Town Bicycles for Laila & Salma (activated via BIKE HUD button inside home_neighborhood)
+      if (LS.createHomeBike) {
+        const bikeL = LS.createHomeBike(0xf59e0b, 0.96);
+        const bikeS = LS.createHomeBike(0x14b8a6, 0.78);
+        bikeL.visible = false;
+        bikeS.visible = false;
+        worldGroup.add(bikeL);
+        worldGroup.add(bikeS);
+        W.homeBikes = { laila: bikeL, salma: bikeS };
+        W.homeBikeList = [bikeL, bikeS];
+      }
     });
 
     // -----------------------------------------------------------------------
@@ -937,13 +970,26 @@ window.LailaSalma = window.LailaSalma || {};
           line: 'Welcome home to Home Community, {leader}! The circular boulevard is open! 🛡️☀️',
           lines: [
             'Welcome home to Home Community, {leader}! The circular boulevard is open! 🛡️☀️',
-            'Off for a drive in the gray Qashqai or walking down to the Corniche, {leader}? 🚙✨',
+            'Off for a bike ride around the roundabout or a stroll to the Corniche, {leader}? 🚲✨',
             'Everything is sunny and peaceful across town today, {leader}! 🌳💛'
           ],
           pos: new THREE.Vector3(4.8, 0, 13.8),
           baseRot: -Math.PI * 0.65,
           waveOnNear: true,
           char: { scale: 0.98, skinColor: 0xcf9b78, hairColor: 0x1f1b1a, topColor: 0x3b5998, bottomColor: 0x1e293b, pants: true, hatType: 'cap', hatColor: 0x1e3a8a }
+        },
+        {
+          name: 'Ms. Nadia (Sunny Oaks School)',
+          line: 'Good morning, {leader}! Ready for a fun quiz at Sunny Oaks School? 🏫✨',
+          lines: [
+            'Good morning, {leader}! Ready for a fun quiz at Sunny Oaks School? 🏫✨',
+            'You and {companion} can ride your bikes right up our leafy school lane, {leader}! 🚲📚',
+            'Step up to the front doors whenever you want to earn stars on the Honor Roll! ⭐'
+          ],
+          pos: new THREE.Vector3(-67.2, 0, -4.4),
+          baseRot: 1.45,
+          waveOnNear: true,
+          char: { scale: 0.92, skinColor: 0xe6b595, hairColor: 0x2c1d16, topColor: 0x2563eb, bottomColor: 0x1e293b, longHair: true }
         },
         {
           name: 'Auntie Farah',
@@ -1197,6 +1243,7 @@ window.LailaSalma = window.LailaSalma || {};
     W.getZoneLabel = function (x, z) {
       if (z < -58) return 'International Airport & Northern Overpass ✈️🛣️';
       if (x < -28 && z < -16) return 'NGSC Sports Club 🎾🏊‍♀️';
+      if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 15.5) return 'Sunny Oaks School 🏫📚';
       if (x > 34 && z < -18) return 'Cosmo City Arcade & Prize Shop 🕹️🎀';
       if (Math.hypot(x + 1.0, z + 41.5) < 17.0) return 'Town Square Fountain & Monorail Station ⛲🚝';
       if (x < -28 && z >= -16 && z < 30) return 'West Dining Promenade & Library 🍲🥟🍨';
@@ -1220,6 +1267,7 @@ window.LailaSalma = window.LailaSalma || {};
         d.position.set(Math.cos(d.userData.angle) * r, y, Math.sin(d.userData.angle) * r);
       });
       if (W.swingPivot) W.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * 0.24;
+      if (W.schoolFlag) W.schoolFlag.rotation.y = Math.sin(elapsed * 3.8) * 0.18;
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
@@ -1337,6 +1385,7 @@ window.LailaSalma = window.LailaSalma || {};
         ctx.restore();
       }
       if (dd.ngsc) drawRotBox(dd.ngsc.x, dd.ngsc.z, dd.ngsc.rotY, 16, 9, '#0284c7');
+      if (dd.sunnyOaksSchool) drawRotBox(dd.sunnyOaksSchool.x, dd.sunnyOaksSchool.z, dd.sunnyOaksSchool.rotY, 8.5, 7.5, '#d97706');
       if (dd.cosmoCity) drawRotBox(dd.cosmoCity.x, dd.cosmoCity.z, dd.cosmoCity.rotY, 9, 6, '#a855f7');
       if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
       if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
@@ -1346,6 +1395,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillText('HOME', toX(0), toY(0));
       ctx.fillText('AIRPORT', toX(-60), toY(-72));
       ctx.fillText('NGSC', toX(-50), toY(-31));
+      ctx.fillText('SCHOOL', toX(-73), toY(-5));
       ctx.fillText('COSMO', toX(54), toY(-36));
       ctx.fillText('GALLERIA', toX(2), toY(34));
     };

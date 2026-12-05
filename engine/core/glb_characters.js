@@ -403,8 +403,8 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('lForeArm', -0.55, 0, 0, alpha);
           poseBone('rForeArm', -0.55, 0, 0, alpha);
         } else if (isBike) {
-          walkPhase += safeDt * 8.5;
-          const p = Math.sin(walkPhase);
+          if (speed > 0.25) walkPhase += safeDt * Math.min(14.0, 5.0 + speed * 0.72);
+          const p = speed > 0.25 ? Math.sin(walkPhase) : 0;
           hipDropY = -0.10;
           poseBone('hips', 0.14, 0, 0, alpha);
           poseBone('spine', 0.12, 0, 0, alpha);
@@ -413,10 +413,12 @@ window.LailaSalma = window.LailaSalma || {};
           poseBone('rUpLeg', -0.95 - p * 0.42, 0, -0.08, alpha);
           poseBone('lLeg', 0.95 - p * 0.42, 0, 0, alpha);
           poseBone('rLeg', 0.95 + p * 0.42, 0, 0, alpha);
-          poseBone('lArm', -0.78, 0, -0.35, alpha);
-          poseBone('rArm', -0.78, 0, 0.35, alpha);
-          poseBone('lForeArm', -0.32, 0, 0, alpha);
-          poseBone('rForeArm', -0.32, 0, 0, alpha);
+          poseBone('lShoulder', 0, 0, -0.05, alpha);
+          poseBone('rShoulder', 0, 0, 0.05, alpha);
+          poseBone('lArm', -0.88, 0.14, -RELAX_ARM_Z * 0.94, alpha);
+          poseBone('rArm', -0.88, -0.14, RELAX_ARM_Z * 0.94, alpha);
+          poseBone('lForeArm', -0.34, 0, 0, alpha);
+          poseBone('rForeArm', -0.34, 0, 0, alpha);
         } else if (isMoving) {
           // Match footstep cadence directly to world speed so shoes grip the ground (zero roller-skating!)
           const effSpeed = speed > 0.25 ? speed : (isRun ? 6.2 : 2.8);

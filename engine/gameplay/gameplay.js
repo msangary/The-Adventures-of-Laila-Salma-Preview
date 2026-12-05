@@ -485,7 +485,7 @@ window.LailaSalma = window.LailaSalma || {};
       const allPresentDayFlights = [
         { id: 'safari', emoji: '🦁', title: 'African Safari & Wildlife Zoo (Serengeti)', gate: 'Gate A1 • Open', desc: 'Ride a zebra-striped Safari Jeep, feed tall giraffes & elephants, ride the Hot Air Balloon & find 5 playful lion cubs!' },
         { id: 'marrakech', emoji: '🏮', title: 'Marrakech Lantern Bazaar (Morocco)', gate: 'Gate A2 • Open', desc: 'Craft glowing stained-glass lanterns, sip high-poured Riad mint tea, decorate your rooftop suite & meet Fennec Foxes!' },
-        { id: 'home_neighborhood', emoji: '🏡', title: 'Home Community (Egypt)', gate: 'Gate H0 • Home', desc: 'Fly straight back home to your Apartment, Gedo Mahmoud & Nana Omaima\'s House, and the Gray Nissan Qashqai!' },
+        { id: 'home_neighborhood', emoji: '🏡', title: 'Home Community (Egypt)', gate: 'Gate H0 • Home', desc: 'Fly straight back home to your Apartment, Gedo Mahmoud & Nana Omaima\'s House, and Sunny Oaks School!' },
         { id: 'tokyo', emoji: '🇯🇵', title: 'Japan (Tokyo & Kyoto)', gate: 'Gate J1 • Open', desc: 'Fly to Sakura-cho Tokyo and ride the Shinkansen Bullet Train straight to Kyoto\'s Shrine & Bamboo Grove!' }
       ];
 
@@ -1622,7 +1622,7 @@ window.LailaSalma = window.LailaSalma || {};
       'drink-modal', 'mochi-modal', 'clubhouse-modal', 'ryokan-modal', 'shrine-modal',
       'safari-guide-modal', 'safari-campfire-modal', 'safari-tent-modal',
       'kitchen-modal', 'piano-modal', 'tv-game-modal', 'home-restaurant-modal', 'globe-modal', 'quest-modal',
-      'qashqai-modal', 'eatery-modal', 'yiwan-modal', 'cosmo-arcade-modal', 'mai-lasagna-modal', 'board-game-modal',
+      'eatery-modal', 'yiwan-modal', 'cosmo-arcade-modal', 'mai-lasagna-modal', 'board-game-modal',
       'ngsc-game-modal', 'wave1-game-modal', 'bookshelf-modal'
     ].forEach(id => {
       const el = document.getElementById(id);
@@ -2493,41 +2493,6 @@ window.LailaSalma = window.LailaSalma || {};
 
     renderRiadDecor();
     modal.classList.remove('hidden');
-  };
-
-  // =========================================================================
-  // GRAY NISSAN QASHQAI & 5 REAL-LIFE DESTINATIONS CONTROLLERS!
-  // =========================================================================
-  LS.openQashqaiModal = function () {
-    LS.runtime.modalOpen = true;
-    const leader = LS.getLeaderName ? LS.getLeaderName() : 'Laila';
-    const qGreet = document.getElementById('qashqai-greeting');
-    if (qGreet) qGreet.textContent = 'Hop into the family gray Nissan Qashqai, ' + leader + '! Pick a destination to drive to:';
-    const list = document.getElementById('qashqai-dest-list');
-    if (list) {
-      list.innerHTML = '';
-      const destIds = ['dest_airport', 'dest_eatery', 'dest_yiwan', 'dest_cosmo_city', 'dest_grandparents', 'dest_mai_mostafa', 'dest_ngsc'];
-      if (LS.state.currentWorld !== 'home_neighborhood') {
-        destIds.unshift('home_neighborhood');
-      }
-      destIds.forEach(wid => {
-        const w = LS.WORLDS[wid];
-        if (!w) return;
-        const isHere = LS.state.currentWorld === wid;
-        const row = document.createElement('div');
-        row.className = 'ramen-item' + (wid === 'dest_airport' || wid === 'dest_mai_mostafa' || wid === 'dest_ngsc' ? ' featured' : '');
-        row.innerHTML = '<div><strong>' + w.emoji + ' ' + w.title + '</strong><div class="ramen-desc">' + w.subtitle + '</div></div>';
-        const btn = document.createElement('button');
-        btn.className = isHere ? 'btn-secondary' : 'btn-primary';
-        btn.textContent = isHere ? 'Parked Here ✓' : (wid === 'home_neighborhood' ? 'Drive Home 🏡' : 'Drive 🚙');
-        btn.disabled = isHere;
-        btn.onclick = () => { if (LS.driveQashqaiTo) LS.driveQashqaiTo(wid); };
-        row.appendChild(btn);
-        list.appendChild(row);
-      });
-    }
-    const m = document.getElementById('qashqai-modal');
-    if (m) m.classList.remove('hidden');
   };
 
   LS.openEateryModal = function () {

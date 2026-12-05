@@ -27,6 +27,7 @@ window.LailaSalma = window.LailaSalma || {};
     const createPlanter = helpers.createFlowerPlanter;
     const createDetailedWin = helpers.createDetailedWindow;
     const createPotted = helpers.createPottedTree;
+    const createSchoolMiniBus = helpers.createSchoolMiniBus;
 
     function toWorld(bx, bz, rotY, lx, lz) {
       const c = Math.cos(rotY || 0), s = Math.sin(rotY || 0);
@@ -771,6 +772,120 @@ window.LailaSalma = window.LailaSalma || {};
     })();
 
     // -----------------------------------------------------------------------
+    // 7B. WEST: SUNNY OAKS SCHOOL CAMPUS, CLOCK TOWER & SCHOOL MINI-BUS
+    // -----------------------------------------------------------------------
+    (function buildSunnyOaksSchool() {
+      const sc = D.sunnyOaksSchool;
+      if (!sc) return;
+      const g = new THREE.Group();
+      g.position.set(sc.x, 0, sc.z);
+      g.rotation.y = sc.rotY || 0;
+
+      // Paved sandstone schoolyard apron & front courtyard pad
+      const yard = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.08, 15.0), sidewalkMat);
+      yard.position.set(0, 0.04, 0.4); yard.receiveShadow = true; g.add(yard);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.05, 15.4), curbMat);
+      trim.position.set(0, 0.025, 0.4); trim.receiveShadow = true; g.add(trim);
+
+      // Two-story warm cream stucco & sandstone school building
+      const body = new THREE.Mesh(new THREE.BoxGeometry(13.2, 5.4, 6.8), creamStucco);
+      body.position.set(0, 2.7, -2.4); body.castShadow = true; body.receiveShadow = true; g.add(body);
+      const baseBand = new THREE.Mesh(new THREE.BoxGeometry(13.45, 0.95, 7.05), sandstoneMat);
+      baseBand.position.set(0, 0.48, -2.4); g.add(baseBand);
+      const roofEave = new THREE.Mesh(new THREE.BoxGeometry(13.9, 0.24, 7.5), warmTrim);
+      roofEave.position.set(0, 5.45, -2.4); g.add(roofEave);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 2.2, 4), roofTerraMat);
+      roof.scale.set(1.22, 1.0, 0.72);
+      roof.position.set(0, 6.6, -2.4); roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
+
+      // Central Clock & Bell Cupola Tower
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, 2.6), sandstoneMat);
+      tower.position.set(0, 7.6, -2.4); tower.castShadow = true; g.add(tower);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.65, 4), roofSlateMat);
+      spire.position.set(0, 9.35, -2.4); spire.rotation.y = Math.PI / 4; spire.castShadow = true; g.add(spire);
+      const clockFace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.62, 0.62, 0.14, 16),
+        LS.makeToonMat(0xfffdf5)
+      );
+      clockFace.rotation.x = Math.PI / 2;
+      clockFace.position.set(0, 7.75, -1.06);
+      g.add(clockFace);
+      const clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.07, 6, 16), LS.makeToonMat(0xd4a359));
+      clockRim.position.set(0, 7.75, -1.0); g.add(clockRim);
+
+      // Front Portico Porch, Columns, Double Wood Doors & School Banner Sign
+      const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.2), roofTerraMat);
+      porchRoof.position.set(0, 3.25, 1.85); porchRoof.castShadow = true; g.add(porchRoof);
+      [-1.75, 1.75].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.15, 8), warmTrim);
+        col.position.set(px, 1.6, 2.65); col.castShadow = true; g.add(col);
+      });
+      const step = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 2.1), curbMat);
+      step.position.set(0, 0.11, 1.9); g.add(step);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.45, 0.16), darkWoodMat);
+      door.position.set(0, 1.32, 1.04); g.add(door);
+
+      const schoolSign = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 1.05, 0.18),
+        makeSign('🏫 SUNNY OAKS SCHOOL', '#fff9eb', '#d97706', '#78350f', 520, 96, 'bold 30px sans-serif')
+      );
+      schoolSign.position.set(0, 4.35, 1.12); g.add(schoolSign);
+
+      // Two floors of crisp framed classroom windows + flower planters
+      [-4.6, -2.8, 2.8, 4.6].forEach(wx => {
+        const w1 = createDetailedWin(1.25, 1.35, solidGlassMat, darkWoodMat, 0x3b82f6);
+        w1.position.set(wx, 1.75, 1.04); g.add(w1);
+        const w2 = createDetailedWin(1.25, 1.25, solidGlassMat, darkWoodMat, 0x3b82f6);
+        w2.position.set(wx, 3.95, 1.04); g.add(w2);
+      });
+      [-3.4, 3.4].forEach(fx => {
+        const pl = createPlanter(1.75, 0.72, [0xff7aa2, 0xfbbf24, 0x34d399]);
+        pl.position.set(fx, 0.08, 1.85); g.add(pl);
+      });
+
+      // Colorful Schoolyard Hopscotch / Play Court & Courtyard Benches
+      const playPad = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.03, 3.2), LS.makeToonMat(0xfde68a));
+      playPad.position.set(4.8, 0.095, 4.5); g.add(playPad);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), silverMat);
+      pole.position.set(6.8, 2.6, 3.0); g.add(pole);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 0.05), LS.makeToonMat(0x2563eb));
+      flag.position.set(7.45, 4.75, 3.0); g.add(flag);
+      W.schoolFlag = flag;
+
+      [[-4.2, 4.6, 0.3], [2.6, 6.0, -0.4]].forEach(b => {
+        const bn = createBench();
+        bn.position.set(b[0], 0.08, b[1]); bn.rotation.y = b[2]; g.add(bn);
+        const bw = toWorld(sc.x, sc.z, sc.rotY, b[0], b[1]);
+        addObbCol(bw.x, bw.z, (sc.rotY || 0) + b[2], 1.12, 0.36);
+      });
+
+      // Yellow School Mini-Bus parked neatly at the school curb
+      if (createSchoolMiniBus) {
+        const bus = createSchoolMiniBus();
+        bus.position.set(-5.8, 0.08, 5.8);
+        bus.rotation.y = Math.PI * 0.5;
+        g.add(bus);
+        const busW = toWorld(sc.x, sc.z, sc.rotY, -5.8, 5.8);
+        addObbCol(busW.x, busW.z, (sc.rotY || 0) + Math.PI * 0.5, 1.35, 3.2);
+      }
+
+      worldGroup.add(g);
+
+      const bCenter = toWorld(sc.x, sc.z, sc.rotY, 0, -2.4);
+      addObbCol(bCenter.x, bCenter.z, sc.rotY || 0, 6.7, 3.6);
+      const poleW = toWorld(sc.x, sc.z, sc.rotY, 6.8, 3.0);
+      addCircleCol(poleW.x, poleW.z, 0.45);
+
+      const doorW = toWorld(sc.x, sc.z, sc.rotY, 0, 3.8);
+      W.zones.push({
+        id: 'home_school',
+        label: "Visit Sunny Oaks School — Ms. Nadia's Quiz 🏫✨",
+        pos: new THREE.Vector3(doorW.x, 0, doorW.z),
+        radius: 3.8
+      });
+    })();
+
+    // -----------------------------------------------------------------------
     // 8. CENTER-SOUTH: NEIGHBORHOOD BAKERY & CAFE KIOSKS (Flanking Home)
     // -----------------------------------------------------------------------
     (function buildBakeryKiosks() {
@@ -1148,6 +1263,7 @@ window.LailaSalma = window.LailaSalma || {};
         if (z < -62 && x < -25) return false; // keep airport apron/runway clear
         if (Math.abs(x - D.galleria.x) < 16.5 && Math.abs(z - D.galleria.z) < 11.5) return false;
         if (Math.abs(x - D.ngsc.x) < 20.0 && Math.abs(z - D.ngsc.z) < 12.0) return false;
+        if (D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false;
         if (Math.abs(x - D.cosmoCity.x) < 13.5 && Math.abs(z - D.cosmoCity.z) < 12.0) return false;
         if (Math.abs(x - D.nanaGedoHouse.x) < 9.5 && Math.abs(z - D.nanaGedoHouse.z) < 8.5) return false;
         if (Math.abs(x - D.bakeryNorth.x) < 4.5 && Math.abs(z - D.bakeryNorth.z) < 4.5) return false;

@@ -108,6 +108,11 @@ window.LailaSalma = window.LailaSalma || {};
           pts: [[-20.0, 5.5], [-34.5, 11.5], [-50.5, 17.5], [-64.5, 25.5], [-59.0, 38.5]]
         },
         {
+          id: 'west_school_lane',
+          width: 5.8,
+          pts: [[-19.5, -4.5], [-36.0, -7.8], [-53.5, -8.2], [-66.0, -5.0]]
+        },
+        {
           id: 'south_galleria_w',
           width: 5.8,
           pts: [[-13.0, 16.5], [-16.5, 27.5], [-15.5, 38.0], [-14.0, 45.5]]
@@ -147,7 +152,6 @@ window.LailaSalma = window.LailaSalma || {};
       homeCourtyard:   { x: 0.0,   z: 0.0,   radius: 13.4 },
       homeApartment:   { x: 0.0,   z: -6.0,  rotY: 0 },
       mochiDoghouse:   { x: -8.6,  z: -1.8,  rotY: 1.15 },
-      qashqaiCar:      { x: 11.8,  z: 20.8,  rotY: -0.48 },
       bakeryNorth:     { x: 20.5,  z: -18.5, rotY: -0.78 },
       bakerySouth:     { x: -20.5, z: 16.5,  rotY: 0.78 },
 
@@ -156,6 +160,7 @@ window.LailaSalma = window.LailaSalma || {};
       quizKiosk:       { x: -10.2, z: -38.8, rotY: 0.56 },
 
       ngsc:            { x: -50.0, z: -31.5, rotY: 0.34 },
+      sunnyOaksSchool: { x: -73.0, z: -6.0,  rotY: 1.45 },
       cosmoCity:       { x: 54.0,  z: -36.5, rotY: -0.34 },
       prizeOutfitShop: { x: 73.5,  z: -29.5, rotY: -0.52 },
 

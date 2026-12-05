@@ -512,7 +512,7 @@ window.LailaSalma = window.LailaSalma || {};
     ]);
 
     W.zones.push({ id: 'eatery_order', label: 'Order at Eatery (Molokhia, Rice & Chicken or Pasta) 🍲🍝', pos: new THREE.Vector3(0, 0, 1.1), radius: 2.8 });
-    W.zones.push({ id: 'home_qashqai', label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Outside to Home Town 🚪✨', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
 
     W.update = (dt, elapsed) => {
       W.potSteams.forEach(st => {
@@ -529,7 +529,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#2d7a36'; ctx.fillRect(toX(-1.5), toY(-2), toX(1.5) - toX(-1.5), toY(0) - toY(-2));
       ctx.fillStyle = '#3d2c1e'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('EATERY', toX(0), toY(-2.5));
-      ctx.fillText('QASHQAI 🚙', toX(0), toY(5.6));
+      ctx.fillText('EXIT 🚪', toX(0), toY(5.6));
     };
     return W;
   }
@@ -728,7 +728,7 @@ window.LailaSalma = window.LailaSalma || {};
     ]);
 
     W.zones.push({ id: 'yiwan_order', label: 'Order at Yiwan (Dumplings, Sweet & Sour, Rice or Combo!) 🥟🍗', pos: new THREE.Vector3(0, 0, 1.2), radius: 2.8 });
-    W.zones.push({ id: 'home_qashqai', label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Outside to Home Town 🚪✨', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
 
     W.update = (dt, elapsed) => {
       W.lanterns.forEach(l => { l.rotation.z = Math.sin(elapsed * 1.4 + l.userData.phase) * 0.06; });
@@ -746,7 +746,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.arc(toX(0), toY(-1), 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#3d2c1e'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('YIWAN', toX(0), toY(-2.5));
-      ctx.fillText('QASHQAI 🚙', toX(0), toY(5.6));
+      ctx.fillText('EXIT 🚪', toX(0), toY(5.6));
     };
     return W;
   }
@@ -960,7 +960,7 @@ window.LailaSalma = window.LailaSalma || {};
     W.zones.push({ id: 'cosmo_meteors', label: 'Play Space Meteor Catcher 🛸⭐', pos: new THREE.Vector3(-5.4, 0, -4.0), radius: 2.3 });
     W.zones.push({ id: 'cosmo_memory', label: 'Play Cosmo Color Memory 🎨✨', pos: new THREE.Vector3(0, 0, -4.0), radius: 2.3 });
     W.zones.push({ id: 'cosmo_claw', label: 'Play Cosmo Claw Grabber 🧸🕹️', pos: new THREE.Vector3(5.4, 0, -4.0), radius: 2.3 });
-    W.zones.push({ id: 'home_qashqai', label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙', pos: new THREE.Vector3(0, 0, 6.6), radius: 2.4 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Outside to Home Town 🚪✨', pos: new THREE.Vector3(0, 0, 6.6), radius: 2.4 });
 
     W.update = (dt, elapsed) => {
       W.neonStars.forEach(o => {
@@ -985,7 +985,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#ec4899'; ctx.fillRect(toX(4.3), toY(-6.8), toX(6.5) - toX(4.3), toY(-4.8) - toY(-6.8));
       ctx.fillStyle = '#fde047'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('COSMO CITY', toX(0), toY(-1));
-      ctx.fillText('QASHQAI 🚙', toX(0), toY(6.4));
+      ctx.fillText('EXIT 🚪', toX(0), toY(6.4));
     };
     return W;
   }
@@ -1218,7 +1218,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     W.zones.push({ id: 'visit_nano_tv', label: 'Watch Soap Opera / News with Nano 📺🎭🗞️', pos: new THREE.Vector3(-2.4, 0, 0.8), radius: 2.8 });
     W.zones.push({ id: 'visit_gedo_tea', label: 'Drink Mint Tea by the Window with Gedo ☕☀️', pos: new THREE.Vector3(4.0, 0, -1.8), radius: 2.8 });
-    W.zones.push({ id: 'home_qashqai', label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Outside to Home Town 🚪✨', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
 
     W.update = (dt, elapsed) => {
       if (W.tvObj) W.tvObj.update(elapsed);
@@ -1237,7 +1237,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#3d2c1e'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('NANO 📺', toX(-3.2), toY(-3.3));
       ctx.fillText('GEDO ☕☀️', toX(5.3), toY(-6.1));
-      ctx.fillText('QASHQAI 🚙', toX(0), toY(5.6));
+      ctx.fillText('EXIT 🚪', toX(0), toY(5.6));
     };
     return W;
   }
@@ -1732,7 +1732,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     W.zones.push({ id: 'mai_lasagna', label: "Talk to Mai — Have Homemade Lasagna? 🧀🍝", pos: new THREE.Vector3(-5.6, 0, -2.0), radius: 2.8 });
     W.zones.push({ id: 'kids_board_game', label: 'Play a Board Game with Laila, Salma, Nouzi & Bibo! 🎲🎉', pos: new THREE.Vector3(0, 0, 1.5), radius: 2.8 });
-    W.zones.push({ id: 'home_qashqai', label: 'Take Elevator Down to Gray Nissan Qashqai (Drive Home or Elsewhere) 🛗🚙', pos: new THREE.Vector3(0, 0, 6.2), radius: 2.3 });
+    W.zones.push({ id: 'exit_interior', label: 'Take Elevator Down & Step Outside 🛗🚪', pos: new THREE.Vector3(0, 0, 6.2), radius: 2.3 });
 
     W.update = function (dt, elapsed) {
       if (W.tvObj) W.tvObj.update(elapsed);
@@ -1826,7 +1826,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (z < -1.8 && x > 2) return "Dr. Mostafa's Lounge 🩺🦴";
       if (x < -2.5) return "Nouzi's Gymnastics Mat 🤸‍♀️";
       if (x > 2.5) return "Bibo's Toy Car Track 🚗";
-      if (z > 4.2) return "Entryway (Elevator & Qashqai 🛗🚙)";
+      if (z > 4.2) return "Entryway & Elevator 🛗🚪";
       return "Mai & Mostafa's Board Game Table 🎲";
     };
 
@@ -2043,13 +2043,6 @@ window.LailaSalma = window.LailaSalma || {};
         W.colliders.push({ type: 'circle', x: pp[0], z: pp[1], r: 0.56 });
       });
     }
-    if (LS.createNissanQashqai) {
-      const suv = LS.createNissanQashqai();
-      suv.position.set(-5.6, 0, 10.2);
-      suv.rotation.y = Math.PI * 0.35;
-      worldGroup.add(suv);
-      addCol(-5.6, 10.2, 2.2, 1.4);
-    }
 
     // Friendly NGSC Coaches & Club Members (6 Lively NPCs with Alternating Leader-Aware Phrases!)
     LS.spawnWorldNPCs(worldGroup, [
@@ -2123,7 +2116,7 @@ window.LailaSalma = window.LailaSalma || {};
         line: 'Hello {leader}! Watching you play squash and swim from the shady pergola! ⛱️💛',
         lines: [
           'Hello {leader}! Watching you play squash and swim from the shady pergola! ⛱️💛',
-          'The gray Qashqai is parked right by the club gate whenever you\'re ready to head home, {leader}! 🚙',
+          'You can step back out to Home Town and hop on your bikes whenever you finish at NGSC, {leader}! 🚲',
           'What a cheerful afternoon at NGSC, {leader}! 🌴☀️'
         ],
         pos: new THREE.Vector3(-0.2, 0, 7.6),
@@ -2148,7 +2141,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     W.zones.push({ id: 'ngsc_squash', label: 'Watch Laila Play Squash on Court! 🎾🏆', pos: new THREE.Vector3(-7.6, 0, 4.2), radius: 3.0 });
     W.zones.push({ id: 'ngsc_swim', label: 'Swim Together in the NGSC Pool (Laila & Salma!) 🏊‍♀️💦', pos: new THREE.Vector3(7.4, 0, 4.6), radius: 3.2 });
-    W.zones.push({ id: 'home_qashqai', label: 'Hop in Gray Nissan Qashqai (Drive Home or Elsewhere) 🚙', pos: new THREE.Vector3(-1.8, 0, 10.2), radius: 3.2 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Back Outside to Home Town 🚪✨', pos: new THREE.Vector3(-1.8, 0, 10.2), radius: 3.2 });
 
     W.update = function (dt, elapsed) {
       const activeSquash = LS.runtime && LS.runtime.ngscActivity && LS.runtime.ngscActivity.type === 'squash';
@@ -2180,7 +2173,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillStyle = '#1e293b'; ctx.font = 'bold 7.5px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('SQUASH 🎾', toX(-7.6), toY(-2));
       ctx.fillText('POOL 🏊‍♀️', toX(7.4), toY(-2));
-      ctx.fillText('QASHQAI 🚙', toX(-3.2), toY(10));
+      ctx.fillText('EXIT 🚪', toX(-3.2), toY(10));
     };
 
     return W;

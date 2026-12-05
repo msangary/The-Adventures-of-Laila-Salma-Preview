@@ -361,7 +361,7 @@ window.LailaSalma = window.LailaSalma || {};
     try {
       LS.showToast(LS.state.currentWorld === 'home_apartment'
         ? "🏡 Welcome inside Laila & Salma's Sunlit Home Apartment!"
-        : "🌸 Welcome home, Laila & Salma! Explore your Apartment, School, Gedo Mahmoud's House & Gray Qashqai!");
+        : "🌸 Welcome home, Laila & Salma! Ride bikes in Home Town & explore your Apartment, School & Districts!");
     } catch (_) {}
   };
 
@@ -542,12 +542,13 @@ window.LailaSalma = window.LailaSalma || {};
         LS.activeWorld.gateArmPivot, LS.activeWorld.swingPivot, LS.activeWorld.mochiBall,
         ...(LS.activeWorld.fountainDrops || []),
         ...(LS.activeWorld.butterflies || []),
-        ...(LS.activeWorld.skyBirds || [])
+        ...(LS.activeWorld.skyBirds || []),
+        ...(LS.activeWorld.homeBikeList || [])
       ].filter(Boolean);
       const dynSet = new Set(dynExcl);
       for (let i = 0; i < worldGroup.children.length; i++) {
         const ch = worldGroup.children[i];
-        if (!ch || ch.isMesh || ch.isInstancedMesh || npcSet.has(ch) || ch === fParent) continue;
+        if (!ch || ch.isMesh || ch.isInstancedMesh || npcSet.has(ch) || ch === fParent || dynSet.has(ch) || ch.userData?.dynamic || ch.userData?.noBatch) continue;
         let hasDyn = false, mCount = 0;
         ch.traverse(o => {
           if (dynSet.has(o) || npcSet.has(o) || o.userData?.dynamic || o.userData?.noBatch) hasDyn = true;
@@ -636,6 +637,8 @@ window.LailaSalma = window.LailaSalma || {};
     LS.runtime.watchtowerTimer = 0;
     LS.runtime.prideRoarTimer = 0;
     LS.runtime.bikeRide = null;
+    LS.runtime.hometownBikeOn = false;
+    if (typeof updateBikeOptionAvailability === 'function') updateBikeOptionAvailability(worldId);
     const bikeBan = document.getElementById('bike-banner');
     if (bikeBan) bikeBan.classList.add('hidden');
     const balBan = document.getElementById('balloon-banner');
@@ -845,7 +848,7 @@ window.LailaSalma = window.LailaSalma || {};
 
   LS.exitInterior = function () {
     const meta = LS.WORLDS[LS.state.currentWorld];
-    if (!meta || !meta.isInterior) return;
+    if (!meta || !meta.parentWorld) return;
     const ret = (LS.runtime.hubReturnSpawn && LS.runtime.hubReturnSpawn.roomId === LS.state.currentWorld)
       ? LS.runtime.hubReturnSpawn.pos
       : meta.exitPos;
@@ -1108,57 +1111,6 @@ window.LailaSalma = window.LailaSalma || {};
     }, 2300);
   };
 
-  LS.driveQashqaiTo = function (targetWorldId) {
-    if (LS.runtime.traveling || !LS.WORLDS[targetWorldId]) return;
-    if (targetWorldId === LS.state.currentWorld) {
-      LS.closeAllModals();
-      LS.showToast('🚙 You are already at ' + LS.WORLDS[targetWorldId].title + '!');
-      return;
-    }
-    LS.closeAllModals();
-    stopWorldMapAnimation();
-    const mapCanvas = document.getElementById('travel-map-canvas');
-    if (mapCanvas) mapCanvas.classList.add('hidden');
-    LS.runtime.traveling = true;
-    const toMeta = LS.WORLDS[targetWorldId];
-    const leader = LS.getLeaderName ? LS.getLeaderName() : 'Laila';
-    const overlay = document.getElementById('travel-overlay');
-    const animEl = overlay ? overlay.querySelector('.train-anim') : null;
-    const titleEl = document.getElementById('travel-title');
-    const subEl = document.getElementById('travel-sub');
-    if (animEl) animEl.textContent = '🚙💨';
-    if (titleEl) titleEl.textContent = 'Gray Nissan Qashqai → ' + toMeta.title;
-    if (subEl) {
-      subEl.textContent = targetWorldId === 'dest_airport'
-        ? ('Buckle up, ' + leader + '! Driving the gray Qashqai to Sunnyside International Airport for your flight! ✈️')
-        : (targetWorldId === 'dest_mai_mostafa'
-          ? ('Buckle up, ' + leader + "! Driving the gray Qashqai & riding the elevator up to Mai & Mostafa's Home!")
-          : (targetWorldId === 'dest_ngsc'
-            ? ('Buckle up, ' + leader + '! Driving the gray Qashqai to NGSC Sports Club for squash & swimming!')
-            : (targetWorldId === 'home_neighborhood'
-              ? ('Driving the gray Nissan Qashqai back home to Sunnyside Gated Community for ' + leader + '...')
-              : ('Buckle up, ' + leader + '! Cruising in the gray Nissan Qashqai to ' + toMeta.title + '...'))));
-    }
-    if (overlay) overlay.classList.remove('hidden');
-    LS.playSFX('train');
-
-    LS.runtime.hubReturnSpawn = null;
-    setTimeout(() => {
-      if (targetWorldId === 'home_neighborhood') {
-        const sp = (LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.spawn) || { x: 4.4, y: 0, z: 12.5, rotY: Math.PI };
-        LS.loadWorld('home_neighborhood', false, sp);
-      } else {
-        LS.loadWorld(targetWorldId, false);
-      }
-    }, 750);
-
-    setTimeout(() => {
-      if (overlay) overlay.classList.add('hidden');
-      LS.runtime.traveling = false;
-      LS.showToast('🚙 Arrived at ' + toMeta.emoji + ' ' + toMeta.title + '!');
-    }, 1550);
-  };
-
   function getGroundH(x, z) {
     if (LS.activeWorld && LS.activeWorld.getGroundHeight) {
       return LS.activeWorld.getGroundHeight(x, z);
@@ -1341,6 +1293,71 @@ window.LailaSalma = window.LailaSalma || {};
     LS.runtime.runToggle = !LS.runtime.runToggle;
     document.getElementById('btn-run').classList.toggle('active', LS.runtime.runToggle);
   }
+
+  function updateBikeOptionAvailability(worldId) {
+    const cur = worldId || (LS.state && LS.state.currentWorld);
+    const inHomeTown = cur === 'home_neighborhood';
+    if (!inHomeTown) LS.runtime.hometownBikeOn = false;
+    const btn = document.getElementById('btn-bike');
+    if (btn) {
+      btn.classList.toggle('hidden', !inHomeTown);
+      btn.classList.toggle('active', Boolean(inHomeTown && LS.runtime.hometownBikeOn));
+    }
+  }
+
+  function toggleBikeButton() {
+    if (!LS.state || LS.state.currentWorld !== 'home_neighborhood') {
+      LS.runtime.hometownBikeOn = false;
+      updateBikeOptionAvailability();
+      return;
+    }
+    if (LS.runtime.modalOpen || LS.runtime.eating || LS.runtime.traveling || LS.runtime.ngscActivity || LS.runtime.parkActivity) return;
+    LS.runtime.hometownBikeOn = !LS.runtime.hometownBikeOn;
+    updateBikeOptionAvailability('home_neighborhood');
+
+    const hb = LS.activeWorld && LS.activeWorld.homeBikes;
+    const leader = getLeader();
+    const follower = getCompanion();
+    if (LS.runtime.hometownBikeOn) {
+      LS.runtime.piggybackUntil = 0;
+      if (hb) {
+        const lIsSalma = LS.state.activeLeader === 'salma';
+        const lBike = lIsSalma ? hb.salma : hb.laila;
+        const fBike = lIsSalma ? hb.laila : hb.salma;
+        if (lBike && leader) {
+          lBike.position.set(leader.root.position.x, getGroundH(leader.root.position.x, leader.root.position.z), leader.root.position.z);
+          lBike.rotation.set(0, leader.root.rotation.y, 0);
+          lBike.visible = true;
+        }
+        if (fBike && follower) {
+          fBike.position.set(follower.root.position.x, getGroundH(follower.root.position.x, follower.root.position.z), follower.root.position.z);
+          fBike.rotation.set(0, follower.root.rotation.y, 0);
+          fBike.visible = true;
+        }
+      }
+      LS.playTone(1567.98, 0.12, 'sine', 0.14);
+      setTimeout(() => LS.playTone(1975.53, 0.16, 'sine', 0.14), 85);
+      if (LS.setSalmaBubbleText) LS.setSalmaBubbleText('Yay!! Let\'s ride our bikes around Home Town together! 🚲✨', 3200);
+      LS.showToast('🚲 Bikes ready! Ride around Home Town with Salma (Shift/RUN to boost, tap BIKE or X to park)!');
+    } else {
+      if (hb) {
+        if (hb.laila) { hb.laila.visible = false; hb.laila.rotation.z = 0; }
+        if (hb.salma) { hb.salma.visible = false; hb.salma.rotation.z = 0; }
+      }
+      [leader, follower].forEach(c => {
+        if (!c) return;
+        c.root.position.y = getGroundH(c.root.position.x, c.root.position.z);
+        c.bodyPivot.rotation.z = 0;
+        c.bodyPivot.rotation.x = 0;
+        c.leftLeg.rotation.x = 0; c.rightLeg.rotation.x = 0;
+        c.leftArm.rotation.x = 0; c.rightArm.rotation.x = 0; c.rightArm.rotation.z = 0;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(c, 0, 'idle', 0);
+      });
+      LS.playSFX('jump');
+      LS.showToast('🅿️ Parked your bikes — walking in Home Town!');
+    }
+  }
+  LS.toggleHometownBikes = toggleBikeButton;
 
   function ensureSquashRacket(laila) {
     if (!laila || !laila.rightArm) return null;
@@ -1664,7 +1681,6 @@ window.LailaSalma = window.LailaSalma || {};
     else if (zid === 'airport_departures') LS.openAirportModal();
     else if (zid === 'home_school') LS.openSchoolModal('home_neighborhood');
     else if (zid === 'home_restaurant') LS.openHomeRestaurantModal();
-    else if (zid === 'home_qashqai') LS.openQashqaiModal();
     else if (zid === 'eatery_order') LS.openEateryModal();
     else if (zid === 'yiwan_order') LS.openYiwanModal();
     else if (zid === 'cosmo_meteors') LS.openCosmoGameModal('meteors');
@@ -1817,6 +1833,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (k === 'p') LS.openPassportModal();
       if (k === 'f' && LS.state.currentWorld === 'safari' && LS.snapSafariWildlifePhoto) LS.snapSafariWildlifePhoto();
       if (k === 'r') toggleRunButton();
+      if (k === 'x') toggleBikeButton();
       if (k === 'e') triggerInteract();
       if (k === ' ') triggerJump();
     });
@@ -1968,6 +1985,8 @@ window.LailaSalma = window.LailaSalma || {};
     const mmCard = document.getElementById('minimap-card');
     if (mmCard) mmCard.addEventListener('click', toggleMiniMap);
     document.getElementById('btn-run').addEventListener('click', toggleRunButton);
+    const homeBikeBtn = document.getElementById('btn-bike');
+    if (homeBikeBtn) homeBikeBtn.addEventListener('click', toggleBikeButton);
     document.getElementById('btn-jump').addEventListener('click', triggerJump);
     document.getElementById('interact-prompt').addEventListener('click', triggerInteract);
     document.getElementById('btn-interact-mobile').addEventListener('click', triggerInteract);
@@ -2093,6 +2112,7 @@ window.LailaSalma = window.LailaSalma || {};
   LS.resolveCollisions = resolveCollisions;
 
   let companionMoveState = 'idle';
+  let homeBikeState = { speed: 0, pedalPhase: 0, lean: 0, hopY: 0, fPedal: 0, fLean: 0 };
 
   function updateSalmaCompanion(dt, elapsed, isRunning, speed) {
     const leader = getLeader();
@@ -2105,6 +2125,74 @@ window.LailaSalma = window.LailaSalma || {};
     const sp = follower.root.position;
     if (!Number.isFinite(sp.x) || !Number.isFinite(sp.y) || !Number.isFinite(sp.z)) {
       sp.set(lp.x - 0.65, lp.y, lp.z + 0.55);
+    }
+
+    // Home Town Dual-Bike Mode: companion rides her own matching bike alongside/behind leader!
+    if (LS.state.currentWorld === 'home_neighborhood' && LS.runtime.hometownBikeOn && LS.activeWorld && LS.activeWorld.homeBikes) {
+      const lIsSalma = LS.state.activeLeader === 'salma';
+      const fBike = lIsSalma ? LS.activeWorld.homeBikes.laila : LS.activeWorld.homeBikes.salma;
+      if (fBike) {
+        const sideOff = 1.12;
+        const backOff = 1.25;
+        const bx = lp.x - Math.sin(leader.root.rotation.y) * backOff - Math.cos(leader.root.rotation.y) * sideOff;
+        const bz = lp.z - Math.cos(leader.root.rotation.y) * backOff + Math.sin(leader.root.rotation.y) * sideOff;
+        const dx = bx - sp.x;
+        const dz = bz - sp.z;
+        const dist = Math.hypot(dx, dz);
+        let stepDist = 0;
+        let turnD = 0;
+
+        if (dist > 14) {
+          sp.set(bx, getGroundH(bx, bz), bz);
+          resolveCollisions(sp, 0.45);
+          follower.root.rotation.y = leader.root.rotation.y;
+          companionMoveState = 'idle';
+        } else if (dist > 0.24) {
+          companionMoveState = 'bike_pedal';
+          const followSpd = Math.max(speed * 1.05, dist * 4.0);
+          stepDist = Math.min(dist, followSpd * dt);
+          sp.x += (dx / dist) * stepDist;
+          sp.z += (dz / dist) * stepDist;
+          resolveCollisions(sp, 0.45);
+          const targetRot = Math.atan2(dx, dz);
+          turnD = wrapAngleDelta(follower.root.rotation.y, targetRot);
+          follower.root.rotation.y += turnD * Math.min(1, dt * 10);
+          homeBikeState.fPedal += dt * (4.5 + (stepDist / Math.max(dt, 0.001)) * 0.68);
+        } else {
+          companionMoveState = 'idle';
+          const alignD = wrapAngleDelta(follower.root.rotation.y, leader.root.rotation.y);
+          follower.root.rotation.y += alignD * Math.min(1, dt * 7.5);
+        }
+
+        const fLeanTarget = Math.max(-0.20, Math.min(0.20, -turnD * 0.24));
+        homeBikeState.fLean += (fLeanTarget - homeBikeState.fLean) * Math.min(1, dt * 8.0);
+
+        const gyF = getGroundH(sp.x, sp.z);
+        const bs = (fBike.userData && fBike.userData.scale) || 0.78;
+        const wr = (fBike.userData && fBike.userData.wheelRadius) || (0.34 * bs);
+        const yawF = follower.root.rotation.y;
+        const sinF = Math.sin(yawF), cosF = Math.cos(yawF);
+        const bounceF = stepDist > 0.005 ? Math.sin(homeBikeState.fPedal * 2) * 0.018 : 0;
+
+        fBike.visible = true;
+        fBike.position.set(sp.x + sinF * 0.14 * bs, gyF, sp.z + cosF * 0.14 * bs);
+        fBike.rotation.set(0, yawF, homeBikeState.fLean);
+        if (stepDist > 0.0005) {
+          if (fBike.userData.frontWheel) fBike.userData.frontWheel.rotation.x += stepDist / wr;
+          if (fBike.userData.rearWheel) fBike.userData.rearWheel.rotation.x += stepDist / wr;
+        }
+
+        sp.y = gyF + 0.34 * bs + bounceF;
+        follower.bodyPivot.rotation.z = homeBikeState.fLean * 0.8;
+        follower.leftArm.rotation.x = -1.04;
+        follower.rightArm.rotation.x = -1.04;
+        follower.rightArm.rotation.z = 0;
+        const pSinF = stepDist > 0.004 ? Math.sin(homeBikeState.fPedal) : 0;
+        follower.leftLeg.rotation.x = -0.68 + pSinF * 0.44;
+        follower.rightLeg.rotation.x = -0.68 - pSinF * 0.44;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(follower, pSinF, 'bike_pedal', elapsed);
+        return;
+      }
     }
 
     // Piggyback Ride mode! Companion happily rides behind Laila's shoulders when Laila leads!
@@ -2789,7 +2877,91 @@ window.LailaSalma = window.LailaSalma || {};
 
     const leader = getLeader();
     const follower = getCompanion();
+    const onHomeBikes = Boolean(
+      LS.state.currentWorld === 'home_neighborhood' &&
+      LS.runtime.hometownBikeOn &&
+      LS.activeWorld &&
+      LS.activeWorld.homeBikes
+    );
 
+    if (onHomeBikes) {
+      const lIsSalma = LS.state.activeLeader === 'salma';
+      const lBike = lIsSalma ? LS.activeWorld.homeBikes.salma : LS.activeWorld.homeBikes.laila;
+      if (lBike) {
+        const targetBikeSpeed = moving ? (isRunning ? 13.6 : 9.8) * buffMult : 0;
+        homeBikeState.speed += (targetBikeSpeed - homeBikeState.speed) * Math.min(1, dt * (moving ? 6.5 : 8.5));
+        let turnDelta = 0;
+
+        if (moving) {
+          const len = Math.hypot(inX, inZ);
+          const analogMag = Math.min(1, len);
+          inX /= len; inZ /= len;
+          _fwd.set(Math.sin(camYaw), 0, Math.cos(camYaw));
+          _right.set(-_fwd.z, 0, _fwd.x);
+          _moveVec.set(0, 0, 0)
+            .addScaledVector(_fwd, -inZ)
+            .addScaledVector(_right, inX)
+            .normalize();
+          const targetRot = Math.atan2(_moveVec.x, _moveVec.z);
+          turnDelta = wrapAngleDelta(leader.root.rotation.y, targetRot);
+          leader.root.rotation.y += turnDelta * Math.min(1, dt * 8.5);
+          homeBikeState.speed = Math.max(homeBikeState.speed, 2.0 * analogMag);
+        }
+
+        const stepDist = homeBikeState.speed * dt;
+        if (stepDist > 0.002) {
+          const bx = Math.sin(leader.root.rotation.y);
+          const bz = Math.cos(leader.root.rotation.y);
+          leader.root.position.x += bx * stepDist;
+          leader.root.position.z += bz * stepDist;
+          resolveCollisions(leader.root.position, 0.52);
+          homeBikeState.pedalPhase += dt * (4.5 + homeBikeState.speed * 0.72);
+        }
+
+        const leanTarget = Math.max(-0.22, Math.min(0.22, -turnDelta * 0.26));
+        homeBikeState.lean += (leanTarget - homeBikeState.lean) * Math.min(1, dt * 8.5);
+
+        const groundY = getGroundH(leader.root.position.x, leader.root.position.z);
+        if (!grounded) {
+          velY -= 17.5 * dt;
+          homeBikeState.hopY += velY * dt;
+          if (homeBikeState.hopY <= 0) {
+            homeBikeState.hopY = 0;
+            velY = 0;
+            grounded = true;
+          }
+        } else {
+          homeBikeState.hopY = 0;
+        }
+
+        const bs = (lBike.userData && lBike.userData.scale) || 0.96;
+        const wr = (lBike.userData && lBike.userData.wheelRadius) || (0.34 * bs);
+        const yawL = leader.root.rotation.y;
+        const sinL = Math.sin(yawL), cosL = Math.cos(yawL);
+        const bounceL = homeBikeState.speed > 0.5 ? Math.sin(homeBikeState.pedalPhase * 2) * 0.020 : 0;
+
+        lBike.visible = true;
+        lBike.position.set(leader.root.position.x + sinL * 0.14 * bs, groundY + homeBikeState.hopY, leader.root.position.z + cosL * 0.14 * bs);
+        lBike.rotation.set(0, yawL, homeBikeState.lean);
+        if (stepDist > 0.0005) {
+          if (lBike.userData.frontWheel) lBike.userData.frontWheel.rotation.x += stepDist / wr;
+          if (lBike.userData.rearWheel) lBike.userData.rearWheel.rotation.x += stepDist / wr;
+        }
+
+        leader.root.position.y = groundY + homeBikeState.hopY + 0.34 * bs + bounceL;
+        leader.bodyPivot.rotation.z = homeBikeState.lean * 0.85;
+        leader.leftArm.rotation.x = -1.04;
+        leader.rightArm.rotation.x = -1.04;
+        leader.rightArm.rotation.z = 0;
+        const pSin = homeBikeState.speed > 0.3 ? Math.sin(homeBikeState.pedalPhase) : 0;
+        leader.leftLeg.rotation.x = -0.68 + pSin * 0.46;
+        leader.rightLeg.rotation.x = -0.68 - pSin * 0.46;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(leader, pSin, 'bike_pedal', elapsed);
+
+        updateSalmaCompanion(dt, elapsed, isRunning, Math.max(homeBikeState.speed, 3.6));
+      }
+    }
+    if (!onHomeBikes) {
     if (moving) {
       const len = Math.hypot(inX, inZ);
       const analogMag = Math.min(1, len);
@@ -2866,6 +3038,7 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     updateSalmaCompanion(dt, elapsed, isRunning, speed);
+    }
 
     if (LS.runtime.highFiveTimer > 0) {
       LS.runtime.highFiveTimer -= dt;
