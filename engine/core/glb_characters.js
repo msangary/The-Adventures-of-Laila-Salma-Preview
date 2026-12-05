@@ -95,7 +95,7 @@ window.LailaSalma = window.LailaSalma || {};
    * thigh, knee, spine, and head bends along exact character-space axes (+X left,
    * +Y up, +Z forward) on ANY Tripo3D / Mixamo rigged .glb!
    */
-  function createHumanoidBoneAnimator(model) {
+  function createHumanoidBoneAnimator(model, portraitStyle) {
     const bones = {};
     const names = {
       hips: /hips$/i,
@@ -165,6 +165,7 @@ window.LailaSalma = window.LailaSalma || {};
     let sofaHipDropLocal = -0.15;
     let isAdultChar = false;
     let isTallMale = false;
+    let isYoungerKid = false;
     if (entries.hips && entries.lUpLeg && entries.lLeg) {
       entries.hips.bone.getWorldPosition(_vC);
       entries.lUpLeg.bone.getWorldPosition(_vA);
@@ -172,14 +173,16 @@ window.LailaSalma = window.LailaSalma || {};
       const modelS = Math.max(0.05, model.scale ? model.scale.y : 1.0);
       // Living room sectional seat cushion crown is ~0.468m.
       // Anchor relative to hip joint (lUpLeg) so thighs sink ~1-2 cm into cushion and adult shoes rest cleanly on the rug/floor!
-      isTallMale = _vC.y > 0.80;
-      isAdultChar = _vC.y >= 0.68;
+      isTallMale = portraitStyle === 'dad' || _vC.y > 0.80;
+      isAdultChar = portraitStyle === 'mom' || isTallMale || _vC.y >= 0.68;
+      isYoungerKid = portraitStyle === 'salma' || (!isAdultChar && _vC.y < 0.58);
       const hipsAboveUpLeg = Math.max(0, _vC.y - _vA.y);
       const targetUpLegWorldY = isTallMale ? 0.472 : (isAdultChar ? 0.446 : 0.476);
       const targetHipsWorldY = targetUpLegWorldY + hipsAboveUpLeg;
       const hipDropWorld = targetHipsWorldY - _vC.y;
       sofaHipDropLocal = hipDropWorld / modelS;
     }
+    const personaPhase = portraitStyle === 'mom' ? 2.15 : (portraitStyle === 'laila' ? 4.30 : (portraitStyle === 'salma' ? 5.85 : 0.35));
 
     const _axis = new THREE.Vector3();
     const _qStep = new THREE.Quaternion();
@@ -229,6 +232,7 @@ window.LailaSalma = window.LailaSalma || {};
       update(dt, elapsed, stateName, speed) {
         const safeDt = Math.min(dt || 0.016, 0.05);
         const t = elapsed !== undefined ? elapsed : performance.now() * 0.001;
+        const pt = t + personaPhase;
         const alpha = firstFrame ? 1.0 : Math.min(1, safeDt * 12.5);
         firstFrame = false;
 
@@ -249,68 +253,127 @@ window.LailaSalma = window.LailaSalma || {};
         let hipSwayX = 0;
 
         if (isSitSofa) {
-          const breath = Math.sin(t * 1.7);
+          const breath = Math.sin(pt * 1.45);
+          const glance = Math.sin(pt * 0.42) * 0.12 + Math.sin(pt * 0.19) * 0.06;
+          const microFidget = Math.sin(pt * 1.15);
           hipDropY = sofaHipDropLocal;
-          // -X rotation on +Y upward spine tilts torso BACKWARD (~12 deg) into couch backrest; +X neck/head counter-tilt keeps gaze level!
-          poseBone('hips', -0.06, 0, 0, alpha);
-          poseBone('spine', -0.065, 0, 0, alpha);
-          poseBone('spine1', -0.05 + breath * 0.010, 0, 0, alpha);
-          poseBone('spine2', -0.035 + breath * 0.010, 0, 0, alpha);
-          poseBone('neck', 0.08, 0, 0, alpha);
-          poseBone('head', 0.12, Math.sin(t * 0.55) * 0.08, Math.sin(t * 0.72) * 0.02, alpha);
 
-          // Thighs flat (~86-88 deg forward) resting on cushions; adult feet on rug, younger kids relaxed angle
-          const kneeSpread = isTallMale ? 0.07 : 0.02;
-          const thighAngle = isAdultChar ? -1.51 : -1.52;
-          const kneeAngle = isTallMale ? 1.48 : (isAdultChar ? 1.44 : 1.22);
-          const ankleAngle = isAdultChar ? 0.06 : 0.14;
-          poseBone('lUpLeg', thighAngle, kneeSpread, -0.01, alpha);
-          poseBone('rUpLeg', thighAngle, -kneeSpread, 0.01, alpha);
-          poseBone('lLeg', kneeAngle, 0, 0, alpha);
-          poseBone('rLeg', kneeAngle, 0, 0, alpha);
-          poseBone('lFoot', ankleAngle, 0, 0, alpha);
-          poseBone('rFoot', ankleAngle, 0, 0, alpha);
-
-          poseBone('lShoulder', 0, 0, -0.05, alpha);
-          poseBone('rShoulder', 0, 0, 0.05, alpha);
           if (isTallMale) {
-            // Dad: relaxed reclined sofa sit — elbows softly by ribs, hands resting naturally on thighs
-            poseBone('lArm', 0.04, 0.06, -(RELAX_ARM_Z + 0.04), alpha);
-            poseBone('rArm', 0.08, -0.06, (RELAX_ARM_Z + 0.05), alpha);
-            poseBone('lForeArm', -0.72, -0.22, -0.22, alpha);
-            poseBone('rForeArm', -0.62, 0.16, 0.18, alpha);
-            poseBone('lHand', 0.14, 0, -0.12, alpha);
-            poseBone('rHand', 0.12, 0, 0.10, alpha);
+            // DAD: Relaxed lounge — slight open knee stance, torso reclined (~12 deg) & angled subtly toward Mom,
+            // left arm casually draped sideways along the couch backrest crest, right hand resting loosely on thigh!
+            poseBone('hips', -0.06, 0.05, 0, alpha);
+            poseBone('spine', -0.065, 0.04, -0.02, alpha);
+            poseBone('spine1', -0.05 + breath * 0.012, 0.03, -0.015, alpha);
+            poseBone('spine2', -0.035 + breath * 0.014, 0.02, 0, alpha);
+            poseBone('neck', 0.08, 0.06 + glance * 0.35, 0.01, alpha);
+            poseBone('head', 0.12, 0.12 + glance * 0.75, Math.sin(pt * 0.55) * 0.03, alpha);
+
+            poseBone('lUpLeg', -1.51, 0.13, -0.02, alpha);
+            poseBone('rUpLeg', -1.51, -0.10, 0.02, alpha);
+            poseBone('lLeg', 1.49, 0, 0, alpha);
+            poseBone('rLeg', 1.44 + microFidget * 0.015, 0, 0, alpha);
+            poseBone('lFoot', 0.05, 0.04, 0, alpha);
+            poseBone('rFoot', 0.08 + microFidget * 0.025, -0.04, 0, alpha);
+
+            // Left arm resting casually with bent elbow along the couch backrest cushion; right hand loose on right thigh
+            poseBone('lShoulder', -0.04, -0.06, 0.04 + breath * 0.015, alpha);
+            poseBone('rShoulder', 0.02, 0, 0.06 + breath * 0.012, alpha);
+            poseBone('lArm', 0.22, 0.20, 0.48, alpha);
+            poseBone('lForeArm', -0.78, 0.34, -0.22, alpha);
+            poseBone('lHand', 0.12, 0, -0.10 + microFidget * 0.03, alpha);
+            poseBone('rArm', -0.02, -0.08, RELAX_ARM_Z + 0.04, alpha);
+            poseBone('rForeArm', -0.62, 0.18, 0.14, alpha);
+            poseBone('rHand', 0.14 + microFidget * 0.02, 0, 0.08, alpha);
+          } else if (isAdultChar) {
+            // MOM: Graceful, relaxed asymmetric sit — knees together & softly angled toward Dad (-X),
+            // dropped relaxed shoulders, right hand resting softly in lap, left hand resting casually on top of the cushion beside her!
+            poseBone('hips', -0.06, -0.05, 0, alpha);
+            poseBone('spine', -0.065, -0.04, 0.025, alpha);
+            poseBone('spine1', -0.05 + breath * 0.012, -0.03, 0.02, alpha);
+            poseBone('spine2', -0.035 + breath * 0.014, -0.02, 0, alpha);
+            poseBone('neck', 0.08, -0.06 + glance * 0.35, -0.015, alpha);
+            poseBone('head', 0.11, -0.11 + glance * 0.75, Math.sin(pt * 0.62) * 0.032, alpha);
+
+            poseBone('lUpLeg', -1.51, -0.05, 0.03, alpha);
+            poseBone('rUpLeg', -1.51, -0.08, 0.03, alpha);
+            poseBone('lLeg', 1.44 + microFidget * 0.012, 0, 0, alpha);
+            poseBone('rLeg', 1.45, 0, 0, alpha);
+            poseBone('lFoot', 0.07 + microFidget * 0.022, -0.03, 0, alpha);
+            poseBone('rFoot', 0.06, -0.03, 0, alpha);
+
+            // Right hand gently in lap; left arm relaxed outward so palm rests cleanly atop the seat cushion beside her thigh
+            poseBone('lShoulder', 0.02, 0, -0.08 - breath * 0.014, alpha);
+            poseBone('rShoulder', 0.02, 0, 0.08 + breath * 0.014, alpha);
+            poseBone('lArm', -0.06, -0.12, -(RELAX_ARM_Z - 0.26), alpha);
+            poseBone('lForeArm', -0.24, -0.12, -0.10, alpha);
+            poseBone('lHand', 0.14 + microFidget * 0.025, 0, -0.06, alpha);
+            poseBone('rArm', 0.06, -0.06, RELAX_ARM_Z + 0.05, alpha);
+            poseBone('rForeArm', -0.74, 0.28, 0.22, alpha);
+            poseBone('rHand', 0.12, 0, 0.10 + microFidget * 0.02, alpha);
           } else {
-            // Mom & kids: poised, organic reclined lap posture — elbows gently tucked, hands resting softly on lap
-            poseBone('lArm', 0.06, 0.05, -(RELAX_ARM_Z + 0.05), alpha);
-            poseBone('rArm', 0.06, -0.05, (RELAX_ARM_Z + 0.05), alpha);
-            poseBone('lForeArm', -0.64, -0.24, -0.20, alpha);
-            poseBone('rForeArm', -0.64, 0.24, 0.20, alpha);
-            poseBone('lHand', 0.12, 0, -0.10, alpha);
-            poseBone('rHand', 0.12, 0, 0.10, alpha);
+            // KIDS (Laila & Salma): Playful, relaxed sit — curled slightly toward parent/center,
+            // outer hand resting casually on cushion clear of skirt, inner hand on lap, gently swinging one foot!
+            const sideSign = isYoungerKid ? 1 : -1;
+            const footSwing = Math.sin(pt * 2.15) * 0.15;
+            poseBone('hips', -0.055, sideSign * 0.06, 0, alpha);
+            poseBone('spine', -0.06, sideSign * 0.04, sideSign * 0.045, alpha);
+            poseBone('spine1', -0.045 + breath * 0.012, sideSign * 0.03, sideSign * 0.035, alpha);
+            poseBone('spine2', -0.03 + breath * 0.012, 0, 0, alpha);
+            poseBone('neck', 0.07, -sideSign * 0.05 + glance * 0.35, -sideSign * 0.02, alpha);
+            poseBone('head', 0.10, -sideSign * 0.09 + glance * 0.80, -sideSign * 0.04 + Math.sin(pt * 0.7) * 0.03, alpha);
+
+            poseBone('lUpLeg', -1.52, sideSign * 0.05 + 0.02, -0.01, alpha);
+            poseBone('rUpLeg', -1.52, sideSign * 0.05 - 0.02, 0.01, alpha);
+            poseBone('lLeg', isYoungerKid ? (1.16 + footSwing) : 1.26, 0, 0, alpha);
+            poseBone('rLeg', isYoungerKid ? 1.26 : (1.16 + footSwing), 0, 0, alpha);
+            poseBone('lFoot', 0.14 + (isYoungerKid ? footSwing * 0.25 : 0), 0, 0, alpha);
+            poseBone('rFoot', 0.14 + (isYoungerKid ? 0 : footSwing * 0.25), 0, 0, alpha);
+
+            poseBone('lShoulder', 0, 0, -0.06 - breath * 0.015, alpha);
+            poseBone('rShoulder', 0, 0, 0.06 + breath * 0.015, alpha);
+            if (isYoungerKid) {
+              // Salma: leans playfully right/center, right hand on cushion clear of dress, left hand softly on lap
+              poseBone('lArm', 0.05, 0.06, -(RELAX_ARM_Z + 0.04), alpha);
+              poseBone('lForeArm', -0.68, -0.22, -0.18, alpha);
+              poseBone('lHand', 0.12, 0, -0.08, alpha);
+              poseBone('rArm', -0.06, 0.12, RELAX_ARM_Z - 0.22, alpha);
+              poseBone('rForeArm', -0.26, 0.12, 0.10, alpha);
+              poseBone('rHand', 0.14 + microFidget * 0.025, 0, 0.06, alpha);
+            } else {
+              // Laila: curled gently toward Dad/center, left hand resting on cushion outside dress, right hand on lap
+              poseBone('lArm', -0.06, -0.12, -(RELAX_ARM_Z - 0.22), alpha);
+              poseBone('lForeArm', -0.26, -0.12, -0.10, alpha);
+              poseBone('lHand', 0.14 + microFidget * 0.025, 0, -0.06, alpha);
+              poseBone('rArm', 0.05, -0.06, RELAX_ARM_Z + 0.04, alpha);
+              poseBone('rForeArm', -0.68, 0.22, 0.18, alpha);
+              poseBone('rHand', 0.12, 0, 0.08, alpha);
+            }
           }
         } else if (isSitChair) {
-          const breath = Math.sin(t * 1.9);
+          const breath = Math.sin(pt * 1.65);
+          const glance = Math.sin(pt * 0.48) * 0.10;
           hipDropY = sofaHipDropLocal;
-          poseBone('hips', -0.03, 0, 0, alpha);
-          poseBone('spine', -0.05, 0, 0, alpha);
+          poseBone('hips', -0.03, 0.03, 0, alpha);
+          poseBone('spine', -0.05, 0.02, 0, alpha);
           poseBone('spine1', -0.04 + breath * 0.012, 0, 0, alpha);
           poseBone('spine2', -0.02 + breath * 0.012, 0, 0, alpha);
-          poseBone('neck', 0.05, 0, 0, alpha);
-          poseBone('head', 0.07, Math.sin(t * 0.7) * 0.08, Math.sin(t * 0.9) * 0.025, alpha);
+          poseBone('neck', 0.05, glance * 0.3, 0, alpha);
+          poseBone('head', 0.07, glance * 0.75, Math.sin(pt * 0.8) * 0.025, alpha);
           const thighAngle = isAdultChar ? -1.51 : -1.52;
-          const kneeAngle = isTallMale ? 1.48 : (isAdultChar ? 1.54 : 1.24);
-          poseBone('lUpLeg', thighAngle, 0.04, 0.01, alpha);
-          poseBone('rUpLeg', thighAngle, -0.04, -0.01, alpha);
-          poseBone('lLeg', kneeAngle, 0, 0, alpha);
+          const kneeAngle = isTallMale ? 1.48 : (isAdultChar ? 1.44 : 1.22);
+          const legSwing = isAdultChar ? 0 : Math.sin(pt * 2.0) * 0.10;
+          poseBone('lUpLeg', thighAngle, 0.06, 0.01, alpha);
+          poseBone('rUpLeg', thighAngle, -0.03, -0.01, alpha);
+          poseBone('lLeg', kneeAngle + legSwing, 0, 0, alpha);
           poseBone('rLeg', kneeAngle, 0, 0, alpha);
-          poseBone('lFoot', isAdultChar ? 0.03 : 0.12, 0, 0, alpha);
-          poseBone('rFoot', isAdultChar ? 0.03 : 0.12, 0, 0, alpha);
-          poseBone('lArm', -0.14, 0, -RELAX_ARM_Z, alpha);
-          poseBone('rArm', -0.14, 0, RELAX_ARM_Z, alpha);
-          poseBone('lForeArm', -0.66, 0.24, -0.14, alpha);
-          poseBone('rForeArm', -0.66, -0.24, 0.14, alpha);
+          poseBone('lFoot', isAdultChar ? 0.05 : 0.14, 0, 0, alpha);
+          poseBone('rFoot', isAdultChar ? 0.05 : 0.14, 0, 0, alpha);
+          poseBone('lShoulder', 0, 0, -0.05 - breath * 0.012, alpha);
+          poseBone('rShoulder', 0, 0, 0.05 + breath * 0.012, alpha);
+          poseBone('lArm', -0.10, 0.04, -RELAX_ARM_Z - 0.03, alpha);
+          poseBone('rArm', -0.16, -0.04, RELAX_ARM_Z + 0.03, alpha);
+          poseBone('lForeArm', -0.62, 0.22, -0.14, alpha);
+          poseBone('rForeArm', -0.70, -0.22, 0.14, alpha);
         } else if (isSitFloor) {
           hipDropY = -0.34;
           poseBone('hips', -0.06, 0, 0, alpha);
@@ -615,7 +678,7 @@ window.LailaSalma = window.LailaSalma || {};
     applyNormalization();
 
     // Detect standard Mixamo / Humanoid skeleton for 60 FPS procedural animation when clips aren't baked!
-    const humanoidAnimator = createHumanoidBoneAnimator(model);
+    const humanoidAnimator = createHumanoidBoneAnimator(model, options.portraitStyle);
 
     const animations = gltf.animations || [];
     const mixer = animations.length ? new THREE.AnimationMixer(model) : null;
@@ -1044,7 +1107,7 @@ window.LailaSalma = window.LailaSalma || {};
     const targetHeight = LS.GLB_TARGET_HEIGHTS[portraitStyle] || 1.24;
     const loadWithRetry = (attempt) => {
       const attemptUrl = attempt === 0 ? url : (url + (url.indexOf('?') >= 0 ? '&' : '?') + 'retry=' + attempt);
-      return LS.loadGLBCharacter(attemptUrl, { targetHeight, ghibliMatte: true, timeoutMs: 30000 })
+      return LS.loadGLBCharacter(attemptUrl, { targetHeight, ghibliMatte: true, timeoutMs: 30000, portraitStyle })
         .catch(err => {
           if (attempt < 1) {
             return new Promise(resolve => setTimeout(resolve, 650)).then(() => loadWithRetry(attempt + 1));
