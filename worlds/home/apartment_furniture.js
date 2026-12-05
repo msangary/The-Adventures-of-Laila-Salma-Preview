@@ -192,11 +192,6 @@
         ctx.closePath(); ctx.fill();
       }
     });
-    // Plain soft cream center medallion (rainbow symbol removed)
-    ctx.fillStyle = 'rgba(255, 249, 238, 0.92)';
-    ctx.beginPath(); ctx.ellipse(512, 384, 150, 112, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(232, 139, 156, 0.55)'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(512, 384, 134, 98, 0, 0, Math.PI * 2); ctx.stroke();
     // Cute woven border stitch lines
     ctx.strokeStyle = 'rgba(92,62,48,0.25)'; ctx.lineWidth = 3;
     ctx.setLineDash([10, 6]); ctx.strokeRect(18, 18, 988, 732); ctx.setLineDash([]);
