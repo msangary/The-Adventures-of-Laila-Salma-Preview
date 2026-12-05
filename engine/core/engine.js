@@ -117,6 +117,19 @@ window.LailaSalma = window.LailaSalma || {};
     if (ov) ov.classList.remove('hidden');
   }
 
+  function computeSunPosition(distScale) {
+    const gRend = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.renderer) || {};
+    const sa = gRend.sunAngle || { azimuthDeg: 38, elevationDeg: 46, distance: 42 };
+    const az = (sa.azimuthDeg * Math.PI) / 180;
+    const el = (sa.elevationDeg * Math.PI) / 180;
+    const d = (sa.distance || 42) * (distScale || 1.0);
+    return [
+      Math.cos(el) * Math.sin(az) * d,
+      Math.sin(el) * d,
+      Math.cos(el) * Math.cos(az) * d
+    ];
+  }
+
   function applyTimeOfDay() {
     const mode = LS.state.timeMode;
     const wid = LS.state.currentWorld;
@@ -127,6 +140,7 @@ window.LailaSalma = window.LailaSalma || {};
     const gFog = gCfg.fog || {};
     const fc = gFog.colors || {};
     const gRend = gCfg.renderer || {};
+    const gWin = gLit.warmWindowGlow || {};
 
     const isOpenAir = !meta.isInterior || wid === 'marrakech_riad';
     if (hdCloudsGroup) hdCloudsGroup.visible = isOpenAir;
@@ -135,64 +149,95 @@ window.LailaSalma = window.LailaSalma || {};
 
     if (meta.isInterior && wid !== 'marrakech_riad') {
       const li = gLit.interior || {};
-      const fogHex = wid === 'egypt_chamber' ? (fc.interiorEgypt || 0x4a3118)
-        : (wid === 'kyoto_room' ? (fc.interiorKyoto || 0x3b2c26)
-          : (wid === 'safari_tent' ? (fc.interiorSafari || 0x5c3e26) : (fc.interiorHome || 0xf6efe4)));
+      const fogHex = wid === 'egypt_chamber' ? (fc.interiorEgypt || 0x462d16)
+        : (wid === 'kyoto_room' ? (fc.interiorKyoto || 0x372822)
+          : (wid === 'safari_tent' ? (fc.interiorSafari || 0x563922) : (fc.interiorHome || 0xf2e8da)));
       scene.fog.color.setHex(fogHex);
       if (scene.fog.isFogExp2) scene.fog.density = gFog.densityInterior !== undefined ? gFog.densityInterior : 0.0014;
-      if (renderer) renderer.toneMappingExposure = gRend.toneMappingExposureInterior || 1.04;
-      dirLight.color.setHex(wid === 'egypt_chamber' ? 0xffe4a0 : (li.sunColor || 0xfff1d4));
-      dirLight.intensity = li.sunIntensity !== undefined ? li.sunIntensity : 0.86;
-      hemiLight.color.setHex(li.hemiSky || 0xfff5e6);
-      hemiLight.groundColor.setHex(li.hemiGround || 0x9b7e62);
-      hemiLight.intensity = li.hemiIntensity !== undefined ? li.hemiIntensity : 0.82;
-      streetLight.intensity = wid === 'egypt_chamber' ? 0.65 : (li.streetIntensity || 0.42);
-      accentLight.intensity = wid === 'egypt_chamber' ? 0.58 : (li.accentIntensity || 0.36);
+      if (renderer) {
+        renderer.toneMappingExposure = gRend.toneMappingExposureInterior || 0.98;
+        renderer.setClearColor(scene.fog.color, 1);
+      }
+      dirLight.color.setHex(wid === 'egypt_chamber' ? 0xffe4a0 : (li.sunColor || 0xffe8c2));
+      dirLight.intensity = li.sunIntensity !== undefined ? li.sunIntensity : 0.72;
+      hemiLight.color.setHex(li.hemiSky || 0xf4e8d4);
+      hemiLight.groundColor.setHex(li.hemiGround || 0x856a4e);
+      hemiLight.intensity = li.hemiIntensity !== undefined ? li.hemiIntensity : 0.64;
+      streetLight.intensity = wid === 'egypt_chamber' ? 0.65 : (li.streetIntensity || 0.16);
+      accentLight.intensity = wid === 'egypt_chamber' ? 0.58 : (li.accentIntensity || 0.14);
+      if (LS.isHD) {
+        const dayEnv = getEnvMapForTime(0);
+        if (dayEnv) scene.environment = dayEnv;
+      }
       if (LS.ghibli && LS.ghibli.setTimeLighting) {
         LS.ghibli.setTimeLighting(0, dirLight.position, scene.fog.color);
       }
       return;
     }
 
-    if (renderer) renderer.toneMappingExposure = gRend.toneMappingExposure || 1.08;
+    if (renderer) renderer.toneMappingExposure = gRend.toneMappingExposure || 1.05;
     const isWarmAfrica = wid === 'safari' || wid === 'egypt' || wid === 'marrakech' || wid === 'marrakech_riad';
+    let winEmissiveIntensity = gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.26;
     if (mode === 1) {
       const ls = gLit.sunset || {};
-      scene.fog.color.setHex(wid === 'marrakech' ? (fc.sunsetMarrakech || 0xe07658) : (isWarmAfrica ? (fc.sunsetAfrica || 0xe88b4f) : (wid === 'kyoto' ? (fc.sunsetKyoto || 0xeb9b6c) : (fc.sunsetDefault || 0xf2a772))));
-      if (scene.fog.isFogExp2) scene.fog.density = gFog.densitySunset !== undefined ? gFog.densitySunset : 0.0056;
-      dirLight.color.setHex(ls.sunColor || 0xff9f52);
-      dirLight.intensity = ls.sunIntensity !== undefined ? ls.sunIntensity : 1.32;
-      hemiLight.color.setHex(ls.hemiSky || 0xffc694);
-      hemiLight.groundColor.setHex(ls.hemiGround || 0x5d455e);
-      hemiLight.intensity = ls.hemiIntensity !== undefined ? ls.hemiIntensity : 0.72;
-      streetLight.intensity = ls.streetIntensity !== undefined ? ls.streetIntensity : 0.85;
-      accentLight.intensity = ls.accentIntensity !== undefined ? ls.accentIntensity : 0.98;
+      scene.fog.color.setHex(wid === 'marrakech' ? (fc.sunsetMarrakech || 0xdb7155) : (isWarmAfrica ? (fc.sunsetAfrica || 0xe2834b) : (wid === 'kyoto' ? (fc.sunsetKyoto || 0xe69262) : (fc.sunsetDefault || 0xed9f6a))));
+      if (scene.fog.isFogExp2) scene.fog.density = gFog.densitySunset !== undefined ? gFog.densitySunset : 0.0054;
+      dirLight.color.setHex(ls.sunColor || 0xff8c44);
+      dirLight.intensity = ls.sunIntensity !== undefined ? ls.sunIntensity : 0.54;
+      hemiLight.color.setHex(ls.hemiSky || 0xf2a26c);
+      hemiLight.groundColor.setHex(ls.hemiGround || 0x48324c);
+      hemiLight.intensity = ls.hemiIntensity !== undefined ? ls.hemiIntensity : 0.25;
+      streetLight.intensity = ls.streetIntensity !== undefined ? ls.streetIntensity : 0.38;
+      accentLight.intensity = ls.accentIntensity !== undefined ? ls.accentIntensity : 0.46;
+      winEmissiveIntensity = gWin.sunsetIntensity !== undefined ? gWin.sunsetIntensity : 0.72;
       if (btn) btn.textContent = '🌇';
     } else if (mode === 2) {
       const ln = gLit.night || {};
-      scene.fog.color.setHex(wid === 'marrakech' ? (fc.nightMarrakech || 0x261e45) : (fc.nightDefault || 0x25355a));
-      if (scene.fog.isFogExp2) scene.fog.density = gFog.densityNight !== undefined ? gFog.densityNight : 0.0068;
-      dirLight.color.setHex(ln.sunColor || 0x89aaf0);
-      dirLight.intensity = ln.sunIntensity !== undefined ? ln.sunIntensity : 0.74;
-      hemiLight.color.setHex(ln.hemiSky || 0x4e6aa2);
-      hemiLight.groundColor.setHex(ln.hemiGround || 0x20273b);
-      hemiLight.intensity = ln.hemiIntensity !== undefined ? ln.hemiIntensity : 0.58;
-      streetLight.intensity = ln.streetIntensity !== undefined ? ln.streetIntensity : 1.22;
-      accentLight.intensity = ln.accentIntensity !== undefined ? ln.accentIntensity : 1.35;
+      scene.fog.color.setHex(wid === 'marrakech' ? (fc.nightMarrakech || 0x241c42) : (fc.nightDefault || 0x1d2b4e));
+      if (scene.fog.isFogExp2) scene.fog.density = gFog.densityNight !== undefined ? gFog.densityNight : 0.0066;
+      dirLight.color.setHex(ln.sunColor || 0x7698e0);
+      dirLight.intensity = ln.sunIntensity !== undefined ? ln.sunIntensity : 0.24;
+      hemiLight.color.setHex(ln.hemiSky || 0x3b548c);
+      hemiLight.groundColor.setHex(ln.hemiGround || 0x141b2c);
+      hemiLight.intensity = ln.hemiIntensity !== undefined ? ln.hemiIntensity : 0.16;
+      streetLight.intensity = ln.streetIntensity !== undefined ? ln.streetIntensity : 0.38;
+      accentLight.intensity = ln.accentIntensity !== undefined ? ln.accentIntensity : 0.44;
+      winEmissiveIntensity = gWin.nightIntensity !== undefined ? gWin.nightIntensity : 1.45;
       if (btn) btn.textContent = '🌙';
     } else {
       const ld = gLit.day || {};
-      scene.fog.color.setHex(wid === 'egypt' ? (fc.dayEgypt || 0xf2dfb8) : (wid === 'marrakech' ? (fc.dayMarrakech || 0xf2d3be) : (wid === 'safari' ? (fc.daySafari || 0xeddcb8) : (wid === 'kyoto' ? (fc.dayKyoto || 0xc8e4f2) : (fc.dayDefault || 0xcfe8f8)))));
-      if (scene.fog.isFogExp2) scene.fog.density = isWarmAfrica ? (gFog.densityAfrica || 0.0052) : (gFog.densityDay !== undefined ? gFog.densityDay : 0.0046);
-      dirLight.color.setHex(isWarmAfrica ? 0xffe4a8 : (ld.sunColor || 0xffecc4));
-      dirLight.intensity = ld.sunIntensity !== undefined ? ld.sunIntensity : 1.28;
-      hemiLight.color.setHex(isWarmAfrica ? 0xb4d8ff : (ld.hemiSky || 0x9fd2ff));
-      hemiLight.groundColor.setHex(wid === 'marrakech' ? 0x8f5b42 : (isWarmAfrica ? 0x8a6d3b : (ld.hemiGround || 0x7b8c5a)));
-      hemiLight.intensity = ld.hemiIntensity !== undefined ? ld.hemiIntensity : 0.78;
-      streetLight.intensity = ld.streetIntensity !== undefined ? ld.streetIntensity : 0.36;
-      accentLight.intensity = ld.accentIntensity !== undefined ? ld.accentIntensity : 0.44;
+      scene.fog.color.setHex(wid === 'egypt' ? (fc.dayEgypt || 0xf0dab0) : (wid === 'marrakech' ? (fc.dayMarrakech || 0xefcbb4) : (wid === 'safari' ? (fc.daySafari || 0xead7b0) : (wid === 'kyoto' ? (fc.dayKyoto || 0xc4e0f2) : (fc.dayDefault || 0xcbe6f8)))));
+      if (scene.fog.isFogExp2) scene.fog.density = isWarmAfrica ? (gFog.densityAfrica || 0.0050) : (gFog.densityDay !== undefined ? gFog.densityDay : 0.0044);
+      dirLight.color.setHex(isWarmAfrica ? 0xffe4a8 : (ld.sunColor || 0xffe4b6));
+      dirLight.intensity = ld.sunIntensity !== undefined ? ld.sunIntensity : 0.50;
+      hemiLight.color.setHex(isWarmAfrica ? 0xb4d8ff : (ld.hemiSky || 0x8cc6fa));
+      hemiLight.groundColor.setHex(wid === 'marrakech' ? 0x8f5b42 : (isWarmAfrica ? 0x8a6d3b : (ld.hemiGround || 0x627347)));
+      hemiLight.intensity = ld.hemiIntensity !== undefined ? ld.hemiIntensity : 0.26;
+      streetLight.intensity = ld.streetIntensity !== undefined ? ld.streetIntensity : 0.14;
+      accentLight.intensity = ld.accentIntensity !== undefined ? ld.accentIntensity : 0.18;
+      winEmissiveIntensity = gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.26;
       if (btn) btn.textContent = '🌤️';
     }
+    if (renderer) renderer.setClearColor(scene.fog.color, 1);
+    if (LS.isHD) {
+      const envT = getEnvMapForTime(mode);
+      if (envT) scene.environment = envT;
+    }
+
+    // Warm lived-in window emissives scale seamlessly across Day / Sunset / Night!
+    if (LS.activeWorld && LS.activeWorld.warmWindowMats) {
+      const winList = LS.activeWorld.warmWindowMats;
+      const winColHex = mode === 2 ? (gWin.nightColor || 0xffc454) : (gWin.dayColor || 0xffdc8e);
+      for (let i = 0; i < winList.length; i++) {
+        const entry = winList[i];
+        const m = entry && entry.mat ? entry.mat : entry;
+        if (!m || !m.emissive) continue;
+        const mult = (entry && entry.mult) || 1.0;
+        m.emissive.setHex(winColHex);
+        m.emissiveIntensity = winEmissiveIntensity * mult;
+      }
+    }
+
     if (LS.hdPost && LS.hdPost.setTimeMode) LS.hdPost.setTimeMode(mode);
     if (LS.ghibli && LS.ghibli.setTimeLighting) {
       LS.ghibli.setTimeLighting(mode, dirLight.position, scene.fog.color);
@@ -566,7 +611,8 @@ window.LailaSalma = window.LailaSalma || {};
       : (frustMap[worldId] ? worldId : 'default_outdoor');
     const fr = frustMap[fKey];
     if (fr) {
-      dirLight.position.set(fr.pos[0], fr.pos[1], fr.pos[2]);
+      const sunPos = fr.pos ? fr.pos : computeSunPosition(fr.distScale || 1.0);
+      dirLight.position.set(sunPos[0], sunPos[1], sunPos[2]);
       dirLight.shadow.camera.left = fr.left;
       dirLight.shadow.camera.right = fr.right;
       dirLight.shadow.camera.top = fr.top;
@@ -3175,33 +3221,43 @@ window.LailaSalma = window.LailaSalma || {};
     }
   }
 
+  const envMapCache = {};
+  function getEnvMapForTime(mode) {
+    const k = mode === 1 ? 1 : (mode === 2 ? 2 : 0);
+    if (envMapCache[k]) return envMapCache[k];
+    if (!renderer || typeof THREE.PMREMGenerator === 'undefined') return null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envScene = new THREE.Scene();
+      const envDome = new THREE.Mesh(
+        new THREE.SphereGeometry(40, 20, 14),
+        new THREE.MeshBasicMaterial({ map: LS.createSkyTexture(k, 'tokyo'), side: THREE.BackSide })
+      );
+      envScene.add(envDome);
+      const floorHex = k === 2 ? 0x162036 : (k === 1 ? 0x6e4e44 : 0x6ea35a);
+      const envFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(38, 16),
+        new THREE.MeshBasicMaterial({ color: floorHex })
+      );
+      envFloor.rotation.x = -Math.PI / 2;
+      envFloor.position.y = -6;
+      envScene.add(envFloor);
+      envMapCache[k] = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+      return envMapCache[k];
+    } catch (e) {
+      console.warn('[HD PMREM]', e);
+      return null;
+    }
+  }
+
   function initHDAtmosphere() {
     if (!LS.isHD) return;
 
     // 1. Procedural Sky PMREM Environment Map for realistic water, glass, ceramic & wood sheen (0 extra lights!)
-    try {
-      if (THREE.PMREMGenerator) {
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        pmrem.compileEquirectangularShader();
-        const envScene = new THREE.Scene();
-        const envDome = new THREE.Mesh(
-          new THREE.SphereGeometry(40, 20, 14),
-          new THREE.MeshBasicMaterial({ map: LS.createSkyTexture(0, 'tokyo'), side: THREE.BackSide })
-        );
-        envScene.add(envDome);
-        const envFloor = new THREE.Mesh(
-          new THREE.CircleGeometry(38, 16),
-          new THREE.MeshBasicMaterial({ color: 0x6ea35a })
-        );
-        envFloor.rotation.x = -Math.PI / 2;
-        envFloor.position.y = -6;
-        envScene.add(envFloor);
-        scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-        pmrem.dispose();
-      }
-    } catch (e) {
-      console.warn('[HD PMREM]', e);
-    }
+    const dayEnv = getEnvMapForTime(0);
+    if (dayEnv) scene.environment = dayEnv;
 
     // 2. Two-Tone Volumetric Shinkai Cumulus Clouds (sunlit cream crown + cool sky-lavender underside!)
     hdCloudsGroup = new THREE.Group();
@@ -3438,30 +3494,31 @@ window.LailaSalma = window.LailaSalma || {};
 
     // 3-LAYER LIGHTING WITHIN STRICT 4-LIGHT WEBGL BUDGET!
     hemiLight = new THREE.HemisphereLight(
-      gLit.hemiSky || 0x9fd2ff,
-      gLit.hemiGround || 0x7b8c5a,
-      gLit.hemiIntensity !== undefined ? gLit.hemiIntensity : 0.78
+      gLit.hemiSky || 0x90caf9,
+      gLit.hemiGround || 0x6c7c4e,
+      gLit.hemiIntensity !== undefined ? gLit.hemiIntensity : 0.62
     );
     scene.add(hemiLight);
 
+    const initSun = computeSunPosition(1.0);
     dirLight = new THREE.DirectionalLight(
-      gLit.sunColor || 0xffecc4,
-      gLit.sunIntensity !== undefined ? gLit.sunIntensity : 1.28
+      gLit.sunColor || 0xffe8bc,
+      gLit.sunIntensity !== undefined ? gLit.sunIntensity : 1.08
     );
-    dirLight.position.set(28, 30, 20);
+    dirLight.position.set(initSun[0], initSun[1], initSun[2]);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = qCfg.shadowSize;
     dirLight.shadow.mapSize.height = qCfg.shadowSize;
-    dirLight.shadow.bias = gRend.shadowBias !== undefined ? gRend.shadowBias : -0.00025;
-    dirLight.shadow.normalBias = gRend.shadowNormalBias !== undefined ? gRend.shadowNormalBias : 0.028;
+    dirLight.shadow.bias = gRend.shadowBias !== undefined ? gRend.shadowBias : -0.00028;
+    dirLight.shadow.normalBias = gRend.shadowNormalBias !== undefined ? gRend.shadowNormalBias : 0.026;
     if (gRend.shadowRadius !== undefined) dirLight.shadow.radius = gRend.shadowRadius;
     scene.add(dirLight);
 
-    streetLight = new THREE.PointLight(0xffd79a, gLit.streetIntensity || 0.36, 32);
+    streetLight = new THREE.PointLight(0xffd79a, gLit.streetIntensity || 0.28, 36);
     streetLight.position.set(0, 4.4, -12.5);
     scene.add(streetLight);
 
-    accentLight = new THREE.PointLight(0xffcf88, gLit.accentIntensity || 0.44, 28);
+    accentLight = new THREE.PointLight(0xffcf88, gLit.accentIntensity || 0.36, 32);
     accentLight.position.set(22.0, 4.2, -8.0);
     scene.add(accentLight);
 

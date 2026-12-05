@@ -511,22 +511,28 @@ window.LailaSalma = window.LailaSalma || {};
             m.userData._botwRimPatched = true;
             m.userData._botwRimActive = true;
             m.onBeforeCompile = shader => {
-              shader.uniforms.uBotwRimStrength = { value: m.userData._botwRimActive ? 0.20 : 0.0 };
+              const cfgRim = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.shader && LS.GRAPHICS_CONFIG.shader.rimStrength) || 0.22;
+              shader.uniforms.uBotwRimStrength = { value: m.userData._botwRimActive ? cfgRim : 0.0 };
+              shader.uniforms.uBotwRimCol = (LS.ghibli && LS.ghibli.GLOBAL && LS.ghibli.GLOBAL.uRimCol)
+                ? LS.ghibli.GLOBAL.uRimCol
+                : { value: new THREE.Color(0xfff0c8) };
               m.userData._botwRimUniform = shader.uniforms.uBotwRimStrength;
               shader.fragmentShader = shader.fragmentShader.replace(
                 '#include <common>',
-                '#include <common>\nuniform float uBotwRimStrength;'
+                '#include <common>\nuniform float uBotwRimStrength;\nuniform vec3 uBotwRimCol;'
               ).replace(
                 '#include <dithering_fragment>',
                 `vec3 botwViewDir = normalize(vViewPosition);
-                float botwRim = pow(1.0 - max(dot(normalize(normal), botwViewDir), 0.0), 2.9);
-                gl_FragColor.rgb += vec3(1.0, 0.93, 0.72) * botwRim * uBotwRimStrength;
+                float botwRim = pow(1.0 - max(dot(normalize(normal), botwViewDir), 0.0), 3.0);
+                gl_FragColor.rgb += uBotwRimCol * botwRim * uBotwRimStrength;
                 #include <dithering_fragment>`
               );
             };
-            m.customProgramCacheKey = () => 'ls_ghibli_botw_sunlit_v2';
+            m.customProgramCacheKey = () => 'ls_ghibli_botw_sunlit_v3';
           }
-          if (m.userData._botwRimUniform) m.userData._botwRimUniform.value = 0.20;
+          if (m.userData._botwRimUniform) {
+            m.userData._botwRimUniform.value = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.shader && LS.GRAPHICS_CONFIG.shader.rimStrength) || 0.22;
+          }
           m.userData._botwRimActive = true;
         } else {
           if (m.roughness !== undefined) m.roughness = rec.roughness;

@@ -229,28 +229,38 @@ window.LailaSalma = window.LailaSalma || {};
   function createGhibliMat(color, opts) {
     const raw = Object.assign({ color: color !== undefined ? color : 0xffffff }, opts || {});
     const gCfg = LS.GRAPHICS_CONFIG || {};
+    const shCfg = gCfg.shader || {};
     const useSRGB = !gCfg.renderer || gCfg.renderer.outputSRGB !== false;
 
     if (raw.map && useSRGB && raw.map.encoding !== THREE.sRGBEncoding) {
       raw.map.encoding = THREE.sRGBEncoding;
     }
 
+    const inferredMicro = raw.microKind || (raw.map && raw.map.userData && raw.map.userData.microKind) || null;
     let micro = null;
-    if (raw.microKind) {
-      micro = getMicroDetailMaps(raw.microKind, raw.microRepX || 2, raw.microRepY || 2);
+    if (inferredMicro && !raw.alphaTest) {
+      const mRepX = raw.microRepX || (raw.map && raw.map.repeat ? Math.max(1, raw.map.repeat.x) : 2);
+      const mRepY = raw.microRepY || (raw.map && raw.map.repeat ? Math.max(1, raw.map.repeat.y) : 2);
+      micro = getMicroDetailMaps(inferredMicro, mRepX, mRepY);
     }
 
-    const wantStandard = Boolean(raw.standard || raw.roughness !== undefined || raw.metalness !== undefined || raw.microKind);
+    const wantStandard = Boolean(raw.standard || raw.roughness !== undefined || raw.metalness !== undefined || micro);
     if (wantStandard) {
+      let defRough = shCfg.matteRoughness || 0.84;
+      if (inferredMicro === 'wood') defRough = shCfg.woodRoughness || 0.54;
+      else if (inferredMicro === 'roof') defRough = 0.68;
+      else if (inferredMicro === 'stone') defRough = 0.80;
+      else if (inferredMicro === 'grass') defRough = 0.82;
+
       const stdCfg = {
         color: raw.color,
-        roughness: raw.roughness !== undefined ? raw.roughness : ((gCfg.shader && gCfg.shader.matteRoughness) || 0.82),
+        roughness: raw.roughness !== undefined ? raw.roughness : defRough,
         metalness: raw.metalness !== undefined ? raw.metalness : 0.03
       };
       if (raw.map) stdCfg.map = raw.map;
       if (raw.normalMap || (micro && micro.normalMap)) {
         stdCfg.normalMap = raw.normalMap || micro.normalMap;
-        const ns = (gCfg.shader && gCfg.shader.microNormalScale) || 0.38;
+        const ns = shCfg.microNormalScale !== undefined ? shCfg.microNormalScale : 0.42;
         stdCfg.normalScale = raw.normalScale || new THREE.Vector2(ns, ns);
       } else if (raw.bumpMap) {
         stdCfg.bumpMap = raw.bumpMap;
@@ -713,6 +723,10 @@ window.LailaSalma = window.LailaSalma || {};
     if (rx || ry) t.repeat.set(rx || 1, ry || 1);
     t.anisotropy = LS.maxAnisotropy || 8;
     t.encoding = THREE.sRGBEncoding;
+    const PAINTED_MICRO = { cobble: 'stone', plaster: 'stucco', roof: 'roof', meadow: 'grass', woodFloor: 'wood', bark: 'wood' };
+    if (PAINTED_MICRO[key]) {
+      t.userData = Object.assign({}, t.userData, { microKind: PAINTED_MICRO[key] });
+    }
     paintedTexCache[ck] = t;
     return t;
   }

@@ -1033,25 +1033,25 @@ window.LailaSalma = window.LailaSalma || {};
       'void main() {',
       '  vec4 tex = texture2D(tDiffuse, vUv);',
       '  vec3 col = tex.rgb;',
-      '  // Gentle highlight rolloff preserving crisp cream plaster & sky detail under sRGB + ACES',
-      '  vec3 over = max(col - vec3(0.76), vec3(0.0));',
-      '  col = min(col, vec3(0.76)) + over / (1.0 + over * 2.6);',
+      '  // Soft highlight rolloff preserving sunlit plaster & sky detail under ACES + SRGB',
+      '  vec3 over = max(col - vec3(0.78), vec3(0.0));',
+      '  col = min(col, vec3(0.78)) + over / (1.0 + over * 2.5);',
       '  float lum = dot(col, vec3(0.299, 0.587, 0.114));',
       '  // Makoto Shinkai warm-gold afternoon sunlight vs cool slate-indigo shadows!',
-      '  vec3 coolTint = vec3(0.92, 0.96, 1.08);',
+      '  vec3 coolTint = vec3(0.93, 0.96, 1.07);',
       '  vec3 warmTint = mix(vec3(1.02, 1.00, 0.96), vec3(1.10, 0.95, 0.84), clamp(uTimeMode, 0.0, 1.0));',
       '  col *= mix(coolTint, warmTint, smoothstep(0.14, 0.78, lum));',
       '  // Soft atmospheric afternoon sun-shaft glow descending from upper horizon',
       '  float sunDist = distance(vUv, vec2(0.56, 0.78));',
-      '  float sunGlow = exp(-sunDist * 4.5) * (uTimeMode > 1.5 ? 0.01 : (uTimeMode > 0.5 ? 0.06 : 0.02));',
+      '  float sunGlow = exp(-sunDist * 4.5) * (uTimeMode > 1.5 ? 0.01 : (uTimeMode > 0.5 ? 0.055 : 0.018));',
       '  col += vec3(1.0, 0.89, 0.70) * sunGlow;',
       '  // Lush anime vibrance & clean contrast without highlight clipping',
       '  float avg = (col.r + col.g + col.b) / 3.0;',
-      '  col = mix(vec3(avg), col, 1.14);',
-      '  col = (col - 0.5) * 1.02 + 0.5;',
+      '  col = mix(vec3(avg), col, 1.12);',
+      '  col = (col - 0.5) * 1.03 + 0.5;',
       '  // Subtle cinematic edge framing',
       '  float dist = distance(vUv, vec2(0.5));',
-      '  col *= smoothstep(1.06, 0.38, dist * 0.50);',
+      '  col *= smoothstep(1.08, 0.40, dist * 0.46);',
       '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);',
       '}'
     ].join('\n')
@@ -1079,10 +1079,12 @@ window.LailaSalma = window.LailaSalma || {};
         };
 
         let renderTarget = null;
+        let hasMSAA = false;
         const isWebGL2 = renderer.capabilities && renderer.capabilities.isWebGL2;
         if (isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget !== 'undefined' && (gPost.msaaSamples || 0) > 1) {
           renderTarget = new THREE.WebGLMultisampleRenderTarget(rtW, rtH, rtOpts);
           renderTarget.samples = Math.min(gPost.msaaSamples || 4, 4);
+          hasMSAA = true;
         } else {
           renderTarget = new THREE.WebGLRenderTarget(rtW, rtH, rtOpts);
         }
@@ -1093,9 +1095,9 @@ window.LailaSalma = window.LailaSalma || {};
         if (typeof THREE.UnrealBloomPass !== 'undefined') {
           const bloom = new THREE.UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
-            gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.14,
-            gPost.bloomRadius !== undefined ? gPost.bloomRadius : 0.44,
-            gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.90
+            gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.16,
+            gPost.bloomRadius !== undefined ? gPost.bloomRadius : 0.40,
+            gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.88
           );
           composer.addPass(bloom);
           LS.hdPost.bloomPass = bloom;
@@ -1106,7 +1108,8 @@ window.LailaSalma = window.LailaSalma || {};
           composer.addPass(grade);
           LS.hdPost.gradePass = grade;
 
-          if ((gPost.useFXAA !== false) && typeof THREE.FXAAShader !== 'undefined') {
+          const wantFXAA = gPost.aaMode === 'fxaa' || (gPost.aaMode !== 'msaa' && !hasMSAA && gPost.useFXAA !== false);
+          if (wantFXAA && typeof THREE.FXAAShader !== 'undefined') {
             const fxaa = new THREE.ShaderPass(THREE.FXAAShader);
             fxaa.material.uniforms.resolution.value.set(1 / rtW, 1 / rtH);
             composer.addPass(fxaa);
@@ -1150,11 +1153,11 @@ window.LailaSalma = window.LailaSalma || {};
       }
       if (LS.hdPost.bloomPass) {
         LS.hdPost.bloomPass.strength = mode === 1
-          ? (gPost.bloomStrengthSunset !== undefined ? gPost.bloomStrengthSunset : 0.23)
-          : (mode === 2 ? (gPost.bloomStrengthNight !== undefined ? gPost.bloomStrengthNight : 0.32) : (gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.14));
+          ? (gPost.bloomStrengthSunset !== undefined ? gPost.bloomStrengthSunset : 0.24)
+          : (mode === 2 ? (gPost.bloomStrengthNight !== undefined ? gPost.bloomStrengthNight : 0.32) : (gPost.bloomStrengthDay !== undefined ? gPost.bloomStrengthDay : 0.16));
         LS.hdPost.bloomPass.threshold = mode === 2
-          ? (gPost.bloomThresholdNight !== undefined ? gPost.bloomThresholdNight : 0.72)
-          : (mode === 1 ? (gPost.bloomThresholdSunset !== undefined ? gPost.bloomThresholdSunset : 0.84) : (gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.90));
+          ? (gPost.bloomThresholdNight !== undefined ? gPost.bloomThresholdNight : 0.74)
+          : (mode === 1 ? (gPost.bloomThresholdSunset !== undefined ? gPost.bloomThresholdSunset : 0.82) : (gPost.bloomThresholdDay !== undefined ? gPost.bloomThresholdDay : 0.88));
       }
       animatedUniforms.forEach(u => {
         if (u.uTimeMode) u.uTimeMode.value = mode;

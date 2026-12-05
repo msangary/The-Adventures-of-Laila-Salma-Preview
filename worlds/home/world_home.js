@@ -9,8 +9,8 @@ window.LailaSalma = window.LailaSalma || {};
   function createParkBench(woodHex, ironHex) {
     const g = new THREE.Group();
     const woodTex = (LS.ghibli && LS.ghibli.getPaintedTex) ? LS.ghibli.getPaintedTex('woodFloor', 1.4, 0.5) : null;
-    const wood = LS.makeToonMat(woodHex || 0xb67b4d, woodTex ? { map: woodTex } : {});
-    const iron = LS.makeToonMat(ironHex || 0x2c363f);
+    const wood = LS.makeStylizedPBRMat(woodHex || 0xb67b4d, woodTex ? { map: woodTex, microKind: 'wood', roughness: 0.54 } : { microKind: 'wood', roughness: 0.54 });
+    const iron = LS.makeStylizedPBRMat(ironHex || 0x2c363f, { roughness: 0.42, metalness: 0.45 });
     const addOut = (LS.ghibli && LS.ghibli.addInkOutline) ? LS.ghibli.addInkOutline : function () {};
     // Seat slats
     [-0.14, 0.04, 0.22].forEach(z => {
@@ -373,6 +373,7 @@ window.LailaSalma = window.LailaSalma || {};
       butterflies: [],
       pondDucks: [],
       skyBirds: [],
+      warmWindowMats: [],
       diningConfigs: {
         home_restaurant: {
           lailaSeat: new THREE.Vector3(23.5, 0.18, -8.2),
@@ -388,6 +389,18 @@ window.LailaSalma = window.LailaSalma || {};
         }
       }
     };
+
+    function makeWarmWindowMat(baseHex, mult) {
+      const gWin = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.lighting && LS.GRAPHICS_CONFIG.lighting.warmWindowGlow) || {};
+      const m = LS.makeStylizedPBRMat(baseHex || 0x9bd3f2, {
+        emissive: gWin.dayColor || 0xffe29c,
+        emissiveIntensity: (gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.34) * (mult || 1.0),
+        roughness: 0.14,
+        metalness: 0.12
+      });
+      W.warmWindowMats.push({ mat: m, mult: mult || 1.0 });
+      return m;
+    }
 
     function addCollider(x, z, hw, hd) {
       W.colliders.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
@@ -428,9 +441,9 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(grass);
 
       const roadMat = LS.makeSurfaceMat(LS.createGravelPathTexture());
-      const sidewalkMat = LS.makeToonMat(0xeae0cc);
-      const curbMat = LS.makeToonMat(0xcbbda4);
-      const stripeMat = LS.makeToonMat(0xfffaf0);
+      const sidewalkMat = LS.makeStylizedPBRMat(0xeae0cc, { microKind: 'stone', microRepX: 8, microRepY: 8, roughness: 0.84 });
+      const curbMat = LS.makeStylizedPBRMat(0xcbbda4, { microKind: 'stone', microRepX: 6, microRepY: 1, roughness: 0.80 });
+      const stripeMat = LS.makeStylizedPBRMat(0xfffaf0, { microKind: 'stone', roughness: 0.86 });
 
       // Main North-South Entry Boulevard (Gatehouse Z=36 -> Courtyard Z=3 -> Apartment Z=-12)
       const mainWalk = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 58), sidewalkMat);
@@ -523,9 +536,9 @@ window.LailaSalma = window.LailaSalma || {};
     safeRun('fountain', () => {
       const fg = new THREE.Group();
       fg.position.set(0, 0, 3.0);
-      const stoneMat = LS.makeToonMat(0xebe3d5);
-      const trimStone = LS.makeToonMat(0xd5c8b4);
-      const brassMat = LS.makeToonMat(0xd4a359);
+      const stoneMat = LS.makeStylizedPBRMat(0xebe3d5, { microKind: 'stone', microRepX: 3, microRepY: 2, roughness: 0.78 });
+      const trimStone = LS.makeStylizedPBRMat(0xd5c8b4, { microKind: 'stone', microRepX: 2, microRepY: 1, roughness: 0.80 });
+      const brassMat = LS.makeStylizedPBRMat(0xd4a359, { roughness: 0.28, metalness: 0.72 });
 
       // Stepped circular stone plinth + recessed basin floor so turquoise water gleams clearly!
       const step = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.45, 0.16, 28), trimStone);
@@ -648,12 +661,7 @@ window.LailaSalma = window.LailaSalma || {};
       const terraRoof = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#c25a3c'), microKind: 'roof', microRepX: 5, microRepY: 4, roughness: 0.72 });
       const woodMat = LS.makeStylizedPBRMat(0x6e472b, { microKind: 'wood', microRepX: 2, microRepY: 2, roughness: 0.56 });
       const railMat = LS.makeStylizedPBRMat(0x32404d, { roughness: 0.34, metalness: 0.45 });
-      const winMat = LS.makeStylizedPBRMat(0x9bd3f2, {
-        emissive: gWin.dayColor || 0xffe39e,
-        emissiveIntensity: gWin.dayIntensity !== undefined ? gWin.dayIntensity : 0.42,
-        roughness: 0.14,
-        metalness: 0.12
-      });
+      const winMat = makeWarmWindowMat(0x9bd3f2, 1.0);
       const ivyMat = LS.makeToonMat(0x3f8f47, { windSway: 0.05 });
 
       // Main 3-story structure + stone ground-floor base wainscot + corner pilasters
@@ -866,15 +874,15 @@ window.LailaSalma = window.LailaSalma || {};
       g.position.set(-31.0, 0, -12.0);
       g.rotation.y = Math.PI / 2;
 
-      const wallMat = LS.makeToonMat(0xffffff, { map: LS.createPlasterTexture('#f7ead4') });
-      const brickMat = LS.makeToonMat(0xb85842);
-      const roofMat = LS.makeToonMat(0xffffff, { map: LS.createRoofTileTexture('#3f5c78') });
-      const winMat = LS.makeEmissiveMat(0x9bd3f2, 0xffe8b0, 0.34);
-      const trimMat = LS.makeToonMat(0xfffaf0);
-      const brassMat = LS.makeToonMat(0xe9c46a);
+      const wallMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#f7ead4'), microKind: 'stucco', microRepX: 3, microRepY: 2, roughness: 0.86 });
+      const brickMat = LS.makeStylizedPBRMat(0xb85842, { microKind: 'stone', microRepX: 5, microRepY: 1, roughness: 0.84 });
+      const roofMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#3f5c78'), microKind: 'roof', microRepX: 4, microRepY: 3, roughness: 0.68 });
+      const winMat = makeWarmWindowMat(0x9bd3f2, 1.0);
+      const trimMat = LS.makeStylizedPBRMat(0xfffaf0, { microKind: 'stucco', roughness: 0.82 });
+      const brassMat = LS.makeStylizedPBRMat(0xe9c46a, { roughness: 0.28, metalness: 0.72 });
 
       // Paved School Courtyard Pad
-      const yard = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.06, 8.2), LS.makeToonMat(0xe5dbc8));
+      const yard = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.06, 8.2), LS.makeStylizedPBRMat(0xe5dbc8, { microKind: 'stone', microRepX: 4, microRepY: 2, roughness: 0.82 }));
       yard.position.set(0, 0.03, 7.5); yard.receiveShadow = true; g.add(yard);
 
       const body = new THREE.Mesh(new THREE.BoxGeometry(15.4, 7.0, 9.4), wallMat);
@@ -1000,16 +1008,16 @@ window.LailaSalma = window.LailaSalma || {};
       g.position.set(31.0, 0, -10.0);
       g.rotation.y = -Math.PI / 2;
 
-      const wallMat = LS.makeToonMat(0xffffff, { map: LS.createPlasterTexture('#fdf1dc') });
-      const stoneMat = LS.makeToonMat(0xd6c3aa);
-      const roofMat = LS.makeToonMat(0xffffff, { map: LS.createRoofTileTexture('#b85236') });
-      const woodMat = LS.makeToonMat(0x5e3a22);
-      const winMat = LS.makeEmissiveMat(0xffe7b2, 0xffc663, 0.62);
-      const vineMat = LS.makeToonMat(0x3f8f47);
+      const wallMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#fdf1dc'), microKind: 'stucco', microRepX: 3, microRepY: 2, roughness: 0.86 });
+      const stoneMat = LS.makeStylizedPBRMat(0xd6c3aa, { microKind: 'stone', microRepX: 4, microRepY: 1, roughness: 0.82 });
+      const roofMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#b85236'), microKind: 'roof', microRepX: 4, microRepY: 3, roughness: 0.68 });
+      const woodMat = LS.makeStylizedPBRMat(0x5e3a22, { microKind: 'wood', microRepX: 2, microRepY: 2, roughness: 0.54 });
+      const winMat = makeWarmWindowMat(0xffe7b2, 1.15);
+      const vineMat = LS.makeToonMat(0x3f8f47, { windSway: 0.04 });
       const bougMat = LS.makeToonMat(0xe65282);
 
       // Sunlit Garden Stone Terrace & Entry Path!
-      const patioPad = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.08, 7.6), LS.makeToonMat(0xdfd0b8));
+      const patioPad = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.08, 7.6), LS.makeStylizedPBRMat(0xdfd0b8, { microKind: 'stone', microRepX: 4, microRepY: 2, roughness: 0.82 }));
       patioPad.position.set(0, 0.04, 7.2); patioPad.receiveShadow = true; g.add(patioPad);
 
       const body = new THREE.Mesh(new THREE.BoxGeometry(12.8, 5.8, 8.8), wallMat);
@@ -1109,9 +1117,9 @@ window.LailaSalma = window.LailaSalma || {};
     // Gated Community Security Gatehouse, Lift Barrier Arm & Perimeter Wall!
     // -----------------------------------------------------------------------
     safeRun('gated_wall', () => {
-      const wallMat = LS.makeToonMat(0xebe2d3);
-      const capMat = LS.makeToonMat(0xc46b4b);
-      const ironMat = LS.makeToonMat(0x2d3748);
+      const wallMat = LS.makeStylizedPBRMat(0xebe2d3, { microKind: 'stucco', microRepX: 4, microRepY: 1, roughness: 0.86 });
+      const capMat = LS.makeStylizedPBRMat(0xc46b4b, { microKind: 'roof', microRepX: 4, microRepY: 1, roughness: 0.72 });
+      const ironMat = LS.makeStylizedPBRMat(0x2d3748, { roughness: 0.38, metalness: 0.45 });
       const hedgeMat = LS.makeToonMat(0x4b9349);
       const flowerColors = [0xff7aa2, 0xf7a8c4, 0xffd166];
 
@@ -1193,9 +1201,10 @@ window.LailaSalma = window.LailaSalma || {};
       // Detailed Guard Booth with Glass Windows & Awning
       const booth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.1, 3.2), wallMat);
       booth.position.set(9.4, 1.55, 34.2); booth.castShadow = true; worldGroup.add(booth);
-      const boothWin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 3.32), LS.makeEmissiveMat(0xa8e0ff, 0xffe4a0, 0.42));
+      const boothWinMat = makeWarmWindowMat(0xa8e0ff, 1.1);
+      const boothWin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 3.32), boothWinMat);
       boothWin.position.set(9.4, 1.95, 34.2); worldGroup.add(boothWin);
-      const boothWinS = new THREE.Mesh(new THREE.BoxGeometry(3.52, 1.2, 2.2), LS.makeEmissiveMat(0xa8e0ff, 0xffe4a0, 0.42));
+      const boothWinS = new THREE.Mesh(new THREE.BoxGeometry(3.52, 1.2, 2.2), boothWinMat);
       boothWinS.position.set(9.4, 1.95, 34.2); worldGroup.add(boothWinS);
       const boothRoof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.25, 4), capMat);
       boothRoof.position.set(9.4, 3.72, 34.2); boothRoof.rotation.y = Math.PI / 4; worldGroup.add(boothRoof);
@@ -1292,31 +1301,31 @@ window.LailaSalma = window.LailaSalma || {};
     // Detailed Neighboring Villas, Upgraded Playground, Cars, Lamps & Cart!
     // -----------------------------------------------------------------------
     safeRun('neighbors_and_park', () => {
+      const sharedVillaWinMat = makeWarmWindowMat(0x9bd3f2, 1.0);
       function addNeighborVilla(x, z, rotY, wallHex, roofHex, shutterHex) {
         const g = new THREE.Group();
         g.position.set(x, 0, z);
         g.rotation.y = rotY;
-        const body = new THREE.Mesh(new THREE.BoxGeometry(10.8, 7.4, 7.8), LS.makeToonMat(0xffffff, { map: LS.createPlasterTexture(wallHex) }));
+        const body = new THREE.Mesh(new THREE.BoxGeometry(10.8, 7.4, 7.8), LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture(wallHex), microKind: 'stucco', microRepX: 3, microRepY: 2, roughness: 0.86 }));
         body.position.y = 3.7; body.castShadow = true; body.receiveShadow = true; g.add(body);
-        const trim = LS.makeToonMat(0xfffaf0);
+        const trim = LS.makeStylizedPBRMat(0xfffaf0, { microKind: 'stucco', roughness: 0.82 });
         const band = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.28, 8.1), trim);
         band.position.y = 3.8; g.add(band);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 2.4, 4), LS.makeToonMat(0xffffff, { map: LS.createRoofTileTexture(roofHex) }));
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 2.4, 4), LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture(roofHex), microKind: 'roof', microRepX: 4, microRepY: 3, roughness: 0.68 }));
         roof.position.y = 8.6; roof.rotation.y = Math.PI / 4; roof.scale.set(1.06, 1, 0.78); roof.castShadow = true; g.add(roof);
-        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), LS.makeToonMat(0xb85842));
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), LS.makeStylizedPBRMat(0xb85842, { microKind: 'stone', roughness: 0.84 }));
         chim.position.set(2.6, 8.9, -1.0); g.add(chim);
 
-        const winMat = LS.makeEmissiveMat(0x9bd3f2, 0xffe4a0, 0.30);
         [-2.9, 2.9].forEach(wx => {
           [2.15, 5.4].forEach(wy => {
-            const dw = createDetailedWindow(1.85, 1.35, winMat, trim, shutterHex || 0x4a6b5d);
+            const dw = createDetailedWindow(1.85, 1.35, sharedVillaWinMat, trim, shutterHex || 0x4a6b5d);
             dw.position.set(wx, wy, 3.92); g.add(dw);
           });
         });
         // Cozy front porch doorway + awning + potted tree
-        const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.35, 0.2), LS.makeToonMat(0x7a4e2d));
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.35, 0.2), LS.makeStylizedPBRMat(0x7a4e2d, { microKind: 'wood', roughness: 0.54 }));
         door.position.set(0, 1.18, 3.92); g.add(door);
-        const porch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 1.25), LS.makeToonMat(roofHex));
+        const porch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 1.25), LS.makeStylizedPBRMat(roofHex, { microKind: 'roof', roughness: 0.70 }));
         porch.position.set(0, 2.65, 4.45); porch.rotation.x = 0.2; g.add(porch);
         const fp = createFlowerPlanter(2.4, 0.75, [0xff7aa2, 0xffd166]);
         fp.position.set(-2.9, 0, 4.35); g.add(fp);

@@ -43,11 +43,16 @@ window.LailaSalma = window.LailaSalma || {};
       tex.encoding = THREE.sRGBEncoding;
     }
     const cfg = Object.assign({ map: tex }, opts || {});
+    const mk = cfg.microKind || (tex && tex.userData && tex.userData.microKind) || null;
     if (LS.ghibli && LS.ghibli.createGhibliMat) {
-      return LS.ghibli.createGhibliMat(cfg.color !== undefined ? cfg.color : 0xffffff, Object.assign({
-        bumpMap: tex,
-        bumpScale: 0.032
-      }, cfg));
+      const gOpts = Object.assign({}, cfg);
+      if (mk) {
+        gOpts.microKind = mk;
+      } else if (!gOpts.normalMap && !gOpts.bumpMap) {
+        gOpts.bumpMap = tex;
+        gOpts.bumpScale = 0.032;
+      }
+      return LS.ghibli.createGhibliMat(cfg.color !== undefined ? cfg.color : 0xffffff, gOpts);
     }
     if (LS.isHD) {
       const std = Object.assign({
@@ -226,6 +231,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(3, 2);
+    tex.userData = { microKind: 'roof' };
     texCache[key] = tex;
     return tex;
   };
@@ -249,6 +255,7 @@ window.LailaSalma = window.LailaSalma || {};
     const tex = finalizeTex(new THREE.CanvasTexture(c));
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    tex.userData = { microKind: 'stucco' };
     texCache[key] = tex;
     return tex;
   };
@@ -311,6 +318,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(3, 1);
+    tex.userData = { microKind: 'stone' };
     texCache.stone_path = tex;
     return tex;
   };
@@ -340,6 +348,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(4, 1);
+    tex.userData = { microKind: 'wood' };
     texCache.cedar_plank = tex;
     return tex;
   };
@@ -421,6 +430,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(20, 20);
+    tex.userData = { microKind: 'grass' };
     texCache[key] = tex;
     return tex;
   };
@@ -496,6 +506,7 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(4, 4);
+    tex.userData = { microKind: 'stone' };
     texCache.gravel_path = tex;
     return tex;
   };
