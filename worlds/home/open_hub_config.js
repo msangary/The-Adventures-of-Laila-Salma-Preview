@@ -1,18 +1,28 @@
 // ============================================================================
 // OPEN-HUB WORLD CONFIGURATION (LS.OPEN_HUB_CONFIG)
-// Single centralized source of truth for spatial layout, road widths, river
-// shoreline geometry, elevated corridors, camera ~45deg framing, FogExp2
-// horizon culling, and InstancedMesh performance budgets (< 150 draw calls).
+// Organic circular ring + curved radiating CatmullRom spline metropolitan layout.
+// Single centralized source of truth for spatial layout, curved roads, curved
+// river coastline, elevated corridors, camera ~43deg framing, FogExp2 culling,
+// and InstancedMesh performance budgets (< 150 draw calls).
 // ============================================================================
 window.LailaSalma = window.LailaSalma || {};
 
 (function (LS) {
   'use strict';
 
-  LS.OPEN_HUB_CONFIG = {
-    version: 'phase1',
+  function shoreZAt(x) {
+    // Sweeping natural S-curve bay: SW Marina cove (~41.5), center headland (~49.2), SE bend (~53.8)
+    return 47.0 + Math.sin((x + 25) * 0.022) * 4.5 + x * 0.04;
+  }
 
-    // 1. Unified Hub World Bounds & Initial Spawn (Inside / South of Home Gate)
+  function shoreSlopeAt(x) {
+    return 4.5 * 0.022 * Math.cos((x + 25) * 0.022) + 0.04;
+  }
+
+  LS.OPEN_HUB_CONFIG = {
+    version: 'phase1-organic',
+
+    // 1. Unified Hub World Bounds & Initial Spawn (Inside Home Community Roundabout)
     worldBounds: {
       minX: -98,
       maxX: 98,
@@ -26,22 +36,22 @@ window.LailaSalma = window.LailaSalma || {};
       maxZ: 88
     },
     spawn: {
-      x: -2.0,
+      x: 0.0,
       y: 0,
-      z: 10.5,
+      z: 11.4,
       rotY: Math.PI
     },
 
-    // 2. ~45 deg Bird's-Eye Camera Preset & Zoom Envelope for the Open Hub
+    // 2. ~43 deg Bird's-Eye Camera Preset & Zoom Envelope for the Open Hub
     camera: {
-      followPitchRad: 0.75,   // ~43 deg isometric-friendly bird's-eye angle
+      followPitchRad: 0.75,
       followDist: 10.8,
       minDist: 4.2,
       maxDist: 21.0,
       interiorPitchRad: 0.36
     },
 
-    // 3. Horizon Exponential Fog (FogExp2 smoothly culls far skyline past ~120m)
+    // 3. Horizon Exponential Fog
     fog: {
       densityDay: 0.0036,
       densitySunset: 0.0044,
@@ -49,81 +59,124 @@ window.LailaSalma = window.LailaSalma || {};
       skyDomeRadius: 270
     },
 
-    // 4. Street Network, Boulevard & Riverfront Proportions
+    // 4. Organic Circular Ring Road & Radiating Curved Spline Roads
     roads: {
-      boulevardWidth: 7.4,
-      sidewalkMargin: 2.2,
-      crossAvenueWidth: 6.8,
-      crossAvenueZ: -17.5,       // Main E-W Avenue dividing North Districts from Home/Dining/East
-      southCrossZ: 17.5,         // E-W Promenade connecting Dining -> Home Gate -> Lagoon/Park
-      cornicheZBase: 41.5,       // Riverfront Corniche along South & SE edge
-      cornicheWidth: 6.2,
-      townSquareCenter: { x: 2.0, z: -38.0, radius: 13.5 },
-      westSpineX: -22.5,         // N-S Avenue between West Promenade / NGSC & Home Community
-      eastSpineX: 21.5           // N-S Avenue between Home Community & Nana/Gedo / Cosmo
-    },
-
-    // 5. Southern River Shoreline Curve (slopes gently SE matching layout image)
-    river: {
-      shoreZAt: function (x) {
-        return 46.5 + (x + 45) * 0.075;
+      sidewalkMargin: 2.0,
+      ring: {
+        x: 0.0,
+        z: 0.0,
+        innerRadius: 15.5,
+        outerRadius: 22.5,
+        width: 7.0
       },
-      southExtendZ: 118,
-      waterLevelY: -0.35
+      townSquareCenter: { x: -1.0, z: -41.5, radius: 13.5 },
+      cornicheWidth: 6.2,
+      splines: [
+        {
+          id: 'north_town_square',
+          width: 7.2,
+          pts: [[0.0, -20.5], [-2.2, -26.5], [-1.0, -34.0]]
+        },
+        {
+          id: 'nw_airport_parkway',
+          width: 6.4,
+          pts: [[-9.0, -49.5], [-24.0, -56.0], [-42.0, -60.5], [-56.0, -64.0]]
+        },
+        {
+          id: 'nw_ngsc_arc',
+          width: 6.4,
+          pts: [[-15.5, -13.0], [-28.0, -18.5], [-42.5, -22.5], [-59.0, -21.0]]
+        },
+        {
+          id: 'ne_cosmo_arc',
+          width: 6.4,
+          pts: [[15.5, -13.0], [29.0, -20.5], [45.0, -26.0], [65.0, -23.5]]
+        },
+        {
+          id: 'east_garden_road',
+          width: 5.8,
+          pts: [[20.5, -2.0], [34.5, 1.5], [50.0, 4.5], [64.0, 9.0], [77.0, 10.5]]
+        },
+        {
+          id: 'east_lagoon_loop',
+          width: 5.0,
+          pts: [[21.0, 6.0], [29.5, 17.5], [37.5, 29.5], [52.0, 32.0], [66.0, 26.5]]
+        },
+        {
+          id: 'west_dining_promenade',
+          width: 6.4,
+          pts: [[-20.0, 5.5], [-34.5, 11.5], [-50.5, 17.5], [-64.5, 25.5], [-59.0, 38.5]]
+        },
+        {
+          id: 'south_galleria_w',
+          width: 5.8,
+          pts: [[-13.0, 16.5], [-16.5, 27.5], [-15.5, 38.0], [-14.0, 45.5]]
+        },
+        {
+          id: 'south_galleria_e',
+          width: 5.8,
+          pts: [[13.0, 16.5], [17.5, 27.5], [19.5, 38.0], [21.5, 46.5]]
+        },
+        {
+          id: 'south_gate_plaza',
+          width: 6.8,
+          pts: [[0.0, 12.5], [0.5, 19.5], [1.5, 25.5]]
+        }
+      ]
     },
 
-    // 6. Northern Elevated Corridors (Overpass Highway & Town Square Monorail)
+    // 5. Southern River Shoreline Curve
+    river: {
+      shoreZAt: shoreZAt,
+      shoreSlopeAt: shoreSlopeAt,
+      southExtendZ: 118,
+      waterLevelY: -0.18
+    },
+
+    // 6. Northern Elevated Corridors (Sweeping Overpass Highway & Town Square Monorail)
     elevated: {
-      overpassHeightY: 8.4,
-      overpassWidth: 8.6,
+      overpassHeightY: 8.6,
+      overpassWidth: 8.4,
       monorailHeightY: 6.1,
       monorailBeamWidth: 1.35,
-      monorailStationPos: { x: 11.5, z: -38.5, rotY: 0.56 }
+      monorailStationPos: { x: 9.2, z: -44.5, rotY: -0.62 }
     },
 
-    // 7. Landmark & District Anchor Coordinates (Exact match to illustrated map)
+    // 7. Radial & Organic District Anchor Coordinates + Angled Rotations
     districts: {
-      homeCourtyard:   { x: -1.0,  z: -2.0,  w: 27.0, d: 24.0 },
-      homeApartment:   { x: -1.0,  z: -8.6,  rotY: 0 },
-      mochiDoghouse:   { x: -10.5, z: -4.8,  rotY: 1.15 },
-      qashqaiCar:      { x: 7.8,   z: 13.8,  rotY: Math.PI * 0.5 },
-      bakeryNorth:     { x: 14.5,  z: -10.0, rotY: -0.35 },
-      bakerySouth:     { x: -14.8, z: 12.6,  rotY: 0.35 },
+      homeCourtyard:   { x: 0.0,   z: 0.0,   radius: 13.4 },
+      homeApartment:   { x: 0.0,   z: -6.0,  rotY: 0 },
+      mochiDoghouse:   { x: -8.6,  z: -1.8,  rotY: 1.15 },
+      qashqaiCar:      { x: 11.8,  z: 20.8,  rotY: -0.48 },
+      bakeryNorth:     { x: 20.5,  z: -18.5, rotY: -0.78 },
+      bakerySouth:     { x: -20.5, z: 16.5,  rotY: 0.78 },
 
-      airport:         { x: -62.0, z: -72.0, rotY: 0.32 },
-      townSquareFount: { x: 2.0,   z: -38.0 },
-      quizKiosk:       { x: -6.8,  z: -35.8, rotY: 0.45 },
+      airport:         { x: -60.0, z: -74.0, rotY: 0.28 },
+      townSquareFount: { x: -1.0,  z: -41.5 },
+      quizKiosk:       { x: -10.2, z: -38.8, rotY: 0.56 },
 
-      ngsc:            { x: -53.0, z: -27.5, rotY: 0 },
-      cosmoCity:       { x: 58.0,  z: -33.0, rotY: -0.18 },
-      prizeOutfitShop: { x: 76.5,  z: -28.0, rotY: -0.34 },
+      ngsc:            { x: -50.0, z: -31.5, rotY: 0.34 },
+      cosmoCity:       { x: 54.0,  z: -36.5, rotY: -0.34 },
+      prizeOutfitShop: { x: 73.5,  z: -29.5, rotY: -0.52 },
 
-      eatery:          { x: -73.0, z: 4.5,   rotY: 0.25 },
-      yiwan:           { x: -56.0, z: 9.2,   rotY: 0.22 },
-      libraryMuseum:   { x: -38.5, z: 13.5,  rotY: 0.18 },
-      gelatoCart:      { x: -46.5, z: 18.0,  rotY: -0.38 },
+      eatery:          { x: -70.0, z: 18.0,  rotY: 0.52 },
+      yiwan:           { x: -53.5, z: 10.5,  rotY: 0.40 },
+      libraryMuseum:   { x: -37.5, z: 5.0,   rotY: 0.32 },
+      gelatoCart:      { x: -46.5, z: 14.8,  rotY: -0.25 },
 
-      nanaGedoHouse:   { x: 52.0,  z: -3.5,  rotY: -0.15 },
-      lagoonPond:      { x: 42.5,  z: 18.5 },
-      lagoonPier:      { x: 49.0,  z: 14.2,  rotY: -0.25 },
-      communityPark:   { x: 76.0,  z: 14.0,  rotY: 0 },
+      nanaGedoHouse:   { x: 50.0,  z: -6.5,  rotY: -0.26 },
+      lagoonPond:      { x: 42.5,  z: 17.5 },
+      lagoonPier:      { x: 48.0,  z: 13.8,  rotY: -0.42 },
+      communityPark:   { x: 75.0,  z: 16.0,  rotY: -0.22 },
 
-      galleria:        { x: 4.0,   z: 31.0,  rotY: 0 },
-      marina:          { x: -56.0, z: 44.5,  rotY: 0.08 },
-      maiMostafaTower: { x: 60.0,  z: 40.5,  rotY: -0.22 }
+      galleria:        { x: 2.0,   z: 33.5,  rotY: 0.08 },
+      marina:          { x: -56.0, z: 41.5,  rotY: -0.14 },
+      maiMostafaTower: { x: 60.0,  z: 42.0,  rotY: -0.32 }
     },
 
-    // 8. InstancedMesh Budget Targets (keeps draw calls < 150 for 60 FPS mobile)
+    // 8. InstancedMesh Budget Targets (keeps draw calls < 150)
     instancing: {
-      boulevardTreesTarget: 64,
-      palmTreesTarget: 22,
-      streetLampsTarget: 24,
-      hedgesTarget: 42,
-      shrubsTarget: 48,
-      grassTuftsCount: 360,
-      pebblesCount: 240,
       overpassTrafficCount: 10,
-      parkedCarsCount: 8,
       maxDrawCallsTarget: 150
     }
   };

@@ -28,6 +28,11 @@ window.LailaSalma = window.LailaSalma || {};
     const createDetailedWin = helpers.createDetailedWindow;
     const createPotted = helpers.createPottedTree;
 
+    function toWorld(bx, bz, rotY, lx, lz) {
+      const c = Math.cos(rotY || 0), s = Math.sin(rotY || 0);
+      return { x: bx + lx * c + lz * s, z: bz - lx * s + lz * c };
+    }
+
     // Shared PBR / Toon Materials (allows batchStaticWorldMeshes to collapse static parts!)
     const roadMat = LS.makeSurfaceMat(LS.createGravelPathTexture(), { color: 0xe6dbc5 });
     const asphaltMat = LS.makeStylizedPBRMat(0x525b68, { microKind: 'stone', microRepX: 6, microRepY: 6, roughness: 0.86 });
@@ -61,84 +66,148 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     // -----------------------------------------------------------------------
-    // 1. UNIFIED ROADS, SIDEWALKS, TOWN SQUARE PIAZZA & RIVERFRONT CORNICHE
+    // 1. ORGANIC CIRCULAR RING ROAD, CURVED SPLINE PATHWAYS & CURVED CORNICHE
     // -----------------------------------------------------------------------
+    const builtRoadCurves = [];
     (function buildRoadNetworkAndRiver() {
-      const addRoadStrip = (x, z, w, d, rotY, yBase) => {
-        const y = yBase || 0.016;
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(w + R.sidewalkMargin * 2, 0.03, d + R.sidewalkMargin * 2), sidewalkMat);
-        sw.position.set(x, y, z);
-        sw.rotation.y = rotY || 0;
-        sw.receiveShadow = true;
-        worldGroup.add(sw);
-
-        const rd = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, d), roadMat);
-        rd.position.set(x, y + 0.015, z);
-        rd.rotation.y = rotY || 0;
-        rd.receiveShadow = true;
-        worldGroup.add(rd);
-      };
-
-      // West & East North-South Avenues (flanking Home Community, linking North <-> Riverfront!)
-      addRoadStrip(R.westSpineX, -2.0, R.boulevardWidth, 86.0, 0, 0.015);
-      addRoadStrip(R.eastSpineX, -2.0, R.boulevardWidth, 92.0, 0, 0.015);
-
-      // North-South Connector from Town Square down to Home Community North Gate
-      addRoadStrip(0.5, -24.0, 7.6, 22.0, 0, 0.017);
-
-      // South Gate Connector from Home Community Gate (z=10) onto South Promenade (z=17.5)
-      addRoadStrip(-1.0, 14.0, 7.6, 10.5, 0, 0.017);
-
-      // Main East-West Boulevard (NGSC <-> Town Square / Home North <-> Cosmo City)
-      addRoadStrip(0, R.crossAvenueZ, 162.0, R.crossAvenueWidth, 0, 0.018);
-
-      // South-Center Promenade (Dining West <-> Home South Gate <-> Lagoon & Park East)
-      addRoadStrip(1.0, R.southCrossZ, 164.0, 6.2, 0, 0.018);
-
-      // Promenade diagonal spur West behind Eatery & Yiwan
-      addRoadStrip(-55.0, 17.5, 48.0, 7.2, 0.22, 0.019);
-
-      // Riverfront Corniche stone promenade along entire South / SE shoreline!
-      const cornicheLen = 188.0;
-      const cornicheAng = -Math.atan(0.075);
-      const cornicheMidZ = RIV.shoreZAt(0) - 3.6;
-      const cornicheWalk = new THREE.Mesh(new THREE.BoxGeometry(cornicheLen, 0.14, R.cornicheWidth + 2.4), sidewalkMat);
-      cornicheWalk.position.set(0, 0.07, cornicheMidZ);
-      cornicheWalk.rotation.y = cornicheAng;
-      cornicheWalk.receiveShadow = true;
-      worldGroup.add(cornicheWalk);
-
-      const cornicheRoad = new THREE.Mesh(new THREE.BoxGeometry(cornicheLen, 0.04, R.cornicheWidth * 0.65), roadMat);
-      cornicheRoad.position.set(0, 0.15, cornicheMidZ - 1.0);
-      cornicheRoad.rotation.y = cornicheAng;
-      cornicheRoad.receiveShadow = true;
-      worldGroup.add(cornicheRoad);
-
-      // Wooden Riverside Safety Railings + Low Stone Seawall along Riverfront (prevents walking in water!)
-      const railGroup = new THREE.Group();
-      const postPts = [];
-      for (let rx = -88; rx <= 88; rx += 4.0) {
-        const rz = RIV.shoreZAt(rx) - 0.6;
-        postPts.push([rx, rz]);
+      function buildSplineRibbonGeo(curve, width, segs, yPos, uvLenScale) {
+        const hw = width * 0.5;
+        const pts = curve.getSpacedPoints(segs);
+        const vertCount = (segs + 1) * 2;
+        const pos = new Float32Array(vertCount * 3);
+        const norm = new Float32Array(vertCount * 3);
+        const uv = new Float32Array(vertCount * 2);
+        const idx = [];
+        let accLen = 0;
+        for (let i = 0; i <= segs; i++) {
+          const p = pts[i];
+          if (i > 0) accLen += p.distanceTo(pts[i - 1]);
+          const pPrev = pts[Math.max(0, i - 1)];
+          const pNext = pts[Math.min(segs, i + 1)];
+          let tx = pNext.x - pPrev.x;
+          let tz = pNext.z - pPrev.z;
+          const tLen = Math.hypot(tx, tz) || 1;
+          tx /= tLen; tz /= tLen;
+          // Perpendicular in XZ plane
+          const nx = -tz, nz = tx;
+          const v0 = i * 2;
+          pos[v0 * 3] = p.x - nx * hw; pos[v0 * 3 + 1] = yPos; pos[v0 * 3 + 2] = p.z - nz * hw;
+          pos[(v0 + 1) * 3] = p.x + nx * hw; pos[(v0 + 1) * 3 + 1] = yPos; pos[(v0 + 1) * 3 + 2] = p.z + nz * hw;
+          norm[v0 * 3 + 1] = 1; norm[(v0 + 1) * 3 + 1] = 1;
+          const uCoord = accLen / (uvLenScale || 6.0);
+          uv[v0 * 2] = 0; uv[v0 * 2 + 1] = uCoord;
+          uv[(v0 + 1) * 2] = 1; uv[(v0 + 1) * 2 + 1] = uCoord;
+          if (i < segs) {
+            const a = v0, b = v0 + 1, c = v0 + 2, d = v0 + 3;
+            idx.push(a, b, c, b, d, c);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        return geo;
       }
-      const seawall = new THREE.Mesh(new THREE.BoxGeometry(194, 0.72, 1.1), curbMat);
-      seawall.position.set(0, -0.05, RIV.shoreZAt(0) - 0.45);
-      seawall.rotation.y = cornicheAng;
-      seawall.receiveShadow = true;
-      worldGroup.add(seawall);
 
-      const railBar = new THREE.Mesh(new THREE.BoxGeometry(184, 0.09, 0.10), woodDeckMat);
-      railBar.position.set(0, 0.88, RIV.shoreZAt(0) - 0.58);
-      railBar.rotation.y = cornicheAng;
-      railBar.castShadow = true;
-      railGroup.add(railBar);
+      // A. Central Circular Ring Road surrounding Home Community Roundabout
+      const rg = R.ring || { x: 0, z: 0, innerRadius: 15.5, outerRadius: 22.5, width: 7.0 };
+      const swRingGeo = new THREE.RingGeometry(rg.innerRadius - R.sidewalkMargin, rg.outerRadius + R.sidewalkMargin, 72, 1);
+      swRingGeo.rotateX(-Math.PI / 2);
+      const swRing = new THREE.Mesh(swRingGeo, sidewalkMat);
+      swRing.position.set(rg.x, 0.014, rg.z);
+      swRing.receiveShadow = true;
+      worldGroup.add(swRing);
 
+      const rdRingGeo = new THREE.RingGeometry(rg.innerRadius, rg.outerRadius, 72, 1);
+      rdRingGeo.rotateX(-Math.PI / 2);
+      if (rdRingGeo.attributes.uv && rdRingGeo.attributes.position) {
+        const uv = rdRingGeo.attributes.uv;
+        const p = rdRingGeo.attributes.position;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, p.getX(i) * 0.14, p.getZ(i) * 0.14);
+        }
+        uv.needsUpdate = true;
+      }
+      const rdRing = new THREE.Mesh(rdRingGeo, roadMat);
+      rdRing.position.set(rg.x, 0.032, rg.z);
+      rdRing.receiveShadow = true;
+      worldGroup.add(rdRing);
+
+      // B. Organic Radiating Curved Spline Roads & Sidewalks
+      (R.splines || []).forEach(sp => {
+        const curve = new THREE.CatmullRomCurve3(sp.pts.map(pt => new THREE.Vector3(pt[0], 0, pt[1])));
+        builtRoadCurves.push({ id: sp.id, curve, width: sp.width });
+        const segs = Math.max(18, Math.round(curve.getLength() / 2.2));
+        const swGeo = buildSplineRibbonGeo(curve, sp.width + R.sidewalkMargin * 2, segs, 0.015, 6.0);
+        const swMesh = new THREE.Mesh(swGeo, sidewalkMat);
+        swMesh.receiveShadow = true;
+        worldGroup.add(swMesh);
+
+        const rdGeo = buildSplineRibbonGeo(curve, sp.width, segs, 0.033, 6.0);
+        const rdMesh = new THREE.Mesh(rdGeo, roadMat);
+        rdMesh.receiveShadow = true;
+        worldGroup.add(rdMesh);
+      });
+      W.roadCurves = builtRoadCurves;
+
+      // C. Curved Riverfront Corniche Promenade, Stone Seawall & Railings following shoreZAt(x)
+      const cornichePts = [];
+      const seawallPts = [];
+      for (let x = -94; x <= 94; x += 8) {
+        cornichePts.push(new THREE.Vector3(x, 0, RIV.shoreZAt(x) - 3.8));
+        seawallPts.push(new THREE.Vector3(x, 0, RIV.shoreZAt(x) - 0.45));
+      }
+      const cornicheCurve = new THREE.CatmullRomCurve3(cornichePts);
+      const seawallCurve = new THREE.CatmullRomCurve3(seawallPts);
+      W.cornicheCurve = cornicheCurve;
+
+      const cWalkGeo = buildSplineRibbonGeo(cornicheCurve, R.cornicheWidth + 2.6, 56, 0.06, 6.0);
+      const cWalk = new THREE.Mesh(cWalkGeo, sidewalkMat);
+      cWalk.receiveShadow = true;
+      worldGroup.add(cWalk);
+
+      const cRoadGeo = buildSplineRibbonGeo(cornicheCurve, R.cornicheWidth * 0.65, 56, 0.082, 6.0);
+      const cRoad = new THREE.Mesh(cRoadGeo, roadMat);
+      cRoad.receiveShadow = true;
+      worldGroup.add(cRoad);
+
+      // Curved Stone Seawall Top & Vertical Face along Corniche Edge
+      const wallTopGeo = buildSplineRibbonGeo(seawallCurve, 1.05, 56, 0.31, 4.0);
+      const wallTop = new THREE.Mesh(wallTopGeo, curbMat);
+      wallTop.receiveShadow = true;
+      worldGroup.add(wallTop);
+
+      const railTopGeo = buildSplineRibbonGeo(seawallCurve, 0.12, 56, 0.88, 4.0);
+      const railTop = new THREE.Mesh(railTopGeo, woodDeckMat);
+      railTop.castShadow = true;
+      worldGroup.add(railTop);
+
+      // Low Stone Seawall Skirt dropping down into river (-0.35..0.31) + Instanced Fence Posts along curve
+      const swSegs = 48;
+      const swSkirtPts = seawallCurve.getSpacedPoints(swSegs);
+      for (let i = 0; i < swSegs; i++) {
+        const p0 = swSkirtPts[i], p1 = swSkirtPts[i + 1];
+        const mid = p0.clone().add(p1).multiplyScalar(0.5);
+        const len = p0.distanceTo(p1) + 0.08;
+        const ang = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.68, len), curbMat);
+        block.position.set(mid.x, -0.04, mid.z);
+        block.rotation.y = ang;
+        block.receiveShadow = true;
+        worldGroup.add(block);
+      }
+
+      const postPts = [];
+      for (let rx = -88; rx <= 88; rx += 4.2) {
+        postPts.push([rx, RIV.shoreZAt(rx) - 0.45, -Math.atan(RIV.shoreSlopeAt ? RIV.shoreSlopeAt(rx) : 0.04)]);
+      }
       const pGeo = new THREE.BoxGeometry(0.14, 0.92, 0.14);
       const pIM = new THREE.InstancedMesh(pGeo, darkWoodMat, postPts.length);
       const dm = new THREE.Object3D();
       postPts.forEach((pt, idx) => {
         dm.position.set(pt[0], 0.46, pt[1]);
-        dm.rotation.set(0, cornicheAng, 0);
+        dm.rotation.set(0, pt[2], 0);
         dm.scale.set(1, 1, 1);
         dm.updateMatrix();
         pIM.setMatrixAt(idx, dm.matrix);
@@ -146,17 +215,19 @@ window.LailaSalma = window.LailaSalma || {};
       pIM.instanceMatrix.needsUpdate = true;
       pIM.castShadow = true;
       worldGroup.add(pIM);
-      worldGroup.add(railGroup);
 
-      // Invisible Riverfront Boundary Colliders so players never step off seawall except marina boardwalk
+      // Curved Riverfront Boundary Colliders aligned to shore tangent
       for (let rx = -92; rx <= 92; rx += 8) {
-        addCol(rx, RIV.shoreZAt(rx) + 2.0, 4.4, 2.4);
+        const ang = -Math.atan(RIV.shoreSlopeAt ? RIV.shoreSlopeAt(rx) : 0.04);
+        addObbCol(rx, RIV.shoreZAt(rx) + 2.0, ang, 4.4, 2.0);
       }
 
-      // Shimmering Southern / Southeastern River Surface
+      // D. Shimmering Southern / Southeastern Curved River Surface
       const riverShape = new THREE.Shape();
       riverShape.moveTo(-135, -RIV.shoreZAt(-135));
-      riverShape.lineTo(135, -RIV.shoreZAt(135));
+      for (let rx = -128; rx <= 135; rx += 8) {
+        riverShape.lineTo(rx, -RIV.shoreZAt(rx));
+      }
       riverShape.lineTo(135, -RIV.southExtendZ);
       riverShape.lineTo(-135, -RIV.southExtendZ);
       riverShape.closePath();
@@ -178,37 +249,38 @@ window.LailaSalma = window.LailaSalma || {};
       riverMesh.receiveShadow = true;
       worldGroup.add(riverMesh);
 
-      // North-Center Town Square Radial Cobblestone Piazza
+      // E. North-Center Town Square Radial Cobblestone Piazza
       const ts = R.townSquareCenter;
-      const tsRim = new THREE.Mesh(new THREE.CylinderGeometry(ts.radius + 0.7, ts.radius + 0.9, 0.08, 40), curbMat);
+      const tsRim = new THREE.Mesh(new THREE.CylinderGeometry(ts.radius + 0.7, ts.radius + 0.9, 0.08, 44), curbMat);
       tsRim.position.set(ts.x, 0.04, ts.z); tsRim.receiveShadow = true; worldGroup.add(tsRim);
       const cobbleTex = (LS.ghibli && LS.ghibli.getPaintedTex)
         ? LS.ghibli.getPaintedTex('cobble', 7, 7)
         : LS.createStonePathTexture();
-      const tsFloor = new THREE.Mesh(new THREE.CylinderGeometry(ts.radius, ts.radius, 0.09, 40), LS.makeSurfaceMat(cobbleTex));
+      const tsFloor = new THREE.Mesh(new THREE.CylinderGeometry(ts.radius, ts.radius, 0.09, 44), LS.makeSurfaceMat(cobbleTex));
       tsFloor.position.set(ts.x, 0.055, ts.z); tsFloor.receiveShadow = true; worldGroup.add(tsFloor);
 
-      // Zebra Crosswalks at Major Intersections
+      // F. Angled Zebra Crosswalks where Curved Spokes meet the Ring Road
       function addCrosswalk(x, z, rotY, width) {
         const cw = new THREE.Group();
-        cw.position.set(x, 0.045, z);
+        cw.position.set(x, 0.046, z);
         cw.rotation.y = rotY;
         const n = Math.floor(width / 1.15);
         for (let i = 0; i < n; i++) {
           const sx = -((n - 1) * 0.5) * 1.1 + i * 1.1;
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.02, 2.0), stripeMat);
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.02, 1.9), stripeMat);
           bar.position.x = sx;
           cw.add(bar);
         }
         worldGroup.add(cw);
       }
-      addCrosswalk(R.westSpineX, -12.0, 0, 6.2);
-      addCrosswalk(R.eastSpineX, -12.0, 0, 6.2);
-      addCrosswalk(R.westSpineX, 12.0, 0, 6.2);
-      addCrosswalk(R.eastSpineX, 12.0, 0, 6.2);
-      addCrosswalk(0.5, -22.5, 0, 6.4);
-      addCrosswalk(-15.0, R.southCrossZ, Math.PI / 2, 5.4);
-      addCrosswalk(15.0, R.southCrossZ, Math.PI / 2, 5.4);
+      builtRoadCurves.forEach(rc => {
+        if (rc.id === 'south_gate_plaza' || rc.id === 'east_lagoon_loop') return;
+        const u = rc.id === 'north_town_square' ? 0.25 : 0.16;
+        const p = rc.curve.getPointAt(u);
+        const t = rc.curve.getTangentAt(u);
+        const ang = Math.atan2(t.x, t.z);
+        addCrosswalk(p.x, p.z, ang, rc.width * 0.88);
+      });
     })();
 
     // -----------------------------------------------------------------------
@@ -216,11 +288,11 @@ window.LailaSalma = window.LailaSalma || {};
     // -----------------------------------------------------------------------
     (function buildOverpassHighway() {
       const ovCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-115, EL.overpassHeightY, -34),
-        new THREE.Vector3(-68,  EL.overpassHeightY + 0.3, -53),
-        new THREE.Vector3(-18,  EL.overpassHeightY + 0.4, -67),
-        new THREE.Vector3(38,   EL.overpassHeightY + 0.2, -77),
-        new THREE.Vector3(115,  EL.overpassHeightY, -86)
+        new THREE.Vector3(-115, EL.overpassHeightY, -36),
+        new THREE.Vector3(-72,  EL.overpassHeightY + 0.3, -55),
+        new THREE.Vector3(-22,  EL.overpassHeightY + 0.4, -68),
+        new THREE.Vector3(34,   EL.overpassHeightY + 0.2, -77),
+        new THREE.Vector3(115,  EL.overpassHeightY, -84)
       ]);
       W.overpassCurve = ovCurve;
 
@@ -378,15 +450,15 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(stG);
       addCircleCol(st.x + 2.5, st.z + 2.0, 1.4);
 
-      // Sweeping Curved Elevated Monorail Beam (NE Loop -> Town Square Station -> N Highway Curve -> Airport Corridor)
+      // Sweeping Curved Elevated Monorail Beam (NE Curve -> Town Square Station -> N Curve -> Airport Corridor)
       const monoCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-110, EL.monorailHeightY, -44),
-        new THREE.Vector3(-56,  EL.monorailHeightY, -54),
-        new THREE.Vector3(-2,   EL.monorailHeightY, -49),
-        new THREE.Vector3(11.5, EL.monorailHeightY, -38.5),
-        new THREE.Vector3(38,   EL.monorailHeightY, -56),
-        new THREE.Vector3(76,   EL.monorailHeightY, -82),
-        new THREE.Vector3(112,  EL.monorailHeightY, -90)
+        new THREE.Vector3(-112, EL.monorailHeightY, -46),
+        new THREE.Vector3(-58,  EL.monorailHeightY, -55),
+        new THREE.Vector3(-10,  EL.monorailHeightY, -52),
+        new THREE.Vector3(9.2,  EL.monorailHeightY, -44.5),
+        new THREE.Vector3(36,   EL.monorailHeightY, -54),
+        new THREE.Vector3(74,   EL.monorailHeightY, -67),
+        new THREE.Vector3(114,  EL.monorailHeightY, -75)
       ]);
       W.monorailCurve = monoCurve;
       const mSegs = 44;
@@ -486,6 +558,7 @@ window.LailaSalma = window.LailaSalma || {};
       const ng = D.ngsc;
       const g = new THREE.Group();
       g.position.set(ng.x, 0, ng.z);
+      g.rotation.y = ng.rotY;
 
       // Campus Base Deck & Perimeter Stone Wall
       const lawn = new THREE.Mesh(new THREE.BoxGeometry(36, 0.10, 20), LS.makeStylizedPBRMat(0x7ac36a, { microKind: 'grass', roughness: 0.86 }));
@@ -542,16 +615,19 @@ window.LailaSalma = window.LailaSalma || {};
       ngSign.position.set(0, 2.2, 9.2); g.add(ngSign);
 
       worldGroup.add(g);
-      // Colliders keep the open walkway in front of NGSC clear while protecting buildings
-      addCol(ng.x - 11.2, ng.z - 2.5, 5.5, 5.5);
-      addCol(ng.x - 0.2, ng.z - 1.2, 4.2, 6.2);
+      const sqColW = toWorld(ng.x, ng.z, ng.rotY, -11.2, -2.5);
+      const plColW = toWorld(ng.x, ng.z, ng.rotY, -0.2, -1.2);
+      addObbCol(sqColW.x, sqColW.z, ng.rotY, 5.5, 5.5);
+      addObbCol(plColW.x, plColW.z, ng.rotY, 4.2, 6.2);
 
-      // Preserve live Squash & Swim interaction triggers right at NGSC front promenade!
-      W.ngscSquashCenter = { x: ng.x - 11.2, z: ng.z - 1.5 };
-      W.ngscPoolCenter   = { x: ng.x - 0.2,  z: ng.z - 1.2 };
+      // Preserve live Squash & Swim interaction triggers rotated cleanly along NGSC front!
+      W.ngscSquashCenter = toWorld(ng.x, ng.z, ng.rotY, -11.2, -1.5);
+      W.ngscPoolCenter   = toWorld(ng.x, ng.z, ng.rotY, -0.2, -1.2);
+      const sqDoorW = toWorld(ng.x, ng.z, ng.rotY, -11.2, 6.8);
+      const plDoorW = toWorld(ng.x, ng.z, ng.rotY, -0.2, 7.2);
       W.zones.push(
-        { id: 'ngsc_squash', label: 'Play Squash at NGSC Courts 🎾', pos: new THREE.Vector3(ng.x - 11.2, 0, ng.z + 6.8), radius: 3.6 },
-        { id: 'ngsc_swim',   label: 'Swim Together in NGSC Pool 🏊‍♀️', pos: new THREE.Vector3(ng.x - 0.2,  0, ng.z + 7.2), radius: 3.6 }
+        { id: 'ngsc_squash', label: 'Play Squash at NGSC Courts 🎾', pos: new THREE.Vector3(sqDoorW.x, 0, sqDoorW.z), radius: 3.6 },
+        { id: 'ngsc_swim',   label: 'Swim Together in NGSC Pool 🏊‍♀️', pos: new THREE.Vector3(plDoorW.x, 0, plDoorW.z), radius: 3.6 }
       );
     })();
 
@@ -714,7 +790,7 @@ window.LailaSalma = window.LailaSalma || {};
         );
         sg.position.set(0, 3.15, 1.56); bg.add(sg);
         worldGroup.add(bg);
-        addCircleCol(bk.x, bk.z, 2.2);
+        addObbCol(bk.x, bk.z, bk.rotY, 2.2, 1.6);
       });
     })();
 
@@ -817,14 +893,17 @@ window.LailaSalma = window.LailaSalma || {};
       pierG.add(pierBench);
       worldGroup.add(pierG);
 
-      // C. Community Park & Pet Corner (East Fenced Lawn + Gazebo)
+      // C. Community Park & Pet Corner (East Fenced Lawn + Gazebo, rotated organically!)
       const cp = D.communityPark;
+      const parkG = new THREE.Group();
+      parkG.position.set(cp.x, 0, cp.z);
+      parkG.rotation.y = cp.rotY || 0;
       const parkPad = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.08, 22.0), LS.makeToonMat(0x7ac36a));
-      parkPad.position.set(cp.x, 0.04, cp.z); parkPad.receiveShadow = true; worldGroup.add(parkPad);
+      parkPad.position.set(0, 0.04, 0); parkPad.receiveShadow = true; parkG.add(parkPad);
 
       // Corner Octagonal Gazebo in Community Park
       const gaz = new THREE.Group();
-      gaz.position.set(cp.x + 6.5, 0.06, cp.z - 6.5);
+      gaz.position.set(6.5, 0.06, -6.5);
       const gFloor = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.2, 0.24, 8), sandstoneMat);
       gFloor.position.y = 0.12; gaz.add(gFloor);
       for (let i = 0; i < 6; i++) {
@@ -834,21 +913,24 @@ window.LailaSalma = window.LailaSalma || {};
       }
       const gRoof = new THREE.Mesh(new THREE.ConeGeometry(3.55, 1.65, 6), LS.makeToonMat(0x3f6e5c));
       gRoof.position.y = 3.75; gRoof.castShadow = true; gaz.add(gRoof);
-      worldGroup.add(gaz);
-      addCircleCol(cp.x + 6.5, cp.z - 6.5, 2.75);
+      parkG.add(gaz);
+      const gazW = toWorld(cp.x, cp.z, cp.rotY, 6.5, -6.5);
+      addCircleCol(gazW.x, gazW.z, 2.75);
 
       const pSign = new THREE.Mesh(
         new THREE.BoxGeometry(5.6, 0.88, 0.16),
         makeSign('🐾 COMMUNITY PARK & PET CORNER', '#eef7ed', '#2a9d8f', '#1b4332', 460, 88, 'bold 22px sans-serif')
       );
-      pSign.position.set(cp.x - 2.0, 2.2, cp.z - 10.6); worldGroup.add(pSign);
+      pSign.position.set(-2.0, 2.2, -10.6); parkG.add(pSign);
 
       // Park benches
-      [[cp.x - 6.2, cp.z + 1.0, Math.PI / 2], [cp.x + 2.0, cp.z + 6.8, Math.PI]].forEach(b => {
+      [[-6.2, 1.0, Math.PI / 2], [2.0, 6.8, Math.PI]].forEach(b => {
         const bn = createBench();
-        bn.position.set(b[0], 0.06, b[1]); bn.rotation.y = b[2]; worldGroup.add(bn);
-        addObbCol(b[0], b[1], b[2], 1.12, 0.36);
+        bn.position.set(b[0], 0.06, b[1]); bn.rotation.y = b[2]; parkG.add(bn);
+        const bw = toWorld(cp.x, cp.z, cp.rotY, b[0], b[1]);
+        addObbCol(bw.x, bw.z, (cp.rotY || 0) + b[2], 1.12, 0.36);
       });
+      worldGroup.add(parkG);
     })();
 
     // -----------------------------------------------------------------------
@@ -858,6 +940,7 @@ window.LailaSalma = window.LailaSalma || {};
       const gl = D.galleria;
       const g = new THREE.Group();
       g.position.set(gl.x, 0, gl.z);
+      g.rotation.y = gl.rotY || 0;
 
       // Open-air stone plaza court
       const court = new THREE.Mesh(new THREE.BoxGeometry(28, 0.10, 18), sidewalkMat);
@@ -876,7 +959,8 @@ window.LailaSalma = window.LailaSalma || {};
         const awn = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 12.2), LS.makeToonMat(idx === 0 ? 0xe76f51 : 0x2a9d8f));
         awn.position.set(wx > 0 ? wx - 4.7 : wx + 4.7, 2.7, 0);
         g.add(awn);
-        addCol(gl.x + wx, gl.z, 4.2, 7.4);
+        const wPos = toWorld(gl.x, gl.z, gl.rotY, wx, 0);
+        addObbCol(wPos.x, wPos.z, gl.rotY || 0, 4.2, 7.4);
       });
 
       // Connecting North Skybridge & Upper Promenade
@@ -1026,36 +1110,86 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(g);
       addObbCol(mm.x, mm.z, mm.rotY, 7.6, 6.0);
 
-      const lobbyX = mm.x - Math.sin(mm.rotY) * 7.6;
-      const lobbyZ = mm.z - Math.cos(mm.rotY) * 7.6; // North/Street side lobby facing Plaza!
+      const lobbyW = toWorld(mm.x, mm.z, mm.rotY, 0, -8.2);
       W.zones.push({
         id: 'enter_mai_mostafa',
         label: "Take Elevator to Mai & Mostafa's Home 🏙️🎲",
-        pos: new THREE.Vector3(mm.x - 1.2, 0, mm.z - 8.2),
+        pos: new THREE.Vector3(lobbyW.x, 0, lobbyW.z),
         radius: 3.8
       });
     })();
 
     // -----------------------------------------------------------------------
-    // 13. INSTANCED BOULEVARD TREES, CORNICHE PALMS & STREET LAMPS (<10 draw calls!)
+    // 13. INSTANCED RING & CURVED BOULEVARD TREES, PALMS & LAMPS (<10 calls!)
     // -----------------------------------------------------------------------
     (function buildInstancedFoliageAndLamps() {
       const dm = new THREE.Object3D();
+      const rg = R.ring || { x: 0, z: 0, innerRadius: 15.5, outerRadius: 22.5 };
+      const ts = R.townSquareCenter;
+      const lg = D.lagoonPond;
 
-      // Boulevard Deciduous Trees (2 InstancedMeshes: Trunk + Lush Canopy!)
-      const treeCoords = [];
-      // West & East Avenues + Boulevards
-      [-31, -27, -17, -14, -7, 0, 8, 15, 25, 32].forEach(z => {
-        if (Math.abs(z + 17.5) > 4.2) {
-          treeCoords.push([R.westSpineX - 5.2, z], [R.eastSpineX + 5.2, z]);
+      // Sample curve points once for fast distance check against all curved roads
+      const roadSamples = [];
+      builtRoadCurves.forEach(rc => {
+        const cnt = Math.max(14, Math.round(rc.curve.getLength() / 2.8));
+        for (let i = 0; i <= cnt; i++) {
+          const p = rc.curve.getPointAt(i / cnt);
+          roadSamples.push({ x: p.x, z: p.z, r: rc.width * 0.5 + 2.6 });
         }
       });
-      // E-W Avenue Trees
-      [-68, -56, -44, -32, 30, 44, 58, 74].forEach(x => {
-        treeCoords.push([x, R.crossAvenueZ - 5.2], [x, R.crossAvenueZ + 5.2]);
+
+      function isClearSpot(x, z, extraClear) {
+        const ex = extraClear || 0;
+        const rr = Math.hypot(x - rg.x, z - rg.z);
+        if (rr < rg.outerRadius + 2.0 + ex) return false;
+        if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.6 + ex) return false;
+        if (Math.hypot(x - lg.x, z - lg.z) < 12.2 + ex) return false;
+        if (z > RIV.shoreZAt(x) - 6.6) return false;
+        if (z < -62 && x < -25) return false; // keep airport apron/runway clear
+        if (Math.abs(x - D.galleria.x) < 16.5 && Math.abs(z - D.galleria.z) < 11.5) return false;
+        if (Math.abs(x - D.ngsc.x) < 20.0 && Math.abs(z - D.ngsc.z) < 12.0) return false;
+        if (Math.abs(x - D.cosmoCity.x) < 13.5 && Math.abs(z - D.cosmoCity.z) < 12.0) return false;
+        if (Math.abs(x - D.nanaGedoHouse.x) < 9.5 && Math.abs(z - D.nanaGedoHouse.z) < 8.5) return false;
+        if (Math.abs(x - D.bakeryNorth.x) < 4.5 && Math.abs(z - D.bakeryNorth.z) < 4.5) return false;
+        if (Math.abs(x - D.bakerySouth.x) < 4.5 && Math.abs(z - D.bakerySouth.z) < 4.5) return false;
+        if (Math.abs(x - D.eatery.x) < 9.0 && Math.abs(z - D.eatery.z) < 6.5) return false;
+        if (Math.abs(x - D.yiwan.x) < 9.0 && Math.abs(z - D.yiwan.z) < 6.5) return false;
+        if (Math.abs(x - D.libraryMuseum.x) < 8.5 && Math.abs(z - D.libraryMuseum.z) < 6.5) return false;
+        for (let i = 0; i < roadSamples.length; i++) {
+          const rs = roadSamples[i];
+          if (Math.hypot(x - rs.x, z - rs.z) < rs.r + ex) return false;
+        }
+        return true;
+      }
+
+      const treeCoords = [];
+      // Ring perimeter accent trees
+      for (let a = 0.25; a < Math.PI * 2; a += Math.PI / 6) {
+        const tx = Math.cos(a) * (rg.outerRadius + 4.2);
+        const tz = Math.sin(a) * (rg.outerRadius + 4.2);
+        if (isClearSpot(tx, tz, 0.8)) treeCoords.push([tx, tz]);
+      }
+      // Flanking trees along radiating curved spline roads
+      builtRoadCurves.forEach(rc => {
+        if (rc.id === 'south_gate_plaza') return;
+        const n = Math.max(3, Math.floor(rc.curve.getLength() / 11.5));
+        for (let k = 1; k < n; k++) {
+          const u = k / n;
+          const p = rc.curve.getPointAt(u);
+          const t = rc.curve.getTangentAt(u);
+          const nx = -t.z, nz = t.x;
+          const off = rc.width * 0.5 + 3.8;
+          [-off, off].forEach(side => {
+            const tx = p.x + nx * side;
+            const tz = p.z + nz * side;
+            if (isClearSpot(tx, tz, 0.4)) treeCoords.push([tx, tz]);
+          });
+        }
       });
-      // Around Town Square & East Park
-      [[15, -49], [-12, -49], [16, -28], [-12, -28], [62, 6], [85, 6], [85, 22], [65, 24]].forEach(p => treeCoords.push(p));
+      // Framing trees around Town Square & East Community Park
+      [[14, -52], [-15, -50], [16, -28], [-15, -28], [62, 3], [88, 8], [86, 26], [64, 30]].forEach(p => {
+        if (isClearSpot(p[0], p[1], 0.2)) treeCoords.push(p);
+      });
 
       function mergeGeos(geos) {
         const nonIdx = geos.map(g => (g.index ? g.toNonIndexed() : g));
@@ -1090,7 +1224,7 @@ window.LailaSalma = window.LailaSalma || {};
       const canopyIM = new THREE.InstancedMesh(canopyGeo, LS.makeStylizedPBRMat(0x52a648, { microKind: 'grass', roughness: 0.78 }), treeCoords.length);
       trunkIM.castShadow = true; canopyIM.castShadow = true; canopyIM.receiveShadow = true;
       const col = new THREE.Color();
-      const foliageColors = [0x4c9e47, 0x62b354, 0x3f8f47, 0xf7a8c4]; // lush greens + sakura accents!
+      const foliageColors = [0x4c9e47, 0x62b354, 0x3f8f47, 0xf7a8c4];
       treeCoords.forEach((pt, i) => {
         const s = 0.85 + (i % 4) * 0.14;
         dm.position.set(pt[0], 0, pt[1]);
@@ -1109,10 +1243,10 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(trunkIM);
       worldGroup.add(canopyIM);
 
-      // Riverfront Corniche Palm Trees (2 InstancedMeshes: Slender Trunk + 6-Frond Crown!)
+      // Curved Riverfront Corniche Palm Trees
       const palmXs = [];
-      for (let px = -82; px <= 82; px += 9.5) {
-        if (px > -10 && px < 18) continue; // keep Galleria South facade unobstructed
+      for (let px = -84; px <= 84; px += 9.5) {
+        if (px > -12 && px < 16) continue; // keep Galleria South facade open
         palmXs.push(px);
       }
       const pTrunkGeo = new THREE.CylinderGeometry(0.15, 0.28, 4.9, 7);
@@ -1132,7 +1266,7 @@ window.LailaSalma = window.LailaSalma || {};
       const palmCrownIM = new THREE.InstancedMesh(pCrownGeo, LS.makeToonMat(0x459c4a), palmXs.length);
       palmTrunkIM.castShadow = true; palmCrownIM.castShadow = true;
       palmXs.forEach((px, i) => {
-        const pz = RIV.shoreZAt(px) - 6.8;
+        const pz = RIV.shoreZAt(px) - 7.0;
         dm.position.set(px, 0, pz);
         dm.rotation.set(0, i * 1.1, 0);
         dm.scale.set(1, 0.92 + (i % 3) * 0.1, 1);
@@ -1146,10 +1280,22 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(palmTrunkIM);
       worldGroup.add(palmCrownIM);
 
-      // Street Lamps lining Corniche & Avenues (Instanced Pole + Emissive Globe!)
+      // Instanced Street Lamps lining Circular Ring, Curved Spokes & Curved Corniche
       const lampPts = [];
       for (let lx = -78; lx <= 78; lx += 16) lampPts.push([lx, RIV.shoreZAt(lx) - 1.5]);
-      [-28, -14, 2, 18, 30].forEach(z => lampPts.push([R.westSpineX - 4.4, z], [R.eastSpineX + 4.4, z]));
+      for (let a = 0.4; a < Math.PI * 2; a += Math.PI / 4) {
+        const lx = Math.cos(a) * (rg.outerRadius + 1.4);
+        const lz = Math.sin(a) * (rg.outerRadius + 1.4);
+        lampPts.push([lx, lz]);
+      }
+      builtRoadCurves.forEach(rc => {
+        if (rc.id === 'south_gate_plaza' || rc.id === 'east_lagoon_loop') return;
+        const p = rc.curve.getPointAt(0.55);
+        const t = rc.curve.getTangentAt(0.55);
+        const off = rc.width * 0.5 + 1.3;
+        lampPts.push([p.x - t.z * off, p.z + t.x * off]);
+      });
+
       const lpPoleGeo = new THREE.CylinderGeometry(0.06, 0.11, 3.6, 7);
       lpPoleGeo.translate(0, 1.8, 0);
       const lpGlobeGeo = new THREE.SphereGeometry(0.24, 8, 6);

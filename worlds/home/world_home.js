@@ -510,16 +510,20 @@ window.LailaSalma = window.LailaSalma || {};
         ? LS.ghibli.getPaintedTex('cobble', 4, 4)
         : LS.createStonePathTexture();
       const curbMat = LS.makeStylizedPBRMat(0xcbbda4, { microKind: 'stone', microRepX: 4, microRepY: 1, roughness: 0.80 });
-      const hc = D ? D.homeCourtyard : { x: -1.0, z: -2.0, w: 27.0, d: 24.0 };
+      const hc = D ? D.homeCourtyard : { x: 0.0, z: 0.0, radius: 13.4 };
+      const hcR = hc.radius || 13.4;
 
-      // Home Community Inner Paved Garden Courtyard Pad & Center Stone Medallion
-      const yardPad = new THREE.Mesh(new THREE.BoxGeometry(hc.w, 0.05, hc.d + 0.6), LS.makeStylizedPBRMat(0xebe2cf, { microKind: 'stone', microRepX: 4, microRepY: 4, roughness: 0.84 }));
+      // Home Community Circular Roundabout Paved Garden Courtyard & Center Medallion
+      const yardPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(hcR, hcR + 0.25, 0.05, 48),
+        LS.makeStylizedPBRMat(0xebe2cf, { microKind: 'stone', microRepX: 4, microRepY: 4, roughness: 0.84 })
+      );
       yardPad.position.set(hc.x, 0.025, hc.z); yardPad.receiveShadow = true; worldGroup.add(yardPad);
 
-      const plazaBorder = new THREE.Mesh(new THREE.CircleGeometry(6.6, 28), curbMat);
-      plazaBorder.rotation.x = -Math.PI / 2; plazaBorder.position.set(hc.x, 0.055, hc.z + 4.8); plazaBorder.receiveShadow = true; worldGroup.add(plazaBorder);
-      const plaza = new THREE.Mesh(new THREE.CircleGeometry(6.1, 28), LS.makeSurfaceMat(cobbleTex));
-      plaza.rotation.x = -Math.PI / 2; plaza.position.set(hc.x, 0.062, hc.z + 4.8); plaza.receiveShadow = true; worldGroup.add(plaza);
+      const plazaBorder = new THREE.Mesh(new THREE.CircleGeometry(6.2, 32), curbMat);
+      plazaBorder.rotation.x = -Math.PI / 2; plazaBorder.position.set(hc.x, 0.055, hc.z + 3.0); plazaBorder.receiveShadow = true; worldGroup.add(plazaBorder);
+      const plaza = new THREE.Mesh(new THREE.CircleGeometry(5.7, 32), LS.makeSurfaceMat(cobbleTex));
+      plaza.rotation.x = -Math.PI / 2; plaza.position.set(hc.x, 0.062, hc.z + 3.0); plaza.receiveShadow = true; worldGroup.add(plaza);
 
       // Build All Open-Hub Metropolitan, Airport, Town Square, Riverfront & Park Districts!
       if (LS.buildOpenHubDistricts) {
@@ -529,32 +533,44 @@ window.LailaSalma = window.LailaSalma || {};
         });
       }
 
-      // Instanced wind-swept Ghibli grass across lawns (avoiding roads, buildings & river)!
+      // Instanced wind-swept Ghibli grass across lawns (avoiding ring road, curved splines, buildings & river)!
       if (LS.hdAssets && LS.hdAssets.addInstancedGrass) {
         const riv = HUB ? HUB.river : null;
+        const rg = (HUB && HUB.roads && HUB.roads.ring) ? HUB.roads.ring : { x: 0, z: 0, outerRadius: 22.5 };
+        const ts = (HUB && HUB.roads && HUB.roads.townSquareCenter) ? HUB.roads.townSquareCenter : { x: -1, z: -41.5, radius: 13.5 };
+        const grassRoadSamples = [];
+        (W.roadCurves || []).forEach(rc => {
+          const cnt = Math.max(14, Math.round(rc.curve.getLength() / 2.6));
+          for (let i = 0; i <= cnt; i++) {
+            const p = rc.curve.getPointAt(i / cnt);
+            grassRoadSamples.push({ x: p.x, z: p.z, r: rc.width * 0.5 + 2.5 });
+          }
+        });
         LS.hdAssets.addInstancedGrass(worldGroup, { minX: -92, maxX: 92, minZ: -86, maxZ: 54 }, (x, z) => {
           if (riv && z > riv.shoreZAt(x) - 8.5) return false;
-          if (Math.abs(x + 22.5) < 6.2 || Math.abs(x - 21.5) < 6.2) return false;
-          if (Math.abs(z + 17.5) < 6.2 || Math.abs(z - 17.5) < 5.8) return false;
-          if (Math.abs(x + 1.0) < 6.8 && z > 8.0 && z < 21.0) return false; // South Gate road corridor
-          if (Math.abs(x - 0.5) < 6.5 && z < -12.0 && z > -34.0) return false; // North connector
-          if (x > -16 && x < 14 && z > -16 && z < 12) return false; // inside Home Courtyard
-          if (Math.hypot(x - 2, z + 38) < 16.0) return false; // Town Square
-          if (Math.hypot(x - 42.5, z - 18.5) < 12.5) return false; // East Lagoon
-          if (x < -30 && x > -76 && z < -14 && z > -42) return false; // NGSC
-          if (x > 40 && x < 84 && z < -18 && z > -46) return false; // Cosmo
-          if (x < -30 && z > -4 && z < 24) return false; // Dining Promenade
-          if (Math.abs(x - 4) < 18 && z > 20 && z < 43) return false; // Galleria
+          if (Math.hypot(x - rg.x, z - rg.z) < rg.outerRadius + 2.2) return false; // courtyard + ring road + sidewalk
+          if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.8) return false; // Town Square
+          if (Math.hypot(x - 42.5, z - 17.5) < 12.8) return false; // East Lagoon
+          if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC
+          if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo
+          if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade
+          if (Math.abs(x - 2) < 18 && z > 22 && z < 45) return false; // Galleria
           if (x > 46 && z > 30) return false; // Mai & Mostafa
+          if (x > 60 && x < 90 && z > 2 && z < 30) return false; // Community Park
+          if (z < -60 && x < -25) return false; // Airport apron
+          for (let i = 0; i < grassRoadSamples.length; i++) {
+            const rs = grassRoadSamples[i];
+            if (Math.hypot(x - rs.x, z - rs.z) < rs.r) return false;
+          }
           return true;
         }, 'home');
       }
     });
 
-    // Cozy Garden Courtyard Centerpiece Fountain inside Home Community (X=-1, Z=2.8)
+    // Cozy Garden Courtyard Centerpiece Fountain inside Home Community Roundabout (X=0, Z=3.0)
     safeRun('fountain', () => {
       const fg = new THREE.Group();
-      fg.position.set(-1.0, 0.05, 2.8);
+      fg.position.set(0.0, 0.05, 3.0);
       fg.scale.set(0.68, 0.72, 0.68);
       const stoneMat = LS.makeStylizedPBRMat(0xebe3d5, { microKind: 'stone', microRepX: 2, microRepY: 2, roughness: 0.78 });
       const brassMat = LS.makeStylizedPBRMat(0xd4a359, { roughness: 0.28, metalness: 0.72 });
@@ -581,7 +597,7 @@ window.LailaSalma = window.LailaSalma || {};
       }
 
       worldGroup.add(fg);
-      addCircleCol(-1.0, 2.8, 2.05);
+      addCircleCol(0.0, 3.0, 2.05);
     });
 
     // -----------------------------------------------------------------------
@@ -704,14 +720,11 @@ window.LailaSalma = window.LailaSalma || {};
     });
 
     // -----------------------------------------------------------------------
-    // Compact Home Community Gated Courtyard Wall, South Gate & Family Qashqai
+    // Circular Home Community Gated Courtyard Wall, South Gate & Family Qashqai
     // -----------------------------------------------------------------------
     safeRun('gated_wall', () => {
-      const hc = D ? D.homeCourtyard : { x: -1.0, z: -2.0, w: 27.0, d: 24.0 };
-      const xMin = hc.x - hc.w * 0.5;
-      const xMax = hc.x + hc.w * 0.5;
-      const zMin = hc.z - hc.d * 0.5;
-      const zMax = hc.z + hc.d * 0.5;
+      const hc = D ? D.homeCourtyard : { x: 0.0, z: 0.0, radius: 13.4 };
+      const wallR = (hc.radius || 13.4) - 0.25;
 
       const wallMat = LS.makeStylizedPBRMat(0xebe2d3, { microKind: 'stucco', microRepX: 3, microRepY: 1, roughness: 0.86 });
       const capMat = LS.makeStylizedPBRMat(0xc46b4b, { microKind: 'roof', microRepX: 3, microRepY: 1, roughness: 0.72 });
@@ -723,44 +736,54 @@ window.LailaSalma = window.LailaSalma || {};
         const ang = Math.atan2(x2 - x1, z2 - z1);
         const g = new THREE.Group();
         g.position.set(mx, 0, mz); g.rotation.y = ang;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.18, len), wallMat);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.18, len + 0.14), wallMat);
         base.position.y = 0.59; base.castShadow = true; base.receiveShadow = true; g.add(base);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, len), capMat);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, len + 0.14), capMat);
         cap.position.y = 1.24; g.add(cap);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, len), ironMat);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, len + 0.14), ironMat);
         rail.position.y = 1.62; g.add(rail);
         worldGroup.add(g);
         addObbCol(mx, mz, ang, 0.45, len * 0.5);
       }
 
-      // Perimeter wall with wide North & South entrances!
-      addWallSpan(xMin, zMax, -5.2, zMax);
-      addWallSpan(3.2, zMax, xMax, zMax);
-      addWallSpan(xMin, zMin, xMin, zMax);
-      addWallSpan(xMax, zMin, xMax, zMax);
-      addWallSpan(xMin, zMin, -3.5, zMin);
-      addWallSpan(1.5, zMin, xMax, zMin);
+      // 20-segment curved circular garden wall leaving South Gate (theta~PI/2) & North Path (theta~-PI/2) open
+      const segCount = 20;
+      for (let i = 0; i < segCount; i++) {
+        const a0 = (i / segCount) * Math.PI * 2;
+        const a1 = ((i + 1) / segCount) * Math.PI * 2;
+        const mid = (a0 + a1) * 0.5;
+        // Gap at South (+Z => angle PI/2) and North (-Z => angle 3*PI/2)
+        if (Math.abs(mid - Math.PI * 0.5) < 0.32) continue;
+        if (Math.abs(mid - Math.PI * 1.5) < 0.25) continue;
+        addWallSpan(
+          hc.x + Math.cos(a0) * wallR, hc.z + Math.sin(a0) * wallR,
+          hc.x + Math.cos(a1) * wallR, hc.z + Math.sin(a1) * wallR
+        );
+      }
 
-      [-5.2, 3.2].forEach(px => {
+      // Twin South Gate Pillars flanking South Entrance
+      const gateZ = hc.z + Math.sin(Math.PI * 0.5 - 0.31) * wallR;
+      const gateHalfW = Math.cos(Math.PI * 0.5 - 0.31) * wallR;
+      [-gateHalfW, gateHalfW].forEach(px => {
         const pil = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.6, 1.1), wallMat);
-        pil.position.set(px, 1.8, zMax); pil.castShadow = true; worldGroup.add(pil);
+        pil.position.set(hc.x + px, 1.8, gateZ); pil.castShadow = true; worldGroup.add(pil);
         const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 1.3), capMat);
-        cap.position.set(px, 3.7, zMax); worldGroup.add(cap);
-        addCollider(px, zMax, 0.65, 0.65);
+        cap.position.set(hc.x + px, 3.7, gateZ); worldGroup.add(cap);
+        addCollider(hc.x + px, gateZ, 0.65, 0.65);
       });
 
       const gateArch = new THREE.Mesh(
-        new THREE.BoxGeometry(9.6, 0.92, 0.36),
+        new THREE.BoxGeometry(gateHalfW * 2 + 1.4, 0.92, 0.36),
         new THREE.MeshBasicMaterial({
           map: LS.createSignTexture('🌿 HOME COMMUNITY 🏡', {
             bg: '#234e44', border: '#e9c46a', color: '#fff8e7', font: 'bold 30px sans-serif', width: 512, height: 96
           })
         })
       );
-      gateArch.position.set(-1.0, 3.75, zMax); worldGroup.add(gateArch);
+      gateArch.position.set(hc.x, 3.75, gateZ); worldGroup.add(gateArch);
 
       const armPivot = new THREE.Group();
-      armPivot.position.set(2.5, 1.05, zMax - 0.7);
+      armPivot.position.set(hc.x + gateHalfW - 0.6, 1.05, gateZ - 0.7);
       for (let i = 0; i < 5; i++) {
         const seg = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.11, 0.09), LS.makeToonMat(i % 2 === 0 ? 0xe63946 : 0xfffdf8));
         seg.position.x = -0.45 - i * 0.75; armPivot.add(seg);
@@ -769,15 +792,15 @@ window.LailaSalma = window.LailaSalma || {};
       W.gateArmPivot = armPivot;
 
       // Courtyard benches facing the garden fountain
-      [[-5.8, 2.8, Math.PI / 2], [3.8, 2.8, -Math.PI / 2]].forEach(b => {
+      [[-4.8, 3.0, Math.PI / 2], [4.8, 3.0, -Math.PI / 2]].forEach(b => {
         const bn = createParkBench();
         bn.position.set(b[0], 0, b[1]); bn.rotation.y = b[2];
         worldGroup.add(bn);
         addObbCol(b[0], b[1], b[2], 1.12, 0.36);
       });
 
-      // Gray Nissan Qashqai parked neatly outside the Home Community Gate!
-      const qc = D ? D.qashqaiCar : { x: 6.2, z: 12.2, rotY: 0.42 };
+      // Gray Nissan Qashqai parked along the SE outer shoulder of the Circular Ring Road!
+      const qc = D ? D.qashqaiCar : { x: 11.8, z: 20.8, rotY: -0.48 };
       const qashqai = LS.createNissanQashqai();
       qashqai.position.set(qc.x, 0, qc.z);
       qashqai.rotation.y = qc.rotY;
@@ -792,55 +815,64 @@ window.LailaSalma = window.LailaSalma || {};
           })
         })
       );
-      qSign.position.set(qc.x + 2.4, 1.55, qc.z + 0.6);
-      qSign.rotation.y = 0.25;
+      qSign.position.set(qc.x + 2.2, 1.55, qc.z + 1.0);
+      qSign.rotation.y = qc.rotY + 0.35;
       worldGroup.add(qSign);
 
       W.zones.push({
         id: 'home_qashqai',
         label: 'Drive the Gray Nissan Qashqai 🚙✨',
-        pos: new THREE.Vector3(qc.x - 1.8, 0, qc.z + 1.8),
+        pos: new THREE.Vector3(qc.x - 2.1, 0, qc.z + 1.6),
         radius: 3.6
       });
     });
 
     // -----------------------------------------------------------------------
-    // East Community Park Playground Rides (Slide, Swing & Hopscotch in Park!)
+    // East Community Park Playground Rides (Rotated organically with Community Park!)
     // -----------------------------------------------------------------------
     safeRun('east_park_playground', () => {
-      const cp = D ? D.communityPark : { x: 76.0, z: 14.0 };
+      const cp = D ? D.communityPark : { x: 75.0, z: 16.0, rotY: -0.22 };
+      const parkPlayG = new THREE.Group();
+      parkPlayG.position.set(cp.x, 0, cp.z);
+      parkPlayG.rotation.y = cp.rotY || 0;
+      const toParkW = (lx, lz) => {
+        const c = Math.cos(cp.rotY || 0), s = Math.sin(cp.rotY || 0);
+        return new THREE.Vector3(cp.x + lx * c + lz * s, 0, cp.z - lx * s + lz * c);
+      };
+
       const slideMat = LS.makeToonMat(0xf4a261);
       const slidePost = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.75, 1.5), LS.makeToonMat(0x2a9d8f));
-      slidePost.position.set(cp.x - 2.5, 0.88, cp.z - 3.0); slidePost.castShadow = true; worldGroup.add(slidePost);
+      slidePost.position.set(-2.5, 0.88, -3.0); slidePost.castShadow = true; parkPlayG.add(slidePost);
       const slideRoof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.95, 4), LS.makeToonMat(0xe76f51));
-      slideRoof.position.set(cp.x - 2.5, 2.5, cp.z - 3.0); slideRoof.rotation.y = Math.PI / 4; worldGroup.add(slideRoof);
+      slideRoof.position.set(-2.5, 2.5, -3.0); slideRoof.rotation.y = Math.PI / 4; parkPlayG.add(slideRoof);
       const chute = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 3.25), slideMat);
-      chute.position.set(cp.x - 2.5, 0.92, cp.z - 1.25); chute.rotation.x = 0.52; chute.castShadow = true; worldGroup.add(chute);
-      W.zones.push({ id: 'park_slide', label: 'Slide Together at Community Park 🛝', pos: new THREE.Vector3(cp.x - 2.5, 0, cp.z + 0.3), radius: 2.6 });
+      chute.position.set(-2.5, 0.92, -1.25); chute.rotation.x = 0.52; chute.castShadow = true; parkPlayG.add(chute);
+      W.zones.push({ id: 'park_slide', label: 'Slide Together at Community Park 🛝', pos: toParkW(-2.5, 0.3), radius: 2.6 });
 
       const swBlue = LS.makeToonMat(0x457b9d);
       const swFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8), swBlue);
-      swFrame.rotation.z = Math.PI / 2; swFrame.position.set(cp.x + 2.5, 2.52, cp.z - 1.5); worldGroup.add(swFrame);
+      swFrame.rotation.z = Math.PI / 2; swFrame.position.set(2.5, 2.52, -1.5); parkPlayG.add(swFrame);
       [-1.25, 1.25].forEach(sx => {
         [-0.35, 0.35].forEach(sz => {
           const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.7, 7), swBlue);
-          leg.position.set(cp.x + 2.5 + sx, 1.28, cp.z - 1.5 + sz);
-          leg.rotation.x = sz > 0 ? -0.25 : 0.25; worldGroup.add(leg);
+          leg.position.set(2.5 + sx, 1.28, -1.5 + sz);
+          leg.rotation.x = sz > 0 ? -0.25 : 0.25; parkPlayG.add(leg);
         });
       });
       const pivot = new THREE.Group();
-      pivot.position.set(cp.x + 2.5, 2.48, cp.z - 1.5);
+      pivot.position.set(2.5, 2.48, -1.5);
       const swSeat = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.09, 0.38), LS.makeToonMat(0xe76f51));
       swSeat.position.y = -1.88; pivot.add(swSeat);
-      worldGroup.add(pivot);
+      parkPlayG.add(pivot);
       W.swingPivot = pivot;
-      W.zones.push({ id: 'park_swing', label: 'Swing High Together 🎠', pos: new THREE.Vector3(cp.x + 2.5, 0, cp.z), radius: 2.5 });
+      W.zones.push({ id: 'park_swing', label: 'Swing High Together 🎠', pos: toParkW(2.5, 0), radius: 2.5 });
 
       for (let i = 0; i < 6; i++) {
         const sq = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.62), LS.makeToonMat(i % 2 === 0 ? 0xffb3c6 : 0x90e0ef));
-        sq.position.set(cp.x - 6.5, 0.09, cp.z - 1.0 + i * 0.66); worldGroup.add(sq);
+        sq.position.set(-6.5, 0.09, -1.0 + i * 0.66); parkPlayG.add(sq);
       }
-      W.zones.push({ id: 'park_hopscotch', label: 'Play Community Hopscotch 🎯', pos: new THREE.Vector3(cp.x - 6.5, 0, cp.z + 0.2), radius: 2.4 });
+      worldGroup.add(parkPlayG);
+      W.zones.push({ id: 'park_hopscotch', label: 'Play Community Hopscotch 🎯', pos: toParkW(-6.5, 0.2), radius: 2.4 });
     });
 
     // Ambient Butterflies & Songbirds across Home Courtyard, Lagoon & Town Square
@@ -882,7 +914,7 @@ window.LailaSalma = window.LailaSalma || {};
             'You are such a bright star, {leader}! Come try today\'s trivia challenge! ⭐📚',
             'Bring {companion} along too, {leader} — learning is even more fun together! 💛'
           ],
-          pos: new THREE.Vector3(-4.5, 0, -34.0),
+          pos: new THREE.Vector3(-7.2, 0, -36.8),
           baseRot: Math.PI * 0.25,
           waveOnNear: true,
           char: { scale: 0.94, skinColor: 0xe6b595, hairColor: 0x2c1d16, topColor: 0x2a9d8f, bottomColor: 0x264653, longHair: true }
@@ -895,20 +927,20 @@ window.LailaSalma = window.LailaSalma || {};
             'Habibati {leader}! Did you smell the warm sweet basbousa baking inside? 🍯✨',
             'Gedo Mahmoud saved his very best adventure stories just for you, {leader}! ☕💛'
           ],
-          pos: new THREE.Vector3(48.5, 0, 4.2),
+          pos: new THREE.Vector3(47.0, 0, 1.5),
           baseRot: -Math.PI * 0.35,
           waveOnNear: true,
           char: { scale: 0.92, portraitStyle: 'nana_omaima' }
         },
         {
           name: 'Uncle Tariq (Gate)',
-          line: 'Welcome home to Home Community, {leader}! Grand Central Boulevard is open! 🛡️☀️',
+          line: 'Welcome home to Home Community, {leader}! The circular boulevard is open! 🛡️☀️',
           lines: [
-            'Welcome home to Home Community, {leader}! Grand Central Boulevard is open! 🛡️☀️',
+            'Welcome home to Home Community, {leader}! The circular boulevard is open! 🛡️☀️',
             'Off for a drive in the gray Qashqai or walking down to the Corniche, {leader}? 🚙✨',
             'Everything is sunny and peaceful across town today, {leader}! 🌳💛'
           ],
-          pos: new THREE.Vector3(4.6, 0, 11.4),
+          pos: new THREE.Vector3(4.8, 0, 13.8),
           baseRot: -Math.PI * 0.65,
           waveOnNear: true,
           char: { scale: 0.98, skinColor: 0xcf9b78, hairColor: 0x1f1b1a, topColor: 0x3b5998, bottomColor: 0x1e293b, pants: true, hatType: 'cap', hatColor: 0x1e3a8a }
@@ -921,9 +953,9 @@ window.LailaSalma = window.LailaSalma || {};
             'Have you walked down the Pedestrian Galleria to see the Riverfront Marina, {leader}? ⛵',
             'Take a break by the courtyard fountain whenever you like, {leader}! ⛲✨'
           ],
-          pos: new THREE.Vector3(-8.2, 0, 15.5),
+          pos: new THREE.Vector3(-7.5, 0, 17.5),
           baseRot: Math.PI * 0.35,
-          patrol: { axis: 'x', center: -8.2, range: 4.5, speed: 1.05 },
+          patrol: { axis: 'x', center: -7.5, range: 3.8, speed: 1.05 },
           char: { scale: 0.92, skinColor: 0xe2b090, hairColor: 0x2c1e1a, topColor: 0xe07a5f, bottomColor: 0x4a5568, hairBun: true }
         },
         {
@@ -947,7 +979,7 @@ window.LailaSalma = window.LailaSalma || {};
             'Let\'s play tag around the green gazebo, {leader}! 🏃‍♀️✨',
             'I love playing in Community Park with you and {companion}, {leader}! 🌈'
           ],
-          pos: new THREE.Vector3(70.5, 0, 16.5),
+          pos: new THREE.Vector3(70.0, 0, 18.0),
           baseRot: -Math.PI * 0.4,
           waveOnNear: true,
           char: { scale: 0.74, skinColor: 0xeab99a, hairColor: 0x3a2418, topColor: 0xff8fab, bottomColor: 0x457b9d, twinTails: true }
@@ -960,7 +992,7 @@ window.LailaSalma = window.LailaSalma || {};
             'Try Eatery or Yiwan just down the West Dining Promenade, {leader}! 🍲🥟',
             'Stop by the Neighborhood Bakery anytime for a sunny treat, {leader}! ☕'
           ],
-          pos: new THREE.Vector3(-44.0, 0, 19.5),
+          pos: new THREE.Vector3(-43.5, 0, 16.5),
           baseRot: 0.35,
           waveOnNear: true,
           char: { scale: 0.90, skinColor: 0xe2ae8b, hairColor: 0x2a1c14, topColor: 0xf4be44, bottomColor: 0x3d5a80, longHair: true }
@@ -973,9 +1005,9 @@ window.LailaSalma = window.LailaSalma || {};
             'Hold Shift or tap RUN to sprint as fast as the wind, {leader}! 💨',
             'Look at those white-sailed Felucca boats gliding on the river, {leader}! ⛵'
           ],
-          pos: new THREE.Vector3(-18.0, 0, 42.5),
+          pos: new THREE.Vector3(-18.0, 0, 44.5),
           baseRot: Math.PI * 0.5,
-          patrol: { axis: 'x', center: -18.0, range: 12.0, speed: 1.55 },
+          patrol: { axis: 'x', center: -18.0, range: 11.0, speed: 1.55 },
           char: { scale: 0.97, skinColor: 0xd49c79, hairColor: 0x1c1614, topColor: 0x0ea5e9, bottomColor: 0x1e293b, pants: true }
         },
         {
@@ -986,7 +1018,7 @@ window.LailaSalma = window.LailaSalma || {};
             'Did you see the golden butterflies dancing over the flowers, {leader}? 🦋✨',
             'The palm trees along the Riverfront Corniche look lovely today, {leader}! 🌴'
           ],
-          pos: new THREE.Vector3(-12.2, 0, -2.5),
+          pos: new THREE.Vector3(-8.5, 0, 2.8),
           baseRot: Math.PI * 0.3,
           waveOnNear: true,
           char: { scale: 0.91, skinColor: 0xdfb08e, hairColor: 0x3b2820, topColor: 0x4ca64a, bottomColor: 0x6d4c41, hatType: 'sunhat', hatColor: 0xf4d35e }
@@ -999,9 +1031,9 @@ window.LailaSalma = window.LailaSalma || {};
             'Did you see Mochi wagging his tail by his doghouse, {leader}? 🐕💛',
             'Let\'s play hide-and-seek and find all 5 neighborhood puppies, {leader}! 🐶'
           ],
-          pos: new THREE.Vector3(4.0, 0, 38.5),
+          pos: new THREE.Vector3(2.0, 0, 41.0),
           baseRot: Math.PI,
-          patrol: { axis: 'x', center: 4.0, range: 6.5, speed: 1.2 },
+          patrol: { axis: 'x', center: 2.0, range: 6.0, speed: 1.2 },
           char: { scale: 0.72, skinColor: 0xd8a382, hairColor: 0x1e1612, topColor: 0x22c55e, bottomColor: 0x1e3a5f, pants: true }
         },
         {
@@ -1012,7 +1044,7 @@ window.LailaSalma = window.LailaSalma || {};
             'You can walk straight north to the Airport or east to Cosmo City from here, {leader}! ✨',
             'You and {companion} always brighten up Sunnyside, {leader}! 🌸'
           ],
-          pos: new THREE.Vector3(7.5, 0, -34.0),
+          pos: new THREE.Vector3(5.5, 0, -37.5),
           baseRot: -Math.PI * 0.65,
           waveOnNear: true,
           char: { scale: 0.92, skinColor: 0xe6b898, hairColor: 0x2a1d17, topColor: 0xa855f7, bottomColor: 0x334155, longHair: true }
@@ -1025,9 +1057,9 @@ window.LailaSalma = window.LailaSalma || {};
             'Walk east along the Corniche to reach Mai & Mostafa\'s Apartments Tower, {leader}! 🏙️',
             'Such a warm golden afternoon along the riverfront, {leader}! ☀️'
           ],
-          pos: new THREE.Vector3(-42.0, 0, 41.0),
+          pos: new THREE.Vector3(-42.0, 0, 39.5),
           baseRot: Math.PI * 0.2,
-          patrol: { axis: 'x', center: -42.0, range: 6.5, speed: 0.95 },
+          patrol: { axis: 'x', center: -42.0, range: 6.0, speed: 0.95 },
           char: { scale: 0.96, skinColor: 0xcf9b78, hairColor: 0x71717a, topColor: 0xd97706, bottomColor: 0x3f3f46, pants: true, faceOpts: { glasses: true } }
         },
         {
@@ -1038,9 +1070,9 @@ window.LailaSalma = window.LailaSalma || {};
             'Let\'s go play NGSC Squash & Swimming on the West side too, {leader}! 🎾🏊‍♀️',
             'Wait until you see the new ribbons & outfits coming to Cosmo Shop, {leader}! ✨'
           ],
-          pos: new THREE.Vector3(52.0, 0, -21.5),
+          pos: new THREE.Vector3(50.0, 0, -25.0),
           baseRot: -Math.PI * 0.35,
-          patrol: { axis: 'x', center: 52.0, range: 5.5, speed: 1.15 },
+          patrol: { axis: 'x', center: 50.0, range: 5.0, speed: 1.15 },
           char: { scale: 0.80, skinColor: 0xebba9b, hairColor: 0x2e1f18, topColor: 0xec4899, bottomColor: 0x1e3a5f, pigtails: true }
         }
       ]);
@@ -1049,13 +1081,13 @@ window.LailaSalma = window.LailaSalma || {};
     // 5 Playful Hiding Neighborhood Puppies across the Open Hub!
     safeRun('puppies', () => {
       const spotPool = [
-        { pos: [-10.0, 0, 6.2], hint: 'sniffing flowers inside Home Community Courtyard' },
-        { pos: [12.5, 0, -30.0], hint: 'watching the fountain near Town Square Monorail Station' },
-        { pos: [-49.5, 0, 19.5], hint: 'begging for treats beside the Gelato Cart on Dining Promenade' },
-        { pos: [41.5, 0, 4.2], hint: "wagging its tail outside Nana & Gedo's Cottage garden" },
-        { pos: [66.5, 0, 22.0], hint: 'chasing butterflies in East Community Park' },
-        { pos: [-56.0, 0, 42.5], hint: 'watching the Swan Boats at Waterfront Marina' },
-        { pos: [17.0, 0, 32.0], hint: 'peeking around Pedestrian Plaza & Galleria' }
+        { pos: [-8.0, 0, 6.2], hint: 'sniffing flowers inside Home Community Courtyard' },
+        { pos: [8.5, 0, -34.0], hint: 'watching the fountain near Town Square Monorail Station' },
+        { pos: [-49.0, 0, 17.5], hint: 'begging for treats beside the Gelato Cart on Dining Promenade' },
+        { pos: [40.0, 0, 3.5], hint: "wagging its tail outside Nana & Gedo's Cottage garden" },
+        { pos: [66.0, 0, 24.0], hint: 'chasing butterflies in East Community Park' },
+        { pos: [-56.0, 0, 39.5], hint: 'watching the Swan Boats at Waterfront Marina' },
+        { pos: [14.0, 0, 35.0], hint: 'peeking around Pedestrian Plaza & Galleria' }
       ];
       const names = ['Biscuit', 'Coco', 'Sunny', 'Waffles', 'Peanut'];
       const furs = [0xd99b52, 0x8c5630, 0xf2d08a, 0xc97b42, 0xbfa58a];
@@ -1163,19 +1195,20 @@ window.LailaSalma = window.LailaSalma || {};
     };
 
     W.getZoneLabel = function (x, z) {
-      if (z < -56) return 'International Airport & Northern Overpass ✈️🛣️';
-      if (x < -32 && z < -16) return 'NGSC Sports Club 🎾🏊‍♀️';
-      if (x > 38 && z < -16) return 'Cosmo City Arcade & Prize Shop 🕹️🎀';
-      if (Math.abs(x - 2) < 18 && z < -22) return 'Town Square Fountain & Monorail Station ⛲🚝';
-      if (x < -30 && z >= -16 && z < 28) return 'West Dining Promenade & Library 🍲🥟🍨';
-      if (x > 34 && z >= -16 && z < 8) return "Nana & Gedo's House 🏡💛";
-      if (x > 28 && x < 60 && z >= 8 && z < 32) return 'Landscaped Lagoon & Fishing Pier 🌊';
-      if (x >= 60 && z >= 0 && z < 30) return 'Community Park & Pet Corner 🐾🌳';
-      if (x < -28 && z >= 28) return 'Waterfront Marina & Boats 🦢⛵';
-      if (x > 40 && z >= 28) return "Mai & Mostafa's Apartments Tower 🏙️";
-      if (Math.abs(x - 4) < 20 && z >= 20 && z < 44) return 'Pedestrian Plaza & Galleria 🛍️';
-      if (z >= 40) return 'Riverfront Corniche Promenade 🌴🌊';
-      return 'Home Community & Grand Central Boulevard 🏡';
+      if (z < -58) return 'International Airport & Northern Overpass ✈️🛣️';
+      if (x < -28 && z < -16) return 'NGSC Sports Club 🎾🏊‍♀️';
+      if (x > 34 && z < -18) return 'Cosmo City Arcade & Prize Shop 🕹️🎀';
+      if (Math.hypot(x + 1.0, z + 41.5) < 17.0) return 'Town Square Fountain & Monorail Station ⛲🚝';
+      if (x < -28 && z >= -16 && z < 30) return 'West Dining Promenade & Library 🍲🥟🍨';
+      if (x > 32 && z >= -18 && z < 8) return "Nana & Gedo's House 🏡💛";
+      if (Math.hypot(x - 42.5, z - 17.5) < 15.0) return 'Landscaped Lagoon & Fishing Pier 🌊';
+      if (x >= 56 && z >= 0 && z < 32) return 'Community Park & Pet Corner 🐾🌳';
+      if (x < -28 && z >= 30) return 'Waterfront Marina & Boats 🦢⛵';
+      if (x > 40 && z >= 30) return "Mai & Mostafa's Apartments Tower 🏙️";
+      if (Math.abs(x - 2) < 18 && z >= 22 && z < 46) return 'Pedestrian Plaza & Galleria 🛍️';
+      const riv = HUB && HUB.river;
+      if (riv && z >= riv.shoreZAt(x) - 8.5) return 'Riverfront Corniche Promenade 🌴🌊';
+      return 'Home Community Roundabout & Boulevard 🏡';
     };
 
     W.update = function (dt, elapsed) {
@@ -1191,7 +1224,7 @@ window.LailaSalma = window.LailaSalma || {};
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
         const lp = LS.chars.laila.root.position;
-        const nearGate = Math.hypot(lp.x + 1.0, lp.z - 10.0) < 7.5;
+        const nearGate = Math.hypot(lp.x, lp.z - 12.6) < 7.5;
         const targetZ = nearGate ? -1.15 : 0.0;
         W.gateArmPivot.rotation.z += (targetZ - W.gateArmPivot.rotation.z) * Math.min(1, dt * 4.0);
       }
@@ -1241,30 +1274,80 @@ window.LailaSalma = window.LailaSalma || {};
       });
     };
 
-    // Phase 1 Basic Open-Hub Overview (Full Color-Coded Radar Icons come in Phase 2!)
+    // Phase 1 Organic Ring & Curved Spline Overview (Full Color-Coded Radar Icons in Phase 2!)
     W.drawMiniMap = function (ctx, Wpx, Hpx, toX, toY) {
       ctx.fillStyle = '#8cc972'; ctx.fillRect(0, 0, Wpx, Hpx);
-      // Southern River
+      // Curved Southern River
+      const riv = HUB && HUB.river;
       ctx.fillStyle = '#56cfe1';
-      ctx.fillRect(0, toY(46), Wpx, Hpx - toY(46));
-      // Boulevard & Cross Roads
+      ctx.beginPath();
+      ctx.moveTo(0, toY(riv ? riv.shoreZAt(-102) : 44));
+      for (let rx = -96; rx <= 104; rx += 12) {
+        ctx.lineTo(toX(rx), toY(riv ? riv.shoreZAt(rx) : 48));
+      }
+      ctx.lineTo(Wpx, Hpx);
+      ctx.lineTo(0, Hpx);
+      ctx.closePath();
+      ctx.fill();
+
+      // Curved Radiating Spline Roads
+      ctx.strokeStyle = '#d9ccb2';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      (W.roadCurves || []).forEach(rc => {
+        ctx.lineWidth = Math.max(3.5, Math.abs(toX(rc.width) - toX(0)));
+        ctx.beginPath();
+        for (let i = 0; i <= 14; i++) {
+          const p = rc.curve.getPointAt(i / 14);
+          if (i === 0) ctx.moveTo(toX(p.x), toY(p.z));
+          else ctx.lineTo(toX(p.x), toY(p.z));
+        }
+        ctx.stroke();
+      });
+
+      // Central Circular Ring Road
+      const rg = (HUB && HUB.roads && HUB.roads.ring) ? HUB.roads.ring : { x: 0, z: 0, innerRadius: 15.5, outerRadius: 22.5 };
+      const rMid = (rg.innerRadius + rg.outerRadius) * 0.5;
+      const rPx = Math.abs(toX(rMid) - toX(0));
+      ctx.lineWidth = Math.max(4.5, Math.abs(toX(rg.outerRadius - rg.innerRadius) - toX(0)));
+      ctx.beginPath();
+      ctx.arc(toX(rg.x), toY(rg.z), rPx, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Town Square & Lagoon water circles
+      const ts = (HUB && HUB.roads && HUB.roads.townSquareCenter) ? HUB.roads.townSquareCenter : { x: -1, z: -41.5, radius: 13.5 };
       ctx.fillStyle = '#d9ccb2';
-      ctx.fillRect(toX(-26), toY(-45), toX(-19) - toX(-26), toY(45) - toY(-45));
-      ctx.fillRect(toX(18), toY(-45), toX(25) - toX(18), toY(45) - toY(-45));
-      ctx.fillRect(toX(-82), toY(-21), toX(82) - toX(-82), toY(-14) - toY(-21));
-      ctx.fillRect(toX(-82), toY(14), toX(82) - toX(-82), toY(20) - toY(14));
-      // District blocks
-      ctx.fillStyle = '#e07a5f'; ctx.fillRect(toX(-11), toY(-12), toX(9) - toX(-11), toY(8) - toY(-12));
-      ctx.fillStyle = '#0284c7'; ctx.fillRect(toX(-70), toY(-36), toX(-36) - toX(-70), toY(-18) - toY(-36));
-      ctx.fillStyle = '#a855f7'; ctx.fillRect(toX(48), toY(-40), toX(68) - toX(48), toY(-26) - toY(-40));
-      ctx.fillStyle = '#c66b47'; ctx.fillRect(toX(44), toY(-9), toX(60) - toX(44), toY(2) - toY(-9));
-      ctx.fillStyle = '#64748b'; ctx.fillRect(toX(-76), toY(-84), toX(-44) - toX(-76), toY(-62) - toY(-84));
+      ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.abs(toX(ts.radius) - toX(0)), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(9.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+
+      // District anchors
+      const dd = HUB ? HUB.districts : {};
+      ctx.fillStyle = '#e07a5f';
+      ctx.beginPath(); ctx.arc(toX(0), toY(0), Math.abs(toX(11.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+
+      function drawRotBox(cx, cz, rotY, hw, hd, fill) {
+        ctx.save();
+        ctx.translate(toX(cx), toY(cz));
+        ctx.rotate(-(rotY || 0));
+        ctx.fillStyle = fill;
+        const wPx = Math.abs(toX(hw) - toX(0)) * 2;
+        const hPx = Math.abs(toY(hd) - toY(0)) * 2;
+        ctx.fillRect(-wPx * 0.5, -hPx * 0.5, wPx, hPx);
+        ctx.restore();
+      }
+      if (dd.ngsc) drawRotBox(dd.ngsc.x, dd.ngsc.z, dd.ngsc.rotY, 16, 9, '#0284c7');
+      if (dd.cosmoCity) drawRotBox(dd.cosmoCity.x, dd.cosmoCity.z, dd.cosmoCity.rotY, 9, 6, '#a855f7');
+      if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
+      if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
+      if (dd.galleria) drawRotBox(dd.galleria.x, dd.galleria.z, dd.galleria.rotY, 12, 7, '#0f766e');
+
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('HOME', toX(-1), toY(-1));
-      ctx.fillText('AIRPORT', toX(-62), toY(-70));
-      ctx.fillText('NGSC', toX(-53), toY(-27));
-      ctx.fillText('COSMO', toX(58), toY(-33));
-      ctx.fillText('GALLERIA', toX(4), toY(32));
+      ctx.fillText('HOME', toX(0), toY(0));
+      ctx.fillText('AIRPORT', toX(-60), toY(-72));
+      ctx.fillText('NGSC', toX(-50), toY(-31));
+      ctx.fillText('COSMO', toX(54), toY(-36));
+      ctx.fillText('GALLERIA', toX(2), toY(34));
     };
 
     return W;
