@@ -2332,7 +2332,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     W.zones.push({ id: 'visit_gedo_mahmoud', label: 'Hug & Chat with Gedo Mahmoud ☕💛', pos: new THREE.Vector3(-3.8, 0, 0.2), radius: 2.8 });
     W.zones.push({ id: 'visit_nana_omaima', label: "Enjoy Nana Omaima's Homemade Feast & Sweets 🍲🍯", pos: new THREE.Vector3(4.2, 0, 0.4), radius: 2.8 });
-    W.zones.push({ id: 'exit_interior', label: 'Step Back Outside into Our Gated Community 🏡🌳', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
+    W.zones.push({ id: 'exit_interior', label: 'Step Back Outside to East Garden Lane 🏡🌳', pos: new THREE.Vector3(0, 0, 5.7), radius: 2.3 });
 
     W.update = (dt, elapsed) => {
       W.coffeeSteams.forEach(st => {

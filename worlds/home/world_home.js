@@ -600,6 +600,7 @@ window.LailaSalma = window.LailaSalma || {};
           if (Math.hypot(x - 42.5, z - 17.5) < 12.8) return false; // East Lagoon
           if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC
           if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false; // Schoolyard
+          if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.0) return false; // Gedo Mahmoud's garden
           if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo
           if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade
           if (Math.abs(x - 2) < 18 && z > 22 && z < 45) return false; // Galleria
@@ -960,8 +961,8 @@ window.LailaSalma = window.LailaSalma || {};
             'Habibati {leader}! Did you smell the warm sweet basbousa baking inside? 🍯✨',
             'Gedo Mahmoud saved his very best adventure stories just for you, {leader}! ☕💛'
           ],
-          pos: new THREE.Vector3(47.0, 0, 1.5),
-          baseRot: -Math.PI * 0.35,
+          pos: new THREE.Vector3(72.2, 0, 0.6),
+          baseRot: -Math.PI * 0.05,
           waveOnNear: true,
           char: { scale: 0.92, portraitStyle: 'nana_omaima' }
         },
@@ -1247,7 +1248,8 @@ window.LailaSalma = window.LailaSalma || {};
       if (x > 34 && z < -18) return 'Cosmo City Arcade & Prize Shop 🕹️🎀';
       if (Math.hypot(x + 1.0, z + 41.5) < 17.0) return 'Town Square Fountain & Monorail Station ⛲🚝';
       if (x < -28 && z >= -16 && z < 30) return 'West Dining Promenade & Library 🍲🥟🍨';
-      if (x > 32 && z >= -18 && z < 8) return "Nana & Gedo's House 🏡💛";
+      if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 14.0) return "Gedo Mahmoud & Nana Omaima's House 🏡🌿";
+      if (x > 32 && z >= -18 && z < 8) return "Nano & Gedo's Cottage 🫖💛";
       if (Math.hypot(x - 42.5, z - 17.5) < 15.0) return 'Landscaped Lagoon & Fishing Pier 🌊';
       if (x >= 56 && z >= 0 && z < 32) return 'Community Park & Pet Corner 🐾🌳';
       if (x < -28 && z >= 30) return 'Waterfront Marina & Boats 🦢⛵';
@@ -1388,6 +1390,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (dd.sunnyOaksSchool) drawRotBox(dd.sunnyOaksSchool.x, dd.sunnyOaksSchool.z, dd.sunnyOaksSchool.rotY, 8.5, 7.5, '#d97706');
       if (dd.cosmoCity) drawRotBox(dd.cosmoCity.x, dd.cosmoCity.z, dd.cosmoCity.rotY, 9, 6, '#a855f7');
       if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
+      if (dd.gedoMahmoudHouse) drawRotBox(dd.gedoMahmoudHouse.x, dd.gedoMahmoudHouse.z, dd.gedoMahmoudHouse.rotY, 7, 5, '#d4a24c');
       if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
       if (dd.galleria) drawRotBox(dd.galleria.x, dd.galleria.z, dd.galleria.rotY, 12, 7, '#0f766e');
 

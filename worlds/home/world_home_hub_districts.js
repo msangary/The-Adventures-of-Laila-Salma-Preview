@@ -939,7 +939,7 @@ window.LailaSalma = window.LailaSalma || {};
       door.position.set(0, 1.35, 4.36); g.add(door);
       const sign = new THREE.Mesh(
         new THREE.BoxGeometry(6.8, 0.96, 0.18),
-        makeSign("🏡 NANA & GEDO'S HOUSE 💛", '#fff9ef', '#c66b47', '#4a2b14', 560, 96, 'bold 25px sans-serif')
+        makeSign("🫖 NANO & GEDO'S COTTAGE 💛", '#fff9ef', '#c66b47', '#4a2b14', 560, 96, 'bold 25px sans-serif')
       );
       sign.position.set(0, 4.4, 4.46); g.add(sign);
 
@@ -950,16 +950,98 @@ window.LailaSalma = window.LailaSalma || {};
       const dZ = ng.z + Math.cos(ng.rotY) * 6.8;
       W.zones.push({
         id: 'enter_grandparents',
-        label: "Step Inside Nana & Gedo's House 🫖💛",
-        pos: new THREE.Vector3(dX - 1.5, 0, dZ),
+        label: "Step Inside Nano & Gedo's Cottage 🫖💛",
+        pos: new THREE.Vector3(dX, 0, dZ),
         radius: 3.4
       });
-      W.zones.push({
-        id: 'enter_gedo_mahmoud',
-        label: "Visit Gedo Mahmoud & Nana Omaima's Living Room 🏡",
-        pos: new THREE.Vector3(dX + 2.2, 0, dZ),
-        radius: 3.2
-      });
+      // A2. Gedo Mahmoud & Nana Omaima's own house (`gedoMahmoudHouse`) — a separate
+      //     ochre-and-sage Mediterranean villa on the east meadow, linked by `east_mahmoud_lane`.
+      const gm = D.gedoMahmoudHouse;
+      if (gm) {
+        const ochreStucco = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#efc88a'), microKind: 'stucco', microRepX: 3, microRepY: 2, roughness: 0.86 });
+        const sageMat = LS.makeToonMat(0x5f9c8c);
+        const tealDoor = LS.makeToonMat(0x2f7f7a);
+        const planterMat = LS.makeToonMat(0xb85c38);
+        const leafMat2 = LS.makeToonMat(0x4b9450);
+        const gg = new THREE.Group();
+        gg.position.set(gm.x, 0, gm.z);
+        gg.rotation.y = gm.rotY;
+        const add = (geo, mat, x, y, z, rx, ry) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          if (rx) m.rotation.x = rx;
+          if (ry) m.rotation.y = ry;
+          m.castShadow = true; m.receiveShadow = true;
+          gg.add(m);
+          return m;
+        };
+        // Main two-storey body + sandstone plinth + cornice band
+        add(new THREE.BoxGeometry(11.0, 7.0, 7.6), ochreStucco, 0, 3.5, 0);
+        add(new THREE.BoxGeometry(11.4, 0.9, 8.0), sandstoneMat, 0, 0.45, 0);
+        add(new THREE.BoxGeometry(11.5, 0.34, 7.9), sandstoneMat, 0, 3.75, 0);
+        // Terracotta hipped roof + chimney
+        const roof = add(new THREE.ConeGeometry(8.6, 2.8, 4), roofTerraMat, 0, 8.4, 0, 0, Math.PI / 4);
+        roof.scale.set(1.0, 1.0, 0.74);
+        add(new THREE.BoxGeometry(0.9, 2.0, 0.9), sandstoneMat, -2.8, 8.6, -0.6);
+        // Front arched portico: patio slab, two columns, beam, arch crowns
+        add(new THREE.BoxGeometry(9.0, 0.18, 3.4), sandstoneMat, 0, 0.09, 5.5);
+        [-3.6, 3.6].forEach(cx => {
+          add(new THREE.CylinderGeometry(0.28, 0.32, 3.4, 10), creamStucco, cx, 1.8, 6.9);
+          add(new THREE.BoxGeometry(0.8, 0.22, 0.8), sandstoneMat, cx, 3.55, 6.9);
+        });
+        add(new THREE.BoxGeometry(8.6, 0.34, 0.6), sandstoneMat, 0, 3.7, 6.9);
+        add(new THREE.BoxGeometry(8.6, 0.16, 3.2), sandstoneMat, 0, 3.55, 5.3);
+        [-1.8, 1.8].forEach(ax => {
+          const arch = add(new THREE.TorusGeometry(1.55, 0.14, 6, 14, Math.PI), sandstoneMat, ax, 2.15, 6.92);
+          arch.scale.set(1, 0.9, 1);
+        });
+        // Upper balcony with planter boxes
+        add(new THREE.BoxGeometry(8.2, 0.18, 1.5), sandstoneMat, 0, 3.95, 4.55);
+        add(new THREE.BoxGeometry(8.2, 0.12, 0.1), sageMat, 0, 4.7, 5.3);
+        [-3.8, -1.3, 1.3, 3.8].forEach(px => add(new THREE.BoxGeometry(0.1, 0.8, 0.1), sageMat, px, 4.35, 5.3));
+        [-2.6, 0, 2.6].forEach(px => {
+          add(new THREE.BoxGeometry(1.3, 0.38, 0.4), planterMat, px, 4.2, 5.15);
+          add(new THREE.SphereGeometry(0.46, 8, 6), leafMat2, px, 4.65, 5.15);
+        });
+        // Windows (downstairs + upstairs) and teal front door
+        [-3.6, 3.6].forEach(wx => {
+          const dw = createDetailedWin(1.9, 1.6, makeWarmWin(0xffe2a8, 1.2), darkWoodMat, 0x3b8e86);
+          dw.position.set(wx, 1.9, 3.82); gg.add(dw);
+        });
+        [-3.4, 0, 3.4].forEach(wx => {
+          const dw = createDetailedWin(1.7, 1.7, makeWarmWin(0xffe2a8, 1.2), darkWoodMat, 0x3b8e86);
+          dw.position.set(wx, 5.4, 3.82); gg.add(dw);
+        });
+        add(new THREE.BoxGeometry(1.8, 2.7, 0.22), tealDoor, 0, 1.55, 3.84);
+        add(new THREE.SphereGeometry(0.1, 6, 5), LS.makeToonMat(0xf4c542), 0.55, 1.5, 3.98);
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(6.6, 0.9, 0.16),
+          makeSign("🏡 GEDO MAHMOUD & NANA OMAIMA 🌿", '#fff6e0', '#b7791f', '#4a2b14', 600, 96, 'bold 21px sans-serif')
+        );
+        sign.position.set(0, 4.0, 7.12); gg.add(sign);
+        // Front garden: potted lemon trees, olive pots and a bench on the cobble patio
+        [-5.6, 5.6].forEach(px => {
+          const pt = createPotted(0xb85c38, 0x6b8f3a, 0xffd23d);
+          pt.position.set(px, 0, 6.6); gg.add(pt);
+        });
+        const bn = createBench();
+        bn.position.set(-2.4, 0.1, 5.6); bn.rotation.y = 0; gg.add(bn);
+        [-6.4, 6.4].forEach((px, i) => {
+          const hedge = add(new THREE.SphereGeometry(1.0, 8, 6), leafMat2, px, 0.7, 2.2 + i * 1.4);
+          hedge.scale.set(1.0, 0.75, 1.4);
+        });
+        worldGroup.add(gg);
+        addObbCol(gm.x, gm.z, gm.rotY, 5.6, 3.9);
+
+        const mdX = gm.x + Math.sin(gm.rotY) * 8.3;
+        const mdZ = gm.z + Math.cos(gm.rotY) * 8.3;
+        W.zones.push({
+          id: 'enter_gedo_mahmoud',
+          label: "Step Inside Gedo Mahmoud & Nana Omaima's House 🏡💛",
+          pos: new THREE.Vector3(mdX, 0, mdZ),
+          radius: 3.4
+        });
+      }
 
       // B. Landscaped Lagoon & Wooden Fishing Pier (Phase 1 geometry only — Phase 2 adds fishing!)
       const lg = D.lagoonPond;
@@ -1266,6 +1348,7 @@ window.LailaSalma = window.LailaSalma || {};
         if (D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false;
         if (Math.abs(x - D.cosmoCity.x) < 13.5 && Math.abs(z - D.cosmoCity.z) < 12.0) return false;
         if (Math.abs(x - D.nanaGedoHouse.x) < 9.5 && Math.abs(z - D.nanaGedoHouse.z) < 8.5) return false;
+        if (D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.5) return false;
         if (Math.abs(x - D.bakeryNorth.x) < 4.5 && Math.abs(z - D.bakeryNorth.z) < 4.5) return false;
         if (Math.abs(x - D.bakerySouth.x) < 4.5 && Math.abs(z - D.bakerySouth.z) < 4.5) return false;
         if (Math.abs(x - D.eatery.x) < 9.0 && Math.abs(z - D.eatery.z) < 6.5) return false;

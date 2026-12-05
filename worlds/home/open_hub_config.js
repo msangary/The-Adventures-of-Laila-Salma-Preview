@@ -98,6 +98,11 @@ window.LailaSalma = window.LailaSalma || {};
           pts: [[20.5, -2.0], [34.5, 1.5], [50.0, 4.5], [64.0, 9.0], [77.0, 10.5]]
         },
         {
+          id: 'east_mahmoud_lane',
+          width: 4.6,
+          pts: [[64.0, 9.0], [69.5, 3.8], [74.3, 0.4]]
+        },
+        {
           id: 'east_lagoon_loop',
           width: 5.0,
           pts: [[21.0, 6.0], [29.5, 17.5], [37.5, 29.5], [52.0, 32.0], [66.0, 26.5]]
@@ -170,6 +175,7 @@ window.LailaSalma = window.LailaSalma || {};
       gelatoCart:      { x: -46.5, z: 14.8,  rotY: -0.25 },
 
       nanaGedoHouse:   { x: 50.0,  z: -6.5,  rotY: -0.26 },
+      gedoMahmoudHouse:{ x: 77.0,  z: -8.0,  rotY: -0.25 },
       lagoonPond:      { x: 42.5,  z: 17.5 },
       lagoonPier:      { x: 48.0,  z: 13.8,  rotY: -0.42 },
       communityPark:   { x: 75.0,  z: 16.0,  rotY: -0.22 },
