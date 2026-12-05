@@ -163,16 +163,16 @@ window.LailaSalma = window.LailaSalma || {};
     const autoRelaxArmZ = Math.max(0.08, measuredArmAngle + 0.02);
 
     let sofaHipDropLocal = -0.15;
-    if (entries.lUpLeg && entries.lLeg) {
+    if (entries.hips && entries.lUpLeg && entries.lLeg) {
+      entries.hips.bone.getWorldPosition(_vC);
       entries.lUpLeg.bone.getWorldPosition(_vA);
       entries.lLeg.bone.getWorldPosition(_vB);
-      entries.hips.bone.getWorldPosition(_vC);
       const modelS = Math.max(0.05, model.scale ? model.scale.y : 1.0);
-      const thighWorld = Math.max(0.20, _vA.y - _vB.y);
-      const shinPlusFootWorld = Math.max(0.28, _vB.y);
-      // Seat cushion top is ~0.49m; keep hip at ~0.535m+ so thighs rest cleanly on top without clipping cushion!
-      const targetHipWorldY = Math.max(0.538, shinPlusFootWorld * 0.99 + thighWorld * 0.28);
-      const hipDropWorld = targetHipWorldY - _vA.y;
+      // Living room sectional seat cushion top is y = 0.49m.
+      // Keep hips at ~0.538m (Mom) / ~0.552m (Dad) so pelvis & thighs sit right ON TOP of cushion with zero clipping!
+      const isAdultMale = _vC.y > 0.80;
+      const targetHipsWorldY = isAdultMale ? 0.552 : 0.538;
+      const hipDropWorld = targetHipsWorldY - _vC.y;
       sofaHipDropLocal = hipDropWorld / modelS;
     }
 
@@ -215,9 +215,13 @@ window.LailaSalma = window.LailaSalma || {};
 
     let walkPhase = 0;
     let firstFrame = true;
+    const isTallMale = Boolean(entries.hips && entries.hips.bone.getWorldPosition(_vC).y > 0.80);
 
     return {
       bones,
+      snapNext() {
+        firstFrame = true;
+      },
       update(dt, elapsed, stateName, speed) {
         const safeDt = Math.min(dt || 0.016, 0.05);
         const t = elapsed !== undefined ? elapsed : performance.now() * 0.001;
@@ -243,24 +247,37 @@ window.LailaSalma = window.LailaSalma || {};
         if (isSitSofa) {
           const breath = Math.sin(t * 1.7);
           hipDropY = sofaHipDropLocal;
-          poseBone('hips', -0.04, 0, 0, alpha);
-          poseBone('spine', -0.05, 0, 0, alpha);
+          poseBone('hips', -0.06, 0, 0, alpha);
+          poseBone('spine', -0.06, 0, 0, alpha);
           poseBone('spine1', -0.04 + breath * 0.012, 0, 0, alpha);
           poseBone('spine2', -0.03 + breath * 0.012, 0, 0, alpha);
-          poseBone('neck', 0.05, 0, 0, alpha);
-          poseBone('head', 0.08, Math.sin(t * 0.55) * 0.09, Math.sin(t * 0.75) * 0.025, alpha);
-          poseBone('lUpLeg', -1.26, 0.03, -0.01, alpha);
-          poseBone('rUpLeg', -1.26, -0.03, 0.01, alpha);
-          poseBone('lLeg', 1.22, 0, 0, alpha);
-          poseBone('rLeg', 1.22, 0, 0, alpha);
-          poseBone('lFoot', 0.06, 0, 0, alpha);
-          poseBone('rFoot', 0.06, 0, 0, alpha);
-          poseBone('lShoulder', 0, 0, -0.03, alpha);
-          poseBone('rShoulder', 0, 0, 0.03, alpha);
-          poseBone('lArm', -0.18, 0.08, -RELAX_ARM_Z, alpha);
-          poseBone('rArm', -0.18, -0.08, RELAX_ARM_Z, alpha);
-          poseBone('lForeArm', -0.68, 0.30, -0.22, alpha);
-          poseBone('rForeArm', -0.68, -0.30, 0.22, alpha);
+          poseBone('neck', 0.06, 0, 0, alpha);
+          poseBone('head', 0.09, Math.sin(t * 0.55) * 0.09, Math.sin(t * 0.75) * 0.025, alpha);
+
+          // Thighs angled forward cleanly over cushion, knees bent comfortably to floor
+          const kneeSpread = isTallMale ? 0.08 : 0.02;
+          poseBone('lUpLeg', -1.38, kneeSpread, -0.01, alpha);
+          poseBone('rUpLeg', -1.38, -kneeSpread, 0.01, alpha);
+          poseBone('lLeg', 1.32, 0, 0, alpha);
+          poseBone('rLeg', 1.32, 0, 0, alpha);
+          poseBone('lFoot', 0.08, 0, 0, alpha);
+          poseBone('rFoot', 0.08, 0, 0, alpha);
+
+          poseBone('lShoulder', 0, 0, -0.04, alpha);
+          poseBone('rShoulder', 0, 0, 0.04, alpha);
+          if (isTallMale) {
+            // Dad: arms lowered comfortably, forearms bent down-forward with palms down toward thighs
+            poseBone('lArm', -0.18, 0.14, -RELAX_ARM_Z, alpha);
+            poseBone('rArm', -0.12, -0.14, RELAX_ARM_Z + 0.08, alpha);
+            poseBone('lForeArm', -0.72, -0.35, 0.25, alpha);
+            poseBone('rForeArm', -0.62, 0.25, -0.18, alpha);
+          } else {
+            // Mom: arms relaxed softly forward/inward with palms turned down resting gently on lap
+            poseBone('lArm', -0.18, 0.16, -(RELAX_ARM_Z + 0.02), alpha);
+            poseBone('rArm', -0.18, -0.16, (RELAX_ARM_Z + 0.02), alpha);
+            poseBone('lForeArm', -0.74, -0.45, 0.32, alpha);
+            poseBone('rForeArm', -0.74, 0.45, -0.32, alpha);
+          }
         } else if (isSitChair) {
           hipDropY = sofaHipDropLocal;
           poseBone('hips', 0.02, 0, 0, alpha);
@@ -680,6 +697,10 @@ window.LailaSalma = window.LailaSalma || {};
         const stateChanged = normalized !== currentState;
         if (!mixer) {
           currentState = normalized;
+          if (stateChanged && humanoidAnimator && (normalized === 'sofa_sit' || normalized === 'chair_sit') && humanoidAnimator.snapNext) {
+            humanoidAnimator.snapNext();
+            humanoidAnimator.update(0.016, 0, normalized, 0);
+          }
           return;
         }
         // Prevent rapid sub-100ms locomotion ping-ponging (walk <-> idle <-> run) from thrashing crossfades
@@ -700,9 +721,15 @@ window.LailaSalma = window.LailaSalma || {};
           }
           const ts = normalized === 'jump' ? 1.65 : 1.0;
           fadeToClip(clip, normalized === 'jump' ? 0.10 : 0.20, ts);
-        } else if (humanoidAnimator && activeAction) {
-          actions.forEach(act => { act.stopFading(); act.stop(); act.setEffectiveWeight(0.0); });
-          activeAction = null;
+        } else if (humanoidAnimator) {
+          if (activeAction) {
+            actions.forEach(act => { act.stopFading(); act.stop(); act.setEffectiveWeight(0.0); });
+            activeAction = null;
+          }
+          if (stateChanged && (normalized === 'sofa_sit' || normalized === 'chair_sit') && humanoidAnimator.snapNext) {
+            humanoidAnimator.snapNext();
+            humanoidAnimator.update(0.016, 0, normalized, 0);
+          }
         } else if (!humanoidAnimator && clipMap.idle) {
           fadeToClip(clipMap.idle, 0.20, 1.0);
         }
