@@ -2947,21 +2947,17 @@ window.LailaSalma = window.LailaSalma || {};
       tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.75, 0.014, 5.35); worldGroup.add(tvRug);
     }
 
-    if (AF && AF.buildMidCenturyMediaConsole) {
-      const tvStand = AF.buildMidCenturyMediaConsole();
-      tvStand.position.set(-5.36, 0, 5.35);
-      tvStand.rotation.y = Math.PI / 2;
-      worldGroup.add(tvStand);
-    }
-    const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.36, 2.24), ironMat);
-    tvFrame.position.set(-5.60, 1.56, 5.35); worldGroup.add(tvFrame);
     const tvC = document.createElement('canvas');
     tvC.width = 256; tvC.height = 160;
     W.tvCanvas = tvC; W.tvCtx = tvC.getContext('2d');
     W.tvScreenMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tvC) });
-    const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.06, 1.20), W.tvScreenMat);
-    tvScreen.rotation.y = Math.PI / 2; tvScreen.position.set(-5.52, 1.56, 5.35); worldGroup.add(tvScreen);
-    addCol(-5.36, 5.35, 0.36, 1.18);
+    if (AF && AF.buildMidCenturyMediaConsole) {
+      const tvStand = AF.buildMidCenturyMediaConsole({ tvScreenMat: W.tvScreenMat });
+      tvStand.position.set(-5.36, 0, 5.35);
+      tvStand.rotation.y = Math.PI / 2;
+      worldGroup.add(tvStand);
+    }
+    addCol(-5.36, 5.35, 0.36, 1.12);
     W.zones.push({
       id: 'home_tv_room',
       label: 'Watch Cozy TV or Play Video Games 📺🎮',
@@ -2969,42 +2965,54 @@ window.LailaSalma = window.LailaSalma || {};
       radius: 2.2
     });
 
-    // ONE SCULPTED INDUSTRIAL-OAK ENCHANTED STORYBOOK BOOKSHELF w/ Trailing Pothos (North of TV!)
-    if (AF && AF.buildSculptedIndustrialBookshelf) {
+    // SYMMETRICAL FLANKED STANDALONE WOODEN BOOKSHELVES (North Enchanted + South Clean Standalone!)
+    if (AF && AF.buildStandaloneWoodenBookshelf) {
+      const bsNorth = AF.buildStandaloneWoodenBookshelf(true, 0);
+      bsNorth.position.set(-5.36, 0, 3.45);
+      bsNorth.rotation.y = Math.PI / 2;
+      worldGroup.add(bsNorth);
+      addCol(-5.36, 3.45, 0.28, 0.58);
+
+      const bsSouth = AF.buildStandaloneWoodenBookshelf(false, 3);
+      bsSouth.position.set(-5.36, 0, 7.25);
+      bsSouth.rotation.y = Math.PI / 2;
+      worldGroup.add(bsSouth);
+      addCol(-5.36, 7.25, 0.28, 0.58);
+    } else if (AF && AF.buildSculptedIndustrialBookshelf) {
       const bsG = AF.buildSculptedIndustrialBookshelf(true);
-      bsG.position.set(-5.38, 0, 2.85);
-      bsG.rotation.y = Math.PI / 2; // Faces East into TV Room!
+      bsG.position.set(-5.36, 0, 3.45);
+      bsG.rotation.y = Math.PI / 2;
       worldGroup.add(bsG);
-      addCol(-5.38, 2.85, 0.30, 0.64);
+      addCol(-5.36, 3.45, 0.28, 0.58);
     }
     if (LS.createGlowSprite) {
       const bHalo = LS.createGlowSprite(0xffd166, 2.0);
-      bHalo.position.set(-4.95, 1.48, 2.85); worldGroup.add(bHalo);
+      bHalo.position.set(-4.95, 1.38, 3.45); worldGroup.add(bHalo);
     }
     for (let s = 0; s < 5; s++) {
       const st = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.06, 0),
         LS.makeEmissiveMat(s % 2 === 0 ? 0xfff3b0 : 0x93c5fd, s % 2 === 0 ? 0xffd166 : 0x38bdf8, 0.92)
       );
-      st.userData = { phase: s * 1.25, bx: -4.92 + (s % 2) * 0.12, bz: 2.35 + s * 0.24 };
+      st.userData = { phase: s * 1.25, bx: -4.92 + (s % 2) * 0.12, bz: 2.95 + s * 0.24 };
       worldGroup.add(st); W.bookshelfStars.push(st);
     }
     W.zones.push({
       id: 'magic_bookshelf',
       label: 'Open Enchanted Storybook Bookshelf (Ancient Egypt & Beyond) 📚✨',
-      pos: new THREE.Vector3(-4.15, 0, 2.85),
+      pos: new THREE.Vector3(-4.15, 0, 3.45),
       radius: 2.2
     });
 
-    // Glass-Top Mid-Century Coffee Table + Colorful Game Controllers centered with TV & Couch!
+    // Modern Rounded-Corner Wooden Coffee Table + Colorful Game Controllers centered with TV & Couch!
     if (AF && AF.buildGlassCoffeeTable) {
       const tvCt = AF.buildGlassCoffeeTable();
       tvCt.position.set(-2.75, 0, 5.35);
       worldGroup.add(tvCt);
     }
-    [[-2.75, 5.02, 0xff5d8f], [-2.75, 5.66, 0x38bdf8]].forEach(gp => {
-      const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.24), LS.makeToonMat(gp[2]));
-      ctrl.position.set(gp[0], 0.445, gp[1]); worldGroup.add(ctrl);
+    [[-2.75, 4.92, 0xff5d8f], [-2.75, 5.78, 0x38bdf8]].forEach(gp => {
+      const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.24), LS.makeToonMat(gp[2]));
+      ctrl.position.set(gp[0], 0.452, gp[1]); worldGroup.add(ctrl);
     });
     addCol(-2.75, 5.35, 0.46, 0.68);
 
