@@ -249,17 +249,37 @@ window.LailaSalma = window.LailaSalma || {};
 
   let bootWorldNow = null;
 
+  let titleDismissPending = false;
   LS.dismissTitleScreen = function () {
     const ts = document.getElementById('title-screen');
     if (!LS.runtime.titleScreenActive && ts && ts.classList.contains('title-hidden')) {
+      return;
+    }
+    try { if (LS.unlockAudio) LS.unlockAudio(); } catch (_) {}
+    try { if (bootWorldNow) bootWorldNow(); } catch (_) {}
+    if (LS.areCoreGLBsReady && !LS.areCoreGLBsReady() && LS.waitForCoreGLBs) {
+      if (titleDismissPending) return;
+      titleDismissPending = true;
+      const startBtn = document.getElementById('btn-start');
+      if (startBtn && !startBtn.dataset.origLabel) {
+        startBtn.dataset.origLabel = startBtn.innerHTML;
+      }
+      if (startBtn) startBtn.textContent = '✨ Loading 3D Characters...';
+      LS.waitForCoreGLBs(8000).finally(() => {
+        titleDismissPending = false;
+        if (startBtn && startBtn.dataset.origLabel) {
+          startBtn.innerHTML = startBtn.dataset.origLabel;
+        }
+        if (LS.runtime.titleScreenActive) {
+          LS.dismissTitleScreen();
+        }
+      });
       return;
     }
     LS.runtime.titleScreenActive = false;
     window.__lsPendingStart = false;
     if (ts) ts.classList.add('title-hidden');
     document.body.classList.remove('on-title-screen');
-    try { if (LS.unlockAudio) LS.unlockAudio(); } catch (_) {}
-    try { if (bootWorldNow) bootWorldNow(); } catch (_) {}
     // Place Laila & Salma cleanly at the active world's spawn point!
     try {
       const meta = LS.WORLDS[LS.state.currentWorld] || LS.WORLDS.home_neighborhood;
@@ -3454,6 +3474,7 @@ window.LailaSalma = window.LailaSalma || {};
     scene.add(worldGroup);
 
     initSparklesAndStars();
+    if (LS.preloadCoreGLBs) LS.preloadCoreGLBs();
     LS.initCoreCharacters(scene);
     LS.initGameplayUI(scene);
     initGraphicsSwitcher();

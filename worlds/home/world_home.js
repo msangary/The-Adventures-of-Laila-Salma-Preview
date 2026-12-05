@@ -2755,8 +2755,8 @@ window.LailaSalma = window.LailaSalma || {};
     // Potted Monstera, Family Portrait Gallery, & Sculpted Upright Walnut Piano!
     // -----------------------------------------------------------------------
     if (AF && AF.buildBalconyKilimRug) {
-      const livingRug = AF.buildBalconyKilimRug('terracotta', 5.0, 3.5);
-      livingRug.position.set(-7.6, 0, -1.8);
+      const livingRug = AF.buildBalconyKilimRug('terracotta', 4.8, 3.4);
+      livingRug.position.set(-7.80, 0, -2.55);
       worldGroup.add(livingRug);
     } else {
       const livingRug = new THREE.Mesh(
@@ -2764,7 +2764,7 @@ window.LailaSalma = window.LailaSalma || {};
         LS.makeSurfaceMat(LS.createWovenRugTexture('#6e6259', '#4d433c', '#a89684'))
       );
       livingRug.rotation.x = -Math.PI / 2;
-      livingRug.position.set(-7.6, 0.014, -1.8);
+      livingRug.position.set(-7.80, 0.014, -2.55);
       livingRug.receiveShadow = true;
       worldGroup.add(livingRug);
     }
@@ -2778,16 +2778,16 @@ window.LailaSalma = window.LailaSalma || {};
     // Sculpted Round Warm-Oak Coffee Table (Centered on Rug w/ Steaming Coffee Mugs & Open Book!)
     if (AF && AF.buildRoundOakCoffeeTable) {
       const ctG = AF.buildRoundOakCoffeeTable({ radius: 0.68, height: 0.44, mugs: true });
-      ctG.position.set(-7.6, 0, -2.25);
+      ctG.position.set(-7.80, 0, -2.55);
       worldGroup.add(ctG);
     }
     [[-0.36, -0.22], [0.34, 0.18]].forEach((m, idx) => {
       const steam = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), LS.makeToonMat(0xffffff, { transparent: true, opacity: 0.44 }));
-      steam.position.set(-7.6 + m[0], 0.66, -2.25 + m[1]);
+      steam.position.set(-7.80 + m[0], 0.66, -2.55 + m[1]);
       steam.userData = { baseY: 0.66, phase: idx * 2.1 };
       worldGroup.add(steam); W.coffeeSteams.push(steam);
     });
-    W.colliders.push({ type: 'circle', x: -7.6, z: -2.25, r: 0.72 });
+    W.colliders.push({ type: 'circle', x: -7.80, z: -2.55, r: 0.72 });
 
     // Curved Arch Floor Lamp beside NE corner of the Living Room Sectional!
     if (AF && AF.buildArchFloorLamp) {
@@ -2847,15 +2847,12 @@ window.LailaSalma = window.LailaSalma || {};
           'Our new apartment looks so warm and cozy, {leader}! ☀️☕',
           'Grab a healthy snack at the marble kitchen island whenever you want! 🍎💛'
         ],
-        pos: new THREE.Vector3(-6.95, 0.0, -5.10),
+        pos: new THREE.Vector3(-6.95, 0.0, -4.82),
         baseRot: -0.15,
         seated: true,
         char: {
-          scale: 1.04,
+          scale: 1.00,
           portraitStyle: 'mom',
-          use3DSeated: true,
-          seatPose: { thigh: 1.1, bodyY: -0.17 },
-          pants: true,
           topColor: 0xeba0ab,
           bottomColor: 0x3d5a80,
           shoeColor: 0x8b4c56,
@@ -2927,8 +2924,8 @@ window.LailaSalma = window.LailaSalma || {};
     // w/ Pothos, Glass Coffee Table, Snake Plant & Sunny Window!
     // -----------------------------------------------------------------------
     if (AF && AF.buildBalconyKilimRug) {
-      const tvRug = AF.buildBalconyKilimRug('sage', 4.2, 3.4);
-      tvRug.position.set(-2.6, 0, 5.35);
+      const tvRug = AF.buildBalconyKilimRug('sage', 4.0, 3.8);
+      tvRug.position.set(-2.75, 0, 5.35);
       tvRug.rotation.y = Math.PI / 2;
       worldGroup.add(tvRug);
     } else {
@@ -2936,7 +2933,7 @@ window.LailaSalma = window.LailaSalma || {};
         new THREE.PlaneGeometry(4.2, 3.8),
         LS.makeSurfaceMat(LS.createWovenRugTexture('#8c7f73', '#665b52', '#baa998'))
       );
-      tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.6, 0.014, 5.35); worldGroup.add(tvRug);
+      tvRug.rotation.x = -Math.PI / 2; tvRug.position.set(-2.75, 0.014, 5.35); worldGroup.add(tvRug);
     }
 
     if (AF && AF.buildMidCenturyMediaConsole) {
@@ -2991,14 +2988,14 @@ window.LailaSalma = window.LailaSalma || {};
     // Glass-Top Mid-Century Coffee Table + Colorful Game Controllers centered with TV & Couch!
     if (AF && AF.buildGlassCoffeeTable) {
       const tvCt = AF.buildGlassCoffeeTable();
-      tvCt.position.set(-2.95, 0, 5.35);
+      tvCt.position.set(-2.75, 0, 5.35);
       worldGroup.add(tvCt);
     }
-    [[-2.95, 5.02, 0xff5d8f], [-2.95, 5.66, 0x38bdf8]].forEach(gp => {
+    [[-2.75, 5.02, 0xff5d8f], [-2.75, 5.66, 0x38bdf8]].forEach(gp => {
       const ctrl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.24), LS.makeToonMat(gp[2]));
       ctrl.position.set(gp[0], 0.445, gp[1]); worldGroup.add(ctrl);
     });
-    addCol(-2.95, 5.35, 0.46, 0.68);
+    addCol(-2.75, 5.35, 0.46, 0.68);
 
     // Lush Turquoise-Teal 3-Seat Cozy Sofa w/ Cream Knit Throw facing the Centered TV!
     if (AF && AF.buildMustardCozySofa) {

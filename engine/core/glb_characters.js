@@ -26,7 +26,7 @@ window.LailaSalma = window.LailaSalma || {};
   LS.GLB_CHARACTER_MANIFEST = {
     laila: 'assets/models/laila.glb?v=3',
     salma: 'assets/models/salma.glb?v=3',
-    mom: null,
+    mom: 'assets/models/mom.glb?v=2',
     dad: 'assets/models/dad.glb?v=1',
     gedo_mahmoud: null,
     nana_omaima: null,
@@ -771,6 +771,35 @@ window.LailaSalma = window.LailaSalma || {};
     return rig;
   }
 
+  const glbBufferCache = new Map();
+  const glbFetchPromises = new Map();
+
+  function fetchGLBBuffer(url) {
+    const cleanUrl = String(url || '').replace(/([?&])retry=\d+&?/, '$1').replace(/[?&]$/, '');
+    if (glbBufferCache.has(cleanUrl)) {
+      return Promise.resolve(glbBufferCache.get(cleanUrl));
+    }
+    if (glbFetchPromises.has(cleanUrl)) {
+      return glbFetchPromises.get(cleanUrl);
+    }
+    const p = fetch(url)
+      .then(res => {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 0) + ' for ' + url);
+        return res.arrayBuffer();
+      })
+      .then(buf => {
+        glbBufferCache.set(cleanUrl, buf);
+        glbFetchPromises.delete(cleanUrl);
+        return buf;
+      })
+      .catch(err => {
+        glbFetchPromises.delete(cleanUrl);
+        throw err;
+      });
+    glbFetchPromises.set(cleanUrl, p);
+    return p;
+  }
+
   LS.loadGLBCharacter = function (source, opts) {
     return new Promise((resolve, reject) => {
       if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
@@ -811,7 +840,15 @@ window.LailaSalma = window.LailaSalma || {};
       };
 
       if (typeof source === 'string') {
-        loader.load(source, onParsed, undefined, err => finishReject(err || new Error('Failed to load GLB: ' + source)));
+        fetchGLBBuffer(source)
+          .then(buf => {
+            if (settled) return;
+            loader.parse(buf.slice(0), '', onParsed, err => finishReject(err || new Error('Failed to parse GLB: ' + source)));
+          })
+          .catch(() => {
+            if (settled) return;
+            loader.load(source, onParsed, undefined, err => finishReject(err || new Error('Failed to load GLB: ' + source)));
+          });
       } else if (source instanceof ArrayBuffer) {
         loader.parse(source, '', onParsed, err => finishReject(err || new Error('Failed to parse GLB ArrayBuffer')));
       } else if (typeof Blob !== 'undefined' && source instanceof Blob) {
@@ -829,6 +866,7 @@ window.LailaSalma = window.LailaSalma || {};
 
   LS.attachGLBRigToCharacter = function (charObj, rig, portraitStyle) {
     if (!charObj || !charObj.root || !rig) return null;
+    charObj.glbPending = false;
     if (charObj._glbFallbackTimer) {
       clearTimeout(charObj._glbFallbackTimer);
       charObj._glbFallbackTimer = null;
@@ -857,29 +895,44 @@ window.LailaSalma = window.LailaSalma || {};
   };
 
   const pendingGLBPromises = [];
+  let pendingGLBCount = 0;
 
   function ensureInterimCharacterVisible(charObj, portraitStyle) {
     if (!charObj || charObj.glbRig) return;
+    charObj.glbPending = false;
     if (charObj.root) charObj.root.visible = true;
-    // Always keep procedural 3D character visible immediately (zero network latency!)
     if (charObj.bodyPivot) {
       charObj.bodyPivot.visible = true;
     }
   }
+
+  LS.preloadCoreGLBs = function () {
+    const manifest = LS.GLB_CHARACTER_MANIFEST || {};
+    const urls = Object.keys(manifest).map(k => manifest[k]).filter(Boolean);
+    return Promise.all(urls.map(u => fetchGLBBuffer(u).catch(() => null)));
+  };
+
+  LS.areCoreGLBsReady = function () {
+    return pendingGLBCount === 0;
+  };
 
   LS.attachGLBIfConfigured = function (charObj, portraitStyle) {
     if (!charObj || !portraitStyle) return null;
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
     if (!url) return null;
 
-    // Keep the character immediately visible from Frame 1 while the Tripo3D .glb downloads,
-    // then swap cleanly to glbRig the instant it finishes — Laila, Salma & Dad are NEVER invisible!
+    // Keep the old procedural body hidden while the updated 3D .glb downloads so
+    // characters NEVER flash an outdated design at boot or across world changes!
+    charObj.glbPending = true;
     if (charObj.root) charObj.root.visible = true;
-    if (charObj.bodyPivot) charObj.bodyPivot.visible = true;
+    if (charObj.bodyPivot) charObj.bodyPivot.visible = false;
     if (charObj._glbFallbackTimer) {
       clearTimeout(charObj._glbFallbackTimer);
       charObj._glbFallbackTimer = null;
     }
+    charObj._glbFallbackTimer = setTimeout(() => {
+      ensureInterimCharacterVisible(charObj, portraitStyle);
+    }, 15000);
 
     const targetHeight = LS.GLB_TARGET_HEIGHTS[portraitStyle] || 1.24;
     const loadWithRetry = (attempt) => {
@@ -893,12 +946,16 @@ window.LailaSalma = window.LailaSalma || {};
         });
     };
 
+    pendingGLBCount++;
     const p = loadWithRetry(0)
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
         console.warn('[GLB] Keeping visible fallback character for', portraitStyle, err);
         ensureInterimCharacterVisible(charObj, portraitStyle);
         return null;
+      })
+      .finally(() => {
+        pendingGLBCount = Math.max(0, pendingGLBCount - 1);
       });
     pendingGLBPromises.push(p);
     return p;
@@ -934,7 +991,7 @@ window.LailaSalma = window.LailaSalma || {};
           if (ch.bodyPivot) ch.bodyPivot.visible = false;
         } else if (hasHd2d) {
           ch.hd2dRig.group.visible = true;
-        } else if (ch.bodyPivot) {
+        } else if (ch.bodyPivot && !ch.glbPending) {
           ch.bodyPivot.visible = true;
         }
       });
