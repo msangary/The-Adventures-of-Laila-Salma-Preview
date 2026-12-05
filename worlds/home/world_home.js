@@ -2886,6 +2886,7 @@ window.LailaSalma = window.LailaSalma || {};
 
     // -----------------------------------------------------------------------
     // 3. OPEN-SKY SOUTH-WEST BALCONY (x -12.0..-6.2, z +3.2..+6.8)
+    // Two Fringed Anatolian Kilim Carpets (Terracotta & Sage-Green),
     // Open sliding glass doors, 2 Sculpted Wooden Mid-Century Armchairs,
     // Round Oak Bistro Table, Potted Monstera & Variegated Snake Plant!
     // -----------------------------------------------------------------------
@@ -2898,8 +2899,18 @@ window.LailaSalma = window.LailaSalma || {};
       gPane.position.set(gx, 1.46, 3.24); worldGroup.add(gPane);
     });
 
+    if (AF && AF.buildBalconyKilimRug) {
+      const terraRug = AF.buildBalconyKilimRug('terracotta', 2.30, 1.72);
+      terraRug.position.set(-10.48, 0, 5.15);
+      worldGroup.add(terraRug);
+
+      const sageRug = AF.buildBalconyKilimRug('sage', 2.30, 1.72);
+      sageRug.position.set(-7.72, 0, 5.15);
+      worldGroup.add(sageRug);
+    }
+
     if (AF && AF.buildWoodenArmchair) {
-      [[-10.15, 5.15, 0.62, 0xe7d8c2], [-8.05, 5.15, -0.62, 0xd8c3a5]].forEach(ch => {
+      [[-10.45, 5.15, 0.56, 0xe7d8c2], [-7.75, 5.15, -0.56, 0xd8c3a5]].forEach(ch => {
         const arm = AF.buildWoodenArmchair(ch[3]);
         arm.position.set(ch[0], 0, ch[1]);
         arm.rotation.y = ch[2];
@@ -2915,9 +2926,9 @@ window.LailaSalma = window.LailaSalma || {};
     W.colliders.push({ type: 'circle', x: -9.10, z: 5.25, r: 0.40 });
     if (AF && AF.buildSculptedHouseplant) {
       const bMon = AF.buildSculptedHouseplant('monstera');
-      bMon.position.set(-11.35, 0, 5.75); worldGroup.add(bMon);
+      bMon.position.set(-11.40, 0, 6.05); worldGroup.add(bMon);
       const bSnk = AF.buildSculptedHouseplant('snake');
-      bSnk.position.set(-6.85, 0, 5.75); worldGroup.add(bSnk);
+      bSnk.position.set(-6.80, 0, 6.05); worldGroup.add(bSnk);
     }
 
     // -----------------------------------------------------------------------

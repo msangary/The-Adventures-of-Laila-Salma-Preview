@@ -3347,4 +3347,250 @@
     }
     return g;
   };
+
+  // 12. TWO FRINGED ANATOLIAN KILIM CARPETS FOR THE OUTSIDE BALCONY AREA
+  //     (Terracotta/Slate-Blue/Cream & Sage-Green/Sky-Blue/Cream!)
+  F.createBalconyKilimTex = function (variant) {
+    const key = variant === 'sage' ? 'balconyKilimSage' : 'balconyKilimTerra';
+    if (texCache[key]) return texCache[key];
+
+    const pal = variant === 'sage'
+      ? {
+          outerTrim: '#6f8572',
+          outerBand: '#e4ded0',
+          innerBand: '#8fa990',
+          creamField: '#e6dfd0',
+          zigBand: '#839fb4',
+          mainField: '#88a388',
+          mainMotif: '#839fb4',
+          accentDark: '#536858',
+          accentLight: '#efe9da',
+          centerCore: '#7e9b80',
+          outline: '#4c5b50',
+          fringe: '#ebe4d6'
+        }
+      : {
+          outerTrim: '#8b4333',
+          outerBand: '#e1ccb0',
+          innerBand: '#a34d39',
+          creamField: '#e3d0b5',
+          zigBand: '#394f63',
+          mainField: '#a24a37',
+          mainMotif: '#394f63',
+          accentDark: '#472a22',
+          accentLight: '#efe1c9',
+          centerCore: '#d2864b',
+          outline: '#422821',
+          fringe: '#ece0cb'
+        };
+
+    const W = 1024, H = 682;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Hand-knotted Cream Fringe Tassels along the two short ends (transparent gaps!)
+    for (let y = 30; y < H - 30; y += 9) {
+      const wobble = Math.sin(y * 0.27) * 5;
+      const len = 26 + ((y * 13) % 7);
+      ctx.strokeStyle = pal.outline;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(32 - len, y + wobble * 0.35); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(W - 32, y); ctx.lineTo(W - 32 + len, y - wobble * 0.35); ctx.stroke();
+      ctx.strokeStyle = pal.fringe;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(32 - len + 1, y + wobble * 0.35); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(W - 32, y); ctx.lineTo(W - 32 + len - 1, y - wobble * 0.35); ctx.stroke();
+    }
+
+    // 2. Rug Body + Outer Selvedge & Botanical/Geometric Guard Borders
+    const rx = 30, ry = 18, rw = W - 60, rh = H - 36;
+    ctx.fillStyle = pal.outerTrim;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = pal.outline;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    // Outer cream geometric floral scroll border
+    ctx.fillStyle = pal.outerBand;
+    ctx.fillRect(rx + 18, ry + 18, rw - 36, rh - 36);
+    ctx.strokeStyle = pal.outline;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(rx + 18, ry + 18, rw - 36, rh - 36);
+
+    function drawRosette(cx, cy, r) {
+      ctx.fillStyle = pal.mainMotif;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62, r * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = pal.innerBand;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pal.centerCore;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.22, 0, Math.PI * 2); ctx.fill();
+    }
+    function drawLeafMotif(cx, cy, rot) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = pal.innerBand;
+      ctx.beginPath();
+      ctx.moveTo(-18, 0); ctx.lineTo(-4, -10); ctx.lineTo(18, -3); ctx.lineTo(6, 10);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Populate top/bottom & left/right border band with alternating rosettes & vine motifs
+    for (let x = rx + 62; x <= W - rx - 62; x += 68) {
+      const idx = Math.round(x / 68);
+      [ry + 44, H - ry - 44].forEach(by => {
+        if (idx % 2 === 0) drawRosette(x, by, 14);
+        else drawLeafMotif(x, by, (idx % 4 === 1) ? 0.2 : -0.2);
+      });
+    }
+    for (let y = ry + 100; y <= H - ry - 100; y += 68) {
+      const idx = Math.round(y / 68);
+      [rx + 44, W - rx - 44].forEach(bx => {
+        if (idx % 2 === 0) drawRosette(bx, y, 13);
+        else drawLeafMotif(bx, y, Math.PI / 2);
+      });
+    }
+
+    // Inner double pin-stripe frame
+    ctx.strokeStyle = pal.innerBand; ctx.lineWidth = 6;
+    ctx.strokeRect(rx + 68, ry + 68, rw - 136, rh - 136);
+    ctx.strokeStyle = pal.outline; ctx.lineWidth = 2;
+    ctx.strokeRect(rx + 74, ry + 74, rw - 148, rh - 148);
+
+    // 3. Warm Cream Spandrel Field
+    const fx = rx + 76, fy = ry + 76, fw = rw - 152, fh = rh - 152;
+    ctx.fillStyle = pal.creamField;
+    ctx.fillRect(fx, fy, fw, fh);
+
+    // Corner stepped chevron accents (matching the 4 corners of both reference rugs)
+    [[fx, fy, 1, 1], [fx + fw, fy, -1, 1], [fx, fy + fh, 1, -1], [fx + fw, fy + fh, -1, -1]].forEach(cr => {
+      const [cx, cy, sx, sy] = cr;
+      ctx.fillStyle = pal.mainField;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * 92, cy); ctx.lineTo(cx, cy + sy * 82); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = pal.mainMotif;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * 58, cy); ctx.lineTo(cx, cy + sy * 52); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = pal.creamField;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + sx * 28, cy); ctx.lineTo(cx, cy + sy * 24); ctx.closePath(); ctx.fill();
+    });
+
+    // 4. Stepped / Zig-Zag Anatolian Hexagonal Field
+    const cx = W / 2, cy = H / 2;
+    function drawZigHex(scaleX, scaleY, fillCol, strokeCol, lw) {
+      ctx.beginPath();
+      const steps = 18;
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = (cx - 190 * scaleX) + t * (380 * scaleX);
+        const zig = (i % 2 === 0 ? -9 : 9) * scaleY;
+        pts.push([x, cy - 175 * scaleY + zig]);
+      }
+      pts.push([cx + 305 * scaleX, cy]);
+      for (let i = steps; i >= 0; i--) {
+        const t = i / steps;
+        const x = (cx - 190 * scaleX) + t * (380 * scaleX);
+        const zig = (i % 2 === 0 ? 9 : -9) * scaleY;
+        pts.push([x, cy + 175 * scaleY + zig]);
+      }
+      pts.push([cx - 305 * scaleX, cy]);
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+      if (fillCol) { ctx.fillStyle = fillCol; ctx.fill(); }
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = lw || 3; ctx.stroke(); }
+    }
+
+    if (variant === 'sage') {
+      // Sage rug shows a prominent dusty-blue zig-zag frame around the sage field!
+      drawZigHex(1.03, 1.03, pal.zigBand, pal.outline, 3.5);
+      drawZigHex(0.84, 0.84, pal.mainField, pal.outline, 3);
+    } else {
+      drawZigHex(1.0, 1.0, pal.mainField, pal.outline, 4);
+      drawZigHex(0.94, 0.92, null, pal.accentLight, 2);
+    }
+
+    // Soft painterly watercolor weave mottling + subtle horizontal yarn grain
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.09)';
+    for (let y = ry + 12; y < H - ry - 12; y += 7) {
+      ctx.fillRect(rx + 12, y, rw - 24, 2);
+    }
+
+    // 5. Two End Latch-Hook Diamond Finials flanking the center medallion
+    [-195, 195].forEach(dx => {
+      const fx0 = cx + dx;
+      ctx.fillStyle = pal.mainMotif;
+      ctx.beginPath();
+      ctx.moveTo(fx0, cy - 38); ctx.lineTo(fx0 + 48, cy); ctx.lineTo(fx0, cy + 38); ctx.lineTo(fx0 - 48, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = pal.outline; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = pal.accentLight;
+      ctx.beginPath();
+      ctx.moveTo(fx0, cy - 19); ctx.lineTo(fx0 + 24, cy); ctx.lineTo(fx0, cy + 19); ctx.lineTo(fx0 - 24, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = pal.centerCore;
+      ctx.beginPath();
+      ctx.moveTo(fx0, cy - 9); ctx.lineTo(fx0 + 12, cy); ctx.lineTo(fx0, cy + 9); ctx.lineTo(fx0 - 12, cy);
+      ctx.closePath(); ctx.fill();
+    });
+
+    // 6. Central Geometric Stepped Quatrefoil / Star Medallion
+    function drawSteppedCross(rxC, ryC, fillCol, strokeCol) {
+      ctx.beginPath();
+      const sPts = [
+        [0, -1], [0.22, -0.78], [0.58, -0.78], [0.58, -0.42], [1, 0],
+        [0.58, 0.42], [0.58, 0.78], [0.22, 0.78], [0, 1],
+        [-0.22, 0.78], [-0.58, 0.78], [-0.58, 0.42], [-1, 0],
+        [-0.58, -0.42], [-0.58, -0.78], [-0.22, -0.78]
+      ];
+      sPts.forEach((pt, idx) => {
+        const px = cx + pt[0] * rxC, py = cy + pt[1] * ryC;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fillStyle = fillCol; ctx.fill();
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 3; ctx.stroke(); }
+    }
+    if (variant === 'sage') {
+      drawSteppedCross(145, 110, pal.mainMotif, pal.outline);
+      drawSteppedCross(98, 74, pal.accentLight, pal.outline);
+      drawSteppedCross(56, 42, pal.centerCore, pal.outline);
+    } else {
+      drawSteppedCross(142, 108, pal.accentLight, pal.outline);
+      drawSteppedCross(94, 72, pal.mainField, pal.outline);
+      drawSteppedCross(54, 42, pal.mainMotif, pal.outline);
+      drawSteppedCross(26, 20, pal.centerCore, null);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = LS.maxAnisotropy || 8;
+    texCache[key] = tex;
+    return tex;
+  };
+
+  F.buildBalconyKilimRug = function (variant, width, depth) {
+    const g = new THREE.Group();
+    const tex = F.createBalconyKilimTex(variant);
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(width || 2.35, depth || 1.72),
+      LS.makeSurfaceMat(tex, {
+        transparent: true,
+        alphaTest: 0.25,
+        roughness: 0.92
+      })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.y = 0.015;
+    rug.receiveShadow = true;
+    g.add(rug);
+    return g;
+  };
 })(window.LailaSalma);
