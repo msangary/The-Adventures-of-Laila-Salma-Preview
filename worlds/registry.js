@@ -468,6 +468,7 @@ window.LailaSalma = window.LailaSalma || {};
     { id: 'dest_eatery', world: 'home_neighborhood', emoji: '🍲', title: 'Eatery Molokhia Fan', desc: 'Enjoyed rice, molokhia & chicken or pasta at Eatery' },
     { id: 'dest_yiwan', world: 'home_neighborhood', emoji: '🥟', title: 'Yiwan Feast Foodie', desc: 'Shared dumplings, sweet & sour chicken & rice at Yiwan' },
     { id: 'dest_cosmo', world: 'home_neighborhood', emoji: '🕹️', title: 'Cosmo City Champion', desc: 'Played arcade mini-games at Cosmo City' },
+    { id: 'home_boutique', world: 'home_neighborhood', emoji: '🎀', title: 'Cosmo Style Star', desc: 'Tried on a Home Town boutique outfit or spun a Cosmo Star Capsule Prize' },
     { id: 'dest_grandparents', world: 'home_neighborhood', emoji: '🫖', title: 'Nano & Gedo Visit', desc: 'Watched Soap Opera & News with Nano & shared tea with Gedo' },
     { id: 'dest_mai_mostafa', world: 'home_neighborhood', emoji: '🎲', title: 'Cousins Game Night', desc: 'Ate lasagna & played a board game with Nouzi & Bibo!' },
     { id: 'dest_ngsc', world: 'home_neighborhood', emoji: '🎾', title: 'NGSC Sports Star', desc: 'Played squash & swam together at NGSC Sports Club!' },

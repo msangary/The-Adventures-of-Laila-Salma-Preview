@@ -960,6 +960,7 @@ window.LailaSalma = window.LailaSalma || {};
     W.zones.push({ id: 'cosmo_meteors', label: 'Play Space Meteor Catcher 🛸⭐', pos: new THREE.Vector3(-5.4, 0, -4.0), radius: 2.3 });
     W.zones.push({ id: 'cosmo_memory', label: 'Play Cosmo Color Memory 🎨✨', pos: new THREE.Vector3(0, 0, -4.0), radius: 2.3 });
     W.zones.push({ id: 'cosmo_claw', label: 'Play Cosmo Claw Grabber 🧸🕹️', pos: new THREE.Vector3(5.4, 0, -4.0), radius: 2.3 });
+    W.zones.push({ id: 'home_gachapon', label: 'Spin Cosmo Star Capsule Prizes 🎁⭐', pos: new THREE.Vector3(6.8, 0, 0.6), radius: 2.4 });
     W.zones.push({ id: 'exit_interior', label: 'Step Outside to Home Town 🚪✨', pos: new THREE.Vector3(0, 0, 6.6), radius: 2.4 });
 
     W.update = (dt, elapsed) => {

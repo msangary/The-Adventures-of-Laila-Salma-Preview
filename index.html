@@ -6,7 +6,7 @@
   <title>The Adventures of Laila &amp; Salma — Studio Ghibli Edition</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌸</text></svg>" />
   <script>
-    window.__LS_BUILD_V = '202607b';
+    window.__LS_BUILD_V = '202607c';
     try {
       fetch('version.json?cb=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r && r.ok ? r.json() : null; })
@@ -24,7 +24,7 @@
         .catch(function () {});
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="css/style.css?v=202607b" />
+  <link rel="stylesheet" href="css/style.css?v=202607c" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
@@ -122,7 +122,7 @@
         <div class="hud-title-row">
           <span class="player-name">Laila &amp; Salma</span>
           <span style="display:flex;align-items:center;gap:4px;">
-            <span id="preview-mode-badge" class="hd-badge hidden" style="background:#7c3aed;color:#fff;">PREVIEW 07b</span>
+            <span id="preview-mode-badge" class="hd-badge hidden" style="background:#7c3aed;color:#fff;">PREVIEW 07c</span>
             <span id="hd-badge" class="hd-badge">GHIBLI</span>
             <span id="hud-world-badge" class="world-badge">🏡 Home</span>
           </span>
@@ -435,26 +435,26 @@
         <button id="tab-salma" class="shop-tab">🧒 Salma's Wardrobe</button>
       </div>
       <div style="margin-bottom:10px;text-align:right;">
-        <button id="btn-shop-show-all" class="btn-small">Show Both Tokyo &amp; Kyoto Outfits 🌍</button>
+        <button id="btn-shop-show-all" class="btn-small">Show Outfits From All Worlds 🌍</button>
       </div>
       <div id="shop-items-grid" class="shop-grid"></div>
       <div id="shop-msg" class="ramen-msg"></div>
     </div>
   </div>
 
-  <!-- Gachapon Capsule Machine & Toy Shelf Modal (Tokyo & Kyoto) -->
+  <!-- Gachapon Capsule Machine & Toy Shelf Modal -->
   <div id="gachapon-modal" class="modal-backdrop hidden">
     <div class="modal-box parchment-modal">
       <div class="modal-top">
         <h2 id="gachapon-title">🎁 Gachapon Capsule Machine</h2>
         <button class="close-btn" data-close="gachapon-modal">✕</button>
       </div>
-      <p class="ramen-sub">Spin for <strong>15c</strong> to collect all 12 Tokyo &amp; Kyoto capsule toys for Laila &amp; Salma's 3D Toy Shelf &amp; Sticker Album!</p>
-      <div class="modal-actions" style="margin-bottom:14px;">
+      <p id="gachapon-sub" class="ramen-sub">Spin for <strong>15c</strong> to collect capsule prizes for Laila &amp; Salma's 3D Toy Shelf &amp; Sticker Album!</p>
+      <div class="modal-actions" style="margin-bottom:8px;">
         <button id="btn-spin-gachapon" class="btn-primary">🎰 Spin Capsule (15c)</button>
       </div>
+      <div id="gachapon-msg" class="ramen-msg" style="margin-bottom:10px;"></div>
       <div id="gachapon-shelf" class="toy-shelf-grid"></div>
-      <div id="gachapon-msg" class="ramen-msg"></div>
     </div>
   </div>
 
@@ -985,23 +985,23 @@
   </div>
 
   <script src="config.js"></script>
-  <script src="worlds/home/open_hub_config.js?v=202607b"></script>
-  <script src="worlds/registry.js?v=202607b"></script>
+  <script src="worlds/home/open_hub_config.js?v=202607c"></script>
+  <script src="worlds/registry.js?v=202607c"></script>
   <script src="engine/core/graphicsConfig.js?v=202605i"></script>
   <script src="engine/core/ghibli.js?v=202605k"></script>
-  <script src="engine/core/state.js"></script>
+  <script src="engine/core/state.js?v=202607c"></script>
   <script src="engine/core/textures.js?v=202605i"></script>
   <script src="engine/core/hd_pipeline.js?v=202605i"></script>
-  <script src="engine/core/glb_characters.js?v=202607b"></script>
+  <script src="engine/core/glb_characters.js?v=202607c"></script>
   <script src="engine/core/hd2d_characters.js?v=202604t"></script>
-  <script src="engine/core/characters.js?v=202605m"></script>
-  <script src="engine/gameplay/gameplay.js?v=202607b"></script>
-  <script src="engine/gameplay/fishing.js?v=202607b"></script>
+  <script src="engine/core/characters.js?v=202607c"></script>
+  <script src="engine/gameplay/gameplay.js?v=202607c"></script>
+  <script src="engine/gameplay/fishing.js?v=202607c"></script>
   <script src="worlds/home/apartment_furniture.js?v=202605m"></script>
-  <script src="worlds/home/world_home_hub_districts.js?v=202607b"></script>
-  <script src="worlds/home/world_home.js?v=202607b"></script>
-  <script src="worlds/home/world_home_destinations.js?v=202607b"></script>
-  <script src="worlds/home/world_airport.js?v=202607b"></script>
+  <script src="worlds/home/world_home_hub_districts.js?v=202607c"></script>
+  <script src="worlds/home/world_home.js?v=202607c"></script>
+  <script src="worlds/home/world_home_destinations.js?v=202607c"></script>
+  <script src="worlds/home/world_airport.js?v=202607c"></script>
   <script src="worlds/tokyo/world_tokyo.js"></script>
   <script src="worlds/kyoto/world_kyoto.js"></script>
   <script src="worlds/safari/world_safari.js"></script>
@@ -1009,6 +1009,6 @@
   <script src="worlds/africa/world_marrakech.js"></script>
   <script src="worlds/africa/world_wave1_interiors.js"></script>
   <script src="worlds/interior/world_room.js"></script>
-  <script src="engine/core/engine.js?v=202607b"></script>
+  <script src="engine/core/engine.js?v=202607c"></script>
 </body>
 </html>

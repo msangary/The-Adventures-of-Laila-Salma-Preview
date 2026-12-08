@@ -668,6 +668,7 @@ window.LailaSalma = window.LailaSalma || {};
     document.getElementById('tea-modal').classList.remove('hidden');
   };
 
+  let lastShopOrigin = 'home_neighborhood';
   function renderShopItems() {
     const grid = document.getElementById('shop-items-grid');
     const msgEl = document.getElementById('shop-msg');
@@ -676,11 +677,19 @@ window.LailaSalma = window.LailaSalma || {};
 
     document.getElementById('tab-laila').classList.toggle('active', activeShopTab === 'laila');
     document.getElementById('tab-salma').classList.toggle('active', activeShopTab === 'salma');
+    const btnShowAll = document.getElementById('btn-shop-show-all');
+    if (btnShowAll) {
+      btnShowAll.textContent = activeShopFilter === 'all'
+        ? 'Showing All Unlocked Worlds 🌍'
+        : 'Show Outfits From All Worlds 🌍';
+    }
 
     const equippedId = activeShopTab === 'laila' ? LS.state.equippedLaila : LS.state.equippedSalma;
-    const list = LS.OUTFITS.filter(o =>
-      o.who === activeShopTab && (activeShopFilter === 'all' || o.shop === activeShopFilter)
-    );
+    const list = LS.OUTFITS.filter(o => {
+      if (o.who !== activeShopTab) return false;
+      if (LS.isWorldEnabled && !LS.isWorldEnabled(o.shop)) return false;
+      return activeShopFilter === 'all' || o.shop === activeShopFilter;
+    });
 
     list.forEach(item => {
       const unlocked = LS.state.unlockedOutfits.includes(item.id);
@@ -689,9 +698,10 @@ window.LailaSalma = window.LailaSalma || {};
       const row = document.createElement('div');
       row.className = 'shop-item' + (isEquipped ? ' equipped' : '');
 
-      const originTag = item.shop === 'egypt' ? '👑'
-        : (item.shop === 'marrakech' ? '🏮'
-          : (item.shop === 'safari' ? '🦁' : (item.shop === 'kyoto' ? '⛩️' : '🗼')));
+      const originTag = item.shop === 'home_neighborhood' ? '🏡'
+        : (item.shop === 'egypt' ? '👑'
+          : (item.shop === 'marrakech' ? '🏮'
+            : (item.shop === 'safari' ? '🦁' : (item.shop === 'kyoto' ? '⛩️' : '🗼'))));
       const info = document.createElement('div');
       info.innerHTML =
         '<strong><span class="swatch-dot" style="background:' + item.swatch + '"></span>' + item.name + ' ' + originTag + '</strong>' +
@@ -708,6 +718,9 @@ window.LailaSalma = window.LailaSalma || {};
         btn.onclick = () => {
           if (activeShopTab === 'laila') LS.state.equippedLaila = item.id;
           else LS.state.equippedSalma = item.id;
+          if (item.shop === 'home_neighborhood' || lastShopOrigin === 'home_neighborhood') {
+            LS.unlockStamp('home_boutique');
+          }
           LS.saveState();
           LS.applyOutfit(activeShopTab, item.id);
           LS.playSFX('coin');
@@ -720,7 +733,7 @@ window.LailaSalma = window.LailaSalma || {};
         btn.textContent = item.cost + 'c';
         btn.onclick = () => {
           if (LS.state.coins < item.cost) {
-            msgEl.textContent = 'Not enough coins! Find hidden friends, feed koi, or take a quiz.';
+            msgEl.textContent = 'Not enough coins! Find hidden friends, fish at the Pier, or play Cosmo Arcade!';
             LS.playSFX('wrong');
             return;
           }
@@ -728,6 +741,9 @@ window.LailaSalma = window.LailaSalma || {};
           LS.state.unlockedOutfits.push(item.id);
           if (activeShopTab === 'laila') LS.state.equippedLaila = item.id;
           else LS.state.equippedSalma = item.id;
+          if (item.shop === 'home_neighborhood' || lastShopOrigin === 'home_neighborhood') {
+            LS.unlockStamp('home_boutique');
+          }
           LS.saveState();
           LS.applyOutfit(activeShopTab, item.id);
           LS.playSFX('correct');
@@ -746,29 +762,34 @@ window.LailaSalma = window.LailaSalma || {};
   LS.openShopModal = function (shopStyle) {
     LS.runtime.modalOpen = true;
     activeShopFilter = shopStyle || 'all';
+    lastShopOrigin = shopStyle || LS.state.currentWorld || 'home_neighborhood';
     const titleEl = document.getElementById('shop-modal-title');
     const subEl = document.getElementById('shop-modal-sub');
     if (titleEl) {
-      titleEl.textContent = shopStyle === 'egypt'
-        ? '👑 Royal Ancient Egypt Boutique — Gold-Collar Linen'
-        : (shopStyle === 'marrakech'
-          ? '🏮 Moroccan Kaftan Boutique — Embroidered Silks'
-          : (shopStyle === 'safari'
-            ? '🎒 Safari Outfitter Boutique — Explorer Gear'
-            : (shopStyle === 'kyoto'
-              ? '👘 Kyoto Kimono & Fox Mask Boutique'
-              : '🎀 Harajuku Kiosk — Outfits & Hats')));
+      titleEl.textContent = shopStyle === 'home_neighborhood'
+        ? '🎀 Cosmo Prize & Outfit Boutique — Bows, Visors & Tiaras'
+        : (shopStyle === 'egypt'
+          ? '👑 Royal Ancient Egypt Boutique — Gold-Collar Linen'
+          : (shopStyle === 'marrakech'
+            ? '🏮 Moroccan Kaftan Boutique — Embroidered Silks'
+            : (shopStyle === 'safari'
+              ? '🎒 Safari Outfitter Boutique — Explorer Gear'
+              : (shopStyle === 'kyoto'
+                ? '👘 Kyoto Kimono & Fox Mask Boutique'
+                : '🎀 Harajuku Kiosk — Outfits & Hats'))));
     }
     if (subEl) {
-      subEl.textContent = shopStyle === 'egypt'
-        ? '“Ahlan, Laila & Salma! Try shimmering golden pharaoh collars & turquoise Nile tunics — all outfits travel across every world!”'
-        : (shopStyle === 'marrakech'
-          ? '“Marhaba, Laila & Salma! Try ruby, emerald & saffron embroidered Moroccan kaftans — all outfits travel across every world!”'
-          : (shopStyle === 'safari'
-            ? '“Jambo, Laila & Salma! Gear up in khaki safari vests, sun hats & cozy lion cub hoodies — all outfits travel across every world!”'
-            : (shopStyle === 'kyoto'
-              ? '“Irasshaimase, Laila & Salma! Try silk kimonos & festival fox masks — all outfits travel across every world!”'
-              : '“Konnichiwa, Laila & Salma! Spend your coins on stylish outfits & hats — all outfits travel across every world!”')));
+      subEl.textContent = shopStyle === 'home_neighborhood'
+        ? '“Ahlan, Laila & Salma! Try oversized Ghibli satin bows, Cosmo neon visors & glowing starlight tiaras — visible live in 3D across every world!”'
+        : (shopStyle === 'egypt'
+          ? '“Ahlan, Laila & Salma! Try shimmering golden pharaoh collars & turquoise Nile tunics — all outfits travel across every world!”'
+          : (shopStyle === 'marrakech'
+            ? '“Marhaba, Laila & Salma! Try ruby, emerald & saffron embroidered Moroccan kaftans — all outfits travel across every world!”'
+            : (shopStyle === 'safari'
+              ? '“Jambo, Laila & Salma! Gear up in khaki safari vests, sun hats & cozy lion cub hoodies — all outfits travel across every world!”'
+              : (shopStyle === 'kyoto'
+                ? '“Irasshaimase, Laila & Salma! Try silk kimonos & festival fox masks — all outfits travel across every world!”'
+                : '“Konnichiwa, Laila & Salma! Spend your coins on stylish outfits & hats — all outfits travel across every world!”'))));
     }
     document.getElementById('shop-msg').textContent = '';
     renderShopItems();
@@ -780,11 +801,13 @@ window.LailaSalma = window.LailaSalma || {};
     const shelf = document.getElementById('gachapon-shelf');
     if (!shelf) return;
     shelf.innerHTML = '';
-    LS.GACHAPON_TOYS.forEach(toy => {
+    const activeToys = LS.getActiveToys ? LS.getActiveToys() : LS.GACHAPON_TOYS;
+    activeToys.forEach(toy => {
       const owned = LS.state.unlockedToys.includes(toy.id);
       const card = document.createElement('div');
       card.className = 'toy-slot ' + (owned ? 'owned' : 'locked');
-      const wBadge = toy.world === 'safari' ? '🦁' : (toy.world === 'kyoto' ? '⛩️' : '🗼');
+      const wBadge = toy.world === 'home_neighborhood' ? '🏡'
+        : (toy.world === 'safari' ? '🦁' : (toy.world === 'kyoto' ? '⛩️' : '🗼'));
       card.innerHTML =
         '<div class="toy-emoji">' + (owned ? toy.emoji : '❓') + '</div>' +
         '<div class="toy-name">' + (owned ? (toy.name + ' ' + wBadge) : ('Mystery ' + wBadge)) + '</div>';
@@ -795,20 +818,34 @@ window.LailaSalma = window.LailaSalma || {};
   LS.openGachaponModal = function (machineWorld) {
     LS.runtime.modalOpen = true;
     activeGachaponWorld = machineWorld || LS.state.currentWorld;
+    if (activeGachaponWorld === 'dest_cosmo_city') activeGachaponWorld = 'home_neighborhood';
+    const activeToys = LS.getActiveToys ? LS.getActiveToys() : LS.GACHAPON_TOYS;
+    const activeToyIds = new Set(activeToys.map(t => t.id));
+    const ownedCount = (LS.state.unlockedToys || []).filter(id => activeToyIds.has(id)).length;
     const titleEl = document.getElementById('gachapon-title');
+    const subEl = document.getElementById('gachapon-sub');
     const spinBtn = document.getElementById('btn-spin-gachapon');
     if (titleEl) {
       titleEl.textContent = activeGachaponWorld === 'all'
-        ? '🎁 Toy Shelf & Sticker Album (' + LS.state.unlockedToys.length + '/' + LS.GACHAPON_TOYS.length + ')'
-        : (activeGachaponWorld === 'safari'
-          ? '📸 Safari Wildlife Photo Sticker Booth'
-          : (activeGachaponWorld === 'kyoto' ? '🎁 Kyoto Gachapon Capsule Machine' : '🎁 Tokyo Gachapon Capsule Machine'));
+        ? '🎁 Toy Shelf & Sticker Album (' + ownedCount + '/' + activeToys.length + ')'
+        : (activeGachaponWorld === 'home_neighborhood'
+          ? '🎁 Cosmo Star Capsule Machine'
+          : (activeGachaponWorld === 'safari'
+            ? '📸 Safari Wildlife Photo Sticker Booth'
+            : (activeGachaponWorld === 'kyoto' ? '🎁 Kyoto Gachapon Capsule Machine' : '🎁 Tokyo Gachapon Capsule Machine')));
+    }
+    if (subEl) {
+      subEl.innerHTML = activeGachaponWorld === 'home_neighborhood'
+        ? 'Spin for <strong>15c</strong> to win Home Town &amp; Cosmo keepsakes (Sky-Line Monorail, Golden Carp Plush, Cosmo Rocket &amp; more!) for your Toy Shelf (' + ownedCount + '/' + activeToys.length + ')!'
+        : 'Spin for <strong>15c</strong> to collect all ' + activeToys.length + ' capsule prizes &amp; stickers for Laila &amp; Salma\'s 3D Toy Shelf (' + ownedCount + '/' + activeToys.length + ')!';
     }
     if (spinBtn) {
       spinBtn.classList.toggle('hidden', activeGachaponWorld === 'all');
-      spinBtn.textContent = activeGachaponWorld === 'safari'
-        ? '📸 Snap & Print Wildlife Sticker (15c)'
-        : (activeGachaponWorld === 'kyoto' ? '🎰 Spin Kyoto Capsule (15c)' : '🎰 Spin Tokyo Capsule (15c)');
+      spinBtn.textContent = activeGachaponWorld === 'home_neighborhood'
+        ? '🎰 Spin Cosmo Star Capsule (15c)'
+        : (activeGachaponWorld === 'safari'
+          ? '📸 Snap & Print Wildlife Sticker (15c)'
+          : (activeGachaponWorld === 'kyoto' ? '🎰 Spin Kyoto Capsule (15c)' : '🎰 Spin Tokyo Capsule (15c)'));
     }
     document.getElementById('gachapon-msg').textContent = '';
     renderGachaponShelf();
@@ -1868,8 +1905,7 @@ window.LailaSalma = window.LailaSalma || {};
     const btnShowAll = document.getElementById('btn-shop-show-all');
     if (btnShowAll) {
       btnShowAll.addEventListener('click', () => {
-        activeShopFilter = activeShopFilter === 'all' ? LS.state.currentWorld : 'all';
-        btnShowAll.textContent = activeShopFilter === 'all' ? 'Showing All Worlds 🌍' : 'Show Both Tokyo & Kyoto Outfits 🌍';
+        activeShopFilter = activeShopFilter === 'all' ? (lastShopOrigin || LS.state.currentWorld) : 'all';
         renderShopItems();
       });
     }
@@ -1884,25 +1920,33 @@ window.LailaSalma = window.LailaSalma || {};
     document.getElementById('kytab-cushion').addEventListener('click', () => { activeRyokanTab = 'cushion'; renderRyokanPreview(); });
     document.getElementById('kytab-scroll').addEventListener('click', () => { activeRyokanTab = 'scroll'; renderRyokanPreview(); });
 
-    // Gachapon spin (rolls Tokyo toys at Tokyo machine, Kyoto toys at Kyoto machine!)
+    // Gachapon spin (rolls Cosmo/Home Town prizes at Cosmo machine, Tokyo toys at Tokyo, Kyoto toys at Kyoto!)
     document.getElementById('btn-spin-gachapon').addEventListener('click', () => {
       const msgEl = document.getElementById('gachapon-msg');
       const cost = 15;
       if (LS.state.coins < cost) {
-        msgEl.textContent = 'Need 15 coins! Earn more from quizzes, hidden animals, or Mochi.';
+        msgEl.textContent = 'Need 15 coins! Earn more from quizzes, Pier fishing, Cosmo Arcade, or hidden puppies.';
         LS.playSFX('wrong');
         return;
       }
       LS.addCoins(-cost);
-      const pool = LS.GACHAPON_TOYS.filter(t => t.world === activeGachaponWorld);
-      const source = pool.length > 0 ? pool : LS.GACHAPON_TOYS;
+      const activeToys = LS.getActiveToys ? LS.getActiveToys() : LS.GACHAPON_TOYS;
+      const pool = activeToys.filter(t => t.world === activeGachaponWorld);
+      // Prefer unowned toys 75% of the time so kids enjoy collecting without frustrating streaks!
+      const unownedPool = pool.filter(t => !LS.state.unlockedToys.includes(t.id));
+      const source = (unownedPool.length > 0 && Math.random() < 0.78)
+        ? unownedPool
+        : (pool.length > 0 ? pool : activeToys);
       const toy = source[Math.floor(Math.random() * source.length)];
+      if (activeGachaponWorld === 'home_neighborhood') {
+        LS.unlockStamp('home_boutique');
+      }
       if (!LS.state.unlockedToys.includes(toy.id)) {
         LS.state.unlockedToys.push(toy.id);
         LS.addXP(15);
         msgEl.style.color = '#1b7a43';
-        msgEl.textContent = '🎉 New Capsule Toy: ' + toy.emoji + ' ' + toy.name + ' added to your Toy Shelf!';
-        LS.showToast('🎁 New Toy: ' + toy.emoji + ' ' + toy.name + '!');
+        msgEl.textContent = '🎉 New Capsule Prize: ' + toy.emoji + ' ' + toy.name + ' added to your Toy Shelf!';
+        LS.showToast('🎁 New Prize: ' + toy.emoji + ' ' + toy.name + '!');
         if (LS.state.unlockedToys.length >= 3) LS.unlockStamp('tokyo_toys');
       } else {
         LS.addCoins(5);
@@ -1912,6 +1956,14 @@ window.LailaSalma = window.LailaSalma || {};
       LS.saveState();
       LS.updateHUD();
       renderGachaponShelf();
+      const subEl = document.getElementById('gachapon-sub');
+      if (subEl) {
+        const activeToyIds = new Set(activeToys.map(t => t.id));
+        const ownedCount = (LS.state.unlockedToys || []).filter(id => activeToyIds.has(id)).length;
+        subEl.innerHTML = activeGachaponWorld === 'home_neighborhood'
+          ? 'Spin for <strong>15c</strong> to win Home Town &amp; Cosmo keepsakes (Sky-Line Monorail, Golden Carp Plush, Cosmo Rocket &amp; more!) for your Toy Shelf (' + ownedCount + '/' + activeToys.length + ')!'
+          : 'Spin for <strong>15c</strong> to collect all ' + activeToys.length + ' capsule prizes &amp; stickers for Laila &amp; Salma\'s 3D Toy Shelf (' + ownedCount + '/' + activeToys.length + ')!';
+      }
       LS.playSFX('correct');
     });
 

@@ -65,6 +65,20 @@ window.LailaSalma = window.LailaSalma || {};
     { id: 'salma_egypt_oasis', who: 'salma', shop: 'egypt', name: 'Oasis Lotus Blossom Set', desc: 'Lotus-pink & golden sand dress with a breezy desert sun hat', cost: 105, swatch: '#ff9ebb',
       style: { topColor: 0xffd6e0, bottomColor: 0x229999, shoeColor: 0xe8b76b, backpackColor: 0xff9ebb, hatType: 'kinder', hatColor: 0xf6c945 } },
 
+    // Home Town (Cosmo Prize & Outfit Boutique) — Laila & Salma Outfits!
+    { id: 'laila_home_ribbon', who: 'laila', shop: 'home_neighborhood', name: 'Corniche Berry Ribbon Set', desc: 'Breezy berry-rose promenade outfit topped with an oversized Ghibli satin hair bow!', cost: 75, swatch: '#fb6f92',
+      style: { topColor: 0xffcad4, bottomColor: 0xfb6f92, shoeColor: 0xfff8f0, backpackColor: 0xfb6f92, hatType: 'ribbon_bow', hatColor: 0xfb6f92 } },
+    { id: 'laila_cosmo_visor', who: 'laila', shop: 'home_neighborhood', name: 'Cosmo Arcade Neon Visor Set', desc: 'Sporty cyber-mint Cosmo jacket & glowing pastel arcade sun-visor!', cost: 95, swatch: '#38bdf8',
+      style: { topColor: 0x72efdd, bottomColor: 0x3b82f6, shoeColor: 0xfde047, backpackColor: 0x38bdf8, hatType: 'visor', hatColor: 0x38bdf8 } },
+    { id: 'laila_cosmo_star', who: 'laila', shop: 'home_neighborhood', name: 'Cosmo Starlight Princess Tiara', desc: 'Shimmering lavender gala outfit crowned with a glowing golden shooting-star tiara!', cost: 120, swatch: '#c084fc',
+      style: { topColor: 0xe9d5ff, bottomColor: 0x9333ea, shoeColor: 0xfacc15, backpackColor: 0xc084fc, hatType: 'star_crown', hatColor: 0xfacc15 } },
+    { id: 'salma_home_ribbon', who: 'salma', shop: 'home_neighborhood', name: 'Sunny Promenade Sky Bow Set', desc: 'Sweet sky-blue summer outfit with a big cheerful Ghibli satin hair bow!', cost: 70, swatch: '#60a5fa',
+      style: { topColor: 0xdbeafe, bottomColor: 0x3b82f6, shoeColor: 0xfffbeb, backpackColor: 0x60a5fa, hatType: 'ribbon_bow', hatColor: 0x60a5fa } },
+    { id: 'salma_cosmo_bunny', who: 'salma', shop: 'home_neighborhood', name: 'Cosmo Cotton-Candy Ears Set', desc: 'Fluffy pastel-pink Cosmo prize hoodie with playful cotton-candy bunny ears!', cost: 95, swatch: '#f472b6',
+      style: { topColor: 0xfce7f3, bottomColor: 0xec4899, shoeColor: 0xffffff, backpackColor: 0xf472b6, hatType: 'bunny', hatColor: 0xf472b6 } },
+    { id: 'salma_cosmo_star', who: 'salma', shop: 'home_neighborhood', name: 'Little Starlight Crown Set', desc: 'Sparkling starlight party dress with a rosy-gold Cosmo shooting-star crown!', cost: 115, swatch: '#facc15',
+      style: { topColor: 0xfef08a, bottomColor: 0xf472b6, shoeColor: 0xfacc15, backpackColor: 0xf472b6, hatType: 'star_crown', hatColor: 0xf472b6 } },
+
     // Marrakech — Laila & Salma Embroidered Moroccan Kaftans!
     { id: 'laila_marrakech_ruby', who: 'laila', shop: 'marrakech', name: 'Ruby Marrakech Embroidered Kaftan', desc: 'Festive crimson kaftan with saffron gold trim & jewel circlet!', cost: 90, swatch: '#c83e37',
       style: { topColor: 0xd84339, bottomColor: 0x8a1c24, shoeColor: 0xf4be44, backpackColor: 0xf4be44, hatType: 'crown', hatColor: 0xf4be44 } },
@@ -75,6 +89,22 @@ window.LailaSalma = window.LailaSalma || {};
     { id: 'salma_marrakech_rose', who: 'salma', shop: 'marrakech', name: 'Atlas Rose Blossom Kaftan', desc: 'Warm coral-rose Moroccan dress with turquoise festival hair blossom', cost: 105, swatch: '#fb7185',
       style: { topColor: 0xffa6b8, bottomColor: 0x1f5692, shoeColor: 0xf4be44, backpackColor: 0xf4be44, hatType: 'kanzashi', hatColor: 0x22c7c7 } }
   ];
+
+  function createFivePointStarGeo(outerR, innerR, depth) {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = -Math.sin(a) * r;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: depth, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1 });
+    geo.translate(0, 0, -depth * 0.5);
+    return geo;
+  }
 
   function buildHatMeshes(hatType, hatColor) {
     const group = new THREE.Group();
@@ -123,7 +153,7 @@ window.LailaSalma = window.LailaSalma || {};
         const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 8), mainMat);
         ear.position.set(ex, 0.38, 0);
         ear.rotation.z = ex < 0 ? 0.15 : -0.15;
-        const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.24, 8), LS.makeToonMat(0xffafcc));
+        const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.24, 8), LS.makeToonMat(0xfff0f6));
         inner.position.set(ex, 0.38, 0.025);
         inner.rotation.z = ex < 0 ? 0.15 : -0.15;
         group.add(ear, inner);
@@ -195,9 +225,94 @@ window.LailaSalma = window.LailaSalma || {};
       const gem = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), gemMat);
       gem.position.set(0, 0.22, 0.30);
       group.add(gem);
+    } else if (hatType === 'ribbon_bow') {
+      // Iconic Oversized Studio Ghibli Satin Ribbon Hair Bow + Snug Crown Headband!
+      const satinMat = new THREE.MeshStandardMaterial({
+        color: hatColor || 0xfb6f92,
+        roughness: 0.36,
+        metalness: 0.06
+      });
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.022, 8, 22, Math.PI * 1.08), satinMat);
+      band.rotation.set(0.10, 0, -Math.PI * 0.04);
+      band.position.set(0, 0.06, 0.015);
+      group.add(band);
+
+      const bowG = new THREE.Group();
+      bowG.position.set(0, 0.275, 0.045);
+      bowG.rotation.x = -0.14;
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), satinMat);
+      knot.scale.set(0.95, 1.05, 0.85);
+      bowG.add(knot);
+      [-1, 1].forEach(side => {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.245, 12), satinMat);
+        wing.scale.set(1.0, 1.0, 0.46);
+        wing.rotation.z = side * (Math.PI / 2 - 0.22);
+        wing.position.set(side * 0.148, 0.035, 0);
+        bowG.add(wing);
+
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), satinMat);
+        puff.scale.set(1.15, 0.88, 0.48);
+        puff.position.set(side * 0.21, 0.055, 0);
+        puff.rotation.z = -side * 0.22;
+        bowG.add(puff);
+
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.175, 0.024), satinMat);
+        tail.position.set(side * 0.095, -0.092, -0.018);
+        tail.rotation.z = -side * 0.34;
+        bowG.add(tail);
+      });
+      group.add(bowG);
+    } else if (hatType === 'star_crown') {
+      // Glowing Cosmo Starlight Tiara seated snugly on hair crown!
+      const tiaraMat = new THREE.MeshStandardMaterial({
+        color: hatColor || 0xfacc15,
+        roughness: 0.22,
+        metalness: 0.62
+      });
+      const starMat = LS.makeEmissiveMat(0xfef08a, hatColor || 0xfacc15, 0.72);
+      const gemMat = LS.makeEmissiveMat(0x72efdd, 0x38bdf8, 0.85);
+      const circlet = new THREE.Mesh(new THREE.TorusGeometry(0.236, 0.022, 8, 24), tiaraMat);
+      circlet.rotation.x = Math.PI / 2 - 0.14;
+      circlet.position.set(0, 0.165, 0.01);
+      group.add(circlet);
+
+      const bigStar = new THREE.Mesh(createFivePointStarGeo(0.128, 0.058, 0.034), starMat);
+      bigStar.position.set(0, 0.285, 0.205);
+      bigStar.rotation.x = -0.14;
+      group.add(bigStar);
+
+      const centerGem = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), gemMat);
+      centerGem.position.set(0, 0.285, 0.232);
+      group.add(centerGem);
+
+      [-1, 1].forEach(side => {
+        const miniStar = new THREE.Mesh(createFivePointStarGeo(0.074, 0.034, 0.024), tiaraMat);
+        miniStar.position.set(side * 0.172, 0.232, 0.148);
+        miniStar.rotation.set(-0.12, side * 0.52, -side * 0.22);
+        group.add(miniStar);
+      });
+    } else if (hatType === 'visor') {
+      // Sporty Cosmo Neon Arcade Sun-Visor seated cleanly above eyebrows!
+      const visorBandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.08 });
+      const brimMat = LS.makeEmissiveMat(hatColor || 0x38bdf8, hatColor || 0x38bdf8, 0.38);
+      const starMat = LS.makeEmissiveMat(0xfde047, 0xfacc15, 0.75);
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.264, 0.072, 22, 1, true), visorBandMat);
+      strap.position.set(0, 0.195, 0.005);
+      strap.rotation.x = -0.10;
+      group.add(strap);
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.268, 0.315, 0.024, 20, 1, false, -Math.PI * 0.42, Math.PI * 0.84), brimMat);
+      brim.position.set(0, 0.192, 0.145);
+      brim.rotation.x = 0.05;
+      group.add(brim);
+
+      const badge = new THREE.Mesh(createFivePointStarGeo(0.052, 0.024, 0.018), starMat);
+      badge.position.set(0, 0.222, 0.272);
+      group.add(badge);
     }
     return group;
   }
+  LS.buildHatMeshes = buildHatMeshes;
 
   // ---------------------------------------------------------------------------
   // Cached Sculpted Anatomical Geometries for Realistic HD People
@@ -3522,6 +3637,7 @@ window.LailaSalma = window.LailaSalma || {};
     const charObj = who === 'salma' ? LS.chars.salma : LS.chars.laila;
     if (!outfit || !charObj) return;
     const st = outfit.style;
+    charObj._equippedStyle = st;
     charObj.topMat.color.setHex(st.topColor);
     charObj.bottomMat.color.setHex(st.bottomColor);
     charObj.shoeMat.color.setHex(st.shoeColor);
@@ -3536,6 +3652,9 @@ window.LailaSalma = window.LailaSalma || {};
     if (charObj.signatureBand) {
       const fullDome = st.hatType === 'kinder' || st.hatType === 'beret' || st.hatType === 'cap' || st.hatType === 'panda';
       charObj.signatureBand.visible = !fullDome;
+    }
+    if (charObj.glbRig && typeof charObj.glbRig.setHeadAccessory === 'function') {
+      charObj.glbRig.setHeadAccessory(st.hatType, st.hatColor);
     }
   };
 

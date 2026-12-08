@@ -8,6 +8,13 @@ window.LailaSalma = window.LailaSalma || {};
   const ANIMAL_RESET_MS = 2 * 60 * 60 * 1000; // 2 hours after completing all 5 animals
 
   LS.GACHAPON_TOYS = [
+    // Home Town & Cosmo Capsule Prizes (6)
+    { id: 'home_sky_monorail', world: 'home_neighborhood', name: 'Mini Sky-Line Monorail', emoji: '🚝', desc: 'Pastel teal & cream Town Square monorail model' },
+    { id: 'home_golden_koi', world: 'home_neighborhood', name: 'Golden Lagoon Carp Plush', emoji: '🐠', desc: 'Sparkling lucky koi plushie from the Lagoon Pier' },
+    { id: 'home_cosmo_rocket', world: 'home_neighborhood', name: 'Cosmo Starlight Rocket', emoji: '🚀', desc: 'Glowing neon arcade space-cruiser pin' },
+    { id: 'home_mochi_figure', world: 'home_neighborhood', name: 'Super Mochi Figure', emoji: '🐕', desc: 'Mini courtyard Mochi chasing his yellow tennis ball' },
+    { id: 'home_fountain_globe', world: 'home_neighborhood', name: 'Town Square Snow-Globe', emoji: '⛲', desc: 'Tiny glittering 3-tier turquoise fountain globe' },
+    { id: 'home_school_bus', world: 'home_neighborhood', name: 'Sunny Oaks Mini-Bus', emoji: '🚌', desc: 'Die-cast yellow neighborhood school mini-bus' },
     // Tokyo Capsule Toys (6)
     { id: 'mini_daruma', world: 'tokyo', name: 'Lucky Mini Daruma', emoji: '🎎', desc: 'Red wish charm that cheers on Laila & Salma' },
     { id: 'origami_crane', world: 'tokyo', name: 'Folded Origami Crane', emoji: '🕊️', desc: 'Paper peace crane from Tokyo craft stalls' },

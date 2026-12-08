@@ -545,7 +545,8 @@ window.LailaSalma = window.LailaSalma || {};
         ...(LS.activeWorld.skyBirds || []),
         ...(LS.activeWorld.homeBikeList || []),
         LS.activeWorld.lagoonDynGroup,
-        LS.activeWorld.townSquareDynGroup
+        LS.activeWorld.townSquareDynGroup,
+        LS.activeWorld.cosmoDynGroup
       ].filter(Boolean);
       const dynSet = new Set(dynExcl);
       for (let i = 0; i < worldGroup.children.length; i++) {
@@ -1705,6 +1706,10 @@ window.LailaSalma = window.LailaSalma || {};
     else if (zid === 'marrakech_teacher_quiz') LS.openSchoolModal('marrakech');
     else if (zid === 'egypt_felucca' || zid === 'egypt_camel' || zid === 'marrakech_tea' || zid === 'marrakech_drums') {
       LS.startWave1Anim(zid);
+    } else if (zid === 'home_outfit_shop') {
+      LS.openShopModal('home_neighborhood');
+    } else if (zid === 'home_gachapon') {
+      LS.openGachaponModal('home_neighborhood');
     } else if (zid === 'egypt_boutique') {
       LS.openShopModal('egypt');
     } else if (zid === 'marrakech_boutique') {

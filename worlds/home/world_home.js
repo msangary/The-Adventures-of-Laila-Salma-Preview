@@ -1126,16 +1126,29 @@ window.LailaSalma = window.LailaSalma || {};
         },
         {
           name: 'Jana (Cosmo Plaza) 🎒',
-          line: 'Hi {leader}! Cosmo City Arcade & the Prize Shop are just ahead! 🕹️🎀',
+          line: 'Hi {leader}! Check out the spinning planet atop Cosmo City & the new Boutique promenade right next door! 🕹️🎀',
           lines: [
-            'Hi {leader}! Cosmo City Arcade & the Prize Shop are just ahead! 🕹️🎀',
-            'Let\'s go play NGSC Squash & Swimming on the West side too, {leader}! 🎾🏊‍♀️',
-            'Wait until you see the new ribbons & outfits coming to Cosmo Shop, {leader}! ✨'
+            'Hi {leader}! Check out the spinning planet atop Cosmo City & the new Boutique promenade right next door! 🕹️🎀',
+            'I just spun the Cosmo Star Capsule Machine and won a Mini Sky-Line Monorail, {leader}! 🎁🚝',
+            'Let\'s go play NGSC Squash & Swimming on the West side too, {leader}! 🎾🏊‍♀️'
           ],
-          pos: new THREE.Vector3(50.0, 0, -25.0),
+          pos: new THREE.Vector3(48.5, 0, -25.2),
           baseRot: -Math.PI * 0.35,
-          patrol: { axis: 'x', center: 50.0, range: 5.0, speed: 1.15 },
+          patrol: { axis: 'x', center: 48.5, range: 4.2, speed: 1.15 },
           char: { scale: 0.80, skinColor: 0xebba9b, hairColor: 0x2e1f18, topColor: 0xec4899, bottomColor: 0x1e3a5f, pigtails: true }
+        },
+        {
+          name: 'Stylist Nadia (Boutique) 🎀',
+          line: 'Ahlan {leader}! Welcome to Cosmo Prize & Outfit Boutique — try our Ghibli satin bows, neon visors & starlight tiaras! 🎀✨',
+          lines: [
+            'Ahlan {leader}! Welcome to Cosmo Prize & Outfit Boutique — try our Ghibli satin bows, neon visors & starlight tiaras! 🎀✨',
+            'Every bow, tiara & visor you try on appears right on your 3D character across every world, {leader}! 👗🌟',
+            'Don\'t forget to spin our 3D Cosmo Star Capsule Machine on the porch for Home Town keepsakes, {leader}! 🎁🚀'
+          ],
+          pos: new THREE.Vector3(67.6, 0, -26.8),
+          baseRot: -0.45,
+          waveOnNear: true,
+          char: { scale: 0.94, skinColor: 0xebbc9c, hairColor: 0x2a1b15, topColor: 0xf472b6, bottomColor: 0xfbf3e6, hatType: 'beret', hatColor: 0xec4899 }
         }
       ]);
     });
@@ -1287,6 +1300,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (W.schoolFlag) W.schoolFlag.rotation.y = Math.sin(elapsed * 3.8) * 0.18;
       if (W.lagoonAnimate) W.lagoonAnimate(dt, elapsed);
       if (W.townSquareAnimate) W.townSquareAnimate(dt, elapsed);
+      if (W.cosmoAnimate) W.cosmoAnimate(dt, elapsed);
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
@@ -1385,6 +1399,11 @@ window.LailaSalma = window.LailaSalma || {};
       const ts = (HUB && HUB.roads && HUB.roads.townSquareCenter) ? HUB.roads.townSquareCenter : { x: -1, z: -41.5, radius: 13.5 };
       ctx.fillStyle = '#e5d8bf';
       ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.abs(toX(ts.radius) - toX(0)), 0, Math.PI * 2); ctx.fill();
+      // Pastel Cosmo Piazza + Boutique Terrace & Promenade on Mini-Map
+      ctx.fillStyle = '#f3dde8';
+      ctx.beginPath(); ctx.arc(toX(54.5), toY(-33.5), Math.abs(toX(11.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(toX(72.5), toY(-28.0), Math.abs(toX(6.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.max(2.6, Math.abs(toX(4.0) - toX(0))), 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(9.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
@@ -1435,6 +1454,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (dd.ngsc) drawRotBox(dd.ngsc.x, dd.ngsc.z, dd.ngsc.rotY, 16, 9, '#0284c7');
       if (dd.sunnyOaksSchool) drawRotBox(dd.sunnyOaksSchool.x, dd.sunnyOaksSchool.z, dd.sunnyOaksSchool.rotY, 8.5, 7.5, '#d97706');
       if (dd.cosmoCity) drawRotBox(dd.cosmoCity.x, dd.cosmoCity.z, dd.cosmoCity.rotY, 9, 6, '#a855f7');
+      if (dd.prizeOutfitShop) drawRotBox(dd.prizeOutfitShop.x, dd.prizeOutfitShop.z, dd.prizeOutfitShop.rotY, 4.4, 3.2, '#ec4899');
       if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
       if (dd.gedoMahmoudHouse) drawRotBox(dd.gedoMahmoudHouse.x, dd.gedoMahmoudHouse.z, dd.gedoMahmoudHouse.rotY, 7, 5, '#d4a24c');
       if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
@@ -1447,6 +1467,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillText('NGSC', toX(-50), toY(-31));
       ctx.fillText('SCHOOL', toX(-73), toY(-5));
       ctx.fillText('COSMO', toX(54), toY(-36));
+      ctx.fillText('SHOP', toX(73.5), toY(-29));
       ctx.fillText('GALLERIA', toX(2), toY(34));
     };
 

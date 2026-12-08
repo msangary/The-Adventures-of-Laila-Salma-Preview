@@ -711,6 +711,53 @@ window.LailaSalma = window.LailaSalma || {};
     // Detect standard Mixamo / Humanoid skeleton for 60 FPS procedural animation when clips aren't baked!
     const humanoidAnimator = createHumanoidBoneAnimator(model, options.portraitStyle);
 
+    // Real-world meter-scaled 3D Head Accessory Slot synced cleanly to bones.head!
+    const headAccessoryGroup = new THREE.Group();
+    headAccessoryGroup.userData = { dynamic: true, noBatch: true };
+    modelPivot.add(headAccessoryGroup);
+    const headBone = (humanoidAnimator && humanoidAnimator.bones && humanoidAnimator.bones.head) || null;
+    const _accWorldP = new THREE.Vector3();
+    const _accWorldQ = new THREE.Quaternion();
+    const _pivWorldQ = new THREE.Quaternion();
+    const restHeadLocalPos = new THREE.Vector3(0, currentTargetHeight * 0.80, 0);
+    const restHeadInPivotInvQ = new THREE.Quaternion();
+    let currentAccType = 'none';
+    let currentAccColor = null;
+
+    function measureRestHeadInPivot() {
+      modelPivot.updateMatrixWorld(true);
+      if (headBone) {
+        headBone.getWorldPosition(_accWorldP);
+        restHeadLocalPos.copy(_accWorldP);
+        modelPivot.worldToLocal(restHeadLocalPos);
+        headBone.getWorldQuaternion(_accWorldQ);
+        modelPivot.getWorldQuaternion(_pivWorldQ);
+        restHeadInPivotInvQ.copy(_pivWorldQ).invert().multiply(_accWorldQ).invert();
+      } else {
+        restHeadLocalPos.set(0, currentTargetHeight * 0.80, 0);
+        restHeadInPivotInvQ.identity();
+      }
+      headAccessoryGroup.position.copy(restHeadLocalPos);
+      headAccessoryGroup.quaternion.identity();
+    }
+    measureRestHeadInPivot();
+
+    function syncHeadAccessory() {
+      if (!headAccessoryGroup.children.length) return;
+      if (headBone) {
+        modelPivot.updateMatrixWorld(true);
+        headBone.getWorldPosition(_accWorldP);
+        headAccessoryGroup.position.copy(_accWorldP);
+        modelPivot.worldToLocal(headAccessoryGroup.position);
+        headBone.getWorldQuaternion(_accWorldQ);
+        modelPivot.getWorldQuaternion(_pivWorldQ);
+        headAccessoryGroup.quaternion.copy(_pivWorldQ).invert().multiply(_accWorldQ).multiply(restHeadInPivotInvQ);
+      } else {
+        headAccessoryGroup.position.set(0, currentTargetHeight * 0.80, 0);
+        headAccessoryGroup.quaternion.identity();
+      }
+    }
+
     const animations = gltf.animations || [];
     const mixer = animations.length ? new THREE.AnimationMixer(model) : null;
     const clipMap = buildClipStateMap(animations);
@@ -801,6 +848,7 @@ window.LailaSalma = window.LailaSalma || {};
       mixer,
       animations,
       clipMap,
+      headAccessoryGroup,
       bones: humanoidAnimator ? humanoidAnimator.bones : null,
       stats: Object.assign({}, matInfo.stats, {
         clipCount: animations.length,
@@ -809,6 +857,26 @@ window.LailaSalma = window.LailaSalma || {};
         rawHeight: Number(rawHeight.toFixed(3)),
         targetHeight: currentTargetHeight
       }),
+      setHeadAccessory(hatType, hatColor) {
+        currentAccType = hatType || 'none';
+        currentAccColor = hatColor;
+        while (headAccessoryGroup.children.length > 0) {
+          headAccessoryGroup.remove(headAccessoryGroup.children[0]);
+        }
+        if (!hatType || hatType === 'none' || typeof LS.buildHatMeshes !== 'function') return;
+        const hatMesh = LS.buildHatMeshes(hatType, hatColor);
+        const rawSpan = Math.max(0.16, currentTargetHeight - restHeadLocalPos.y);
+        const effSpan = options.portraitStyle === 'laila' ? Math.max(0.16, rawSpan - 0.024) : rawSpan;
+        const hatScale = Math.max(0.38, Math.min(0.56, (effSpan * 0.56) / 0.30));
+        hatMesh.scale.setScalar(hatScale);
+        hatMesh.position.set(0, effSpan - 0.305 * hatScale, 0.008);
+        hatMesh.traverse(n => {
+          n.userData.dynamic = true;
+          n.userData.noBatch = true;
+        });
+        headAccessoryGroup.add(hatMesh);
+        syncHeadAccessory();
+      },
       playState(stateName) {
         manualClipIndex = -1;
         const normalized = stateName || 'idle';
@@ -820,6 +888,7 @@ window.LailaSalma = window.LailaSalma || {};
             humanoidAnimator.snapNext();
             humanoidAnimator.update(0.016, 0, normalized, 0);
           }
+          syncHeadAccessory();
           return;
         }
         // Prevent rapid sub-100ms locomotion ping-ponging (walk <-> idle <-> run) from thrashing crossfades
@@ -869,6 +938,10 @@ window.LailaSalma = window.LailaSalma || {};
         currentTargetHeight = Math.max(0.4, Math.min(2.6, Number(h) || targetHeight));
         rig.stats.targetHeight = currentTargetHeight;
         applyNormalization();
+        measureRestHeadInPivot();
+        if (currentAccType && currentAccType !== 'none') {
+          rig.setHeadAccessory(currentAccType, currentAccColor);
+        }
       },
       setYawOffset(rad) {
         yawOffset = Number(rad) || 0;
@@ -942,6 +1015,7 @@ window.LailaSalma = window.LailaSalma || {};
             modelPivot.scale.set(1, 1.0 + Math.sin(t * 2.2) * 0.008, 1);
           }
         }
+        syncHeadAccessory();
       },
       dispose() {
         activeRigs.delete(rig);
@@ -963,6 +1037,7 @@ window.LailaSalma = window.LailaSalma || {};
     // Pose immediately on first load so character starts in natural relaxed Idle (not stiff A-Pose!)
     if (humanoidAnimator && !mixer) {
       humanoidAnimator.update(0.016, 0, 'idle', 0);
+      syncHeadAccessory();
     }
 
     return rig;
@@ -1088,6 +1163,9 @@ window.LailaSalma = window.LailaSalma || {};
     charObj.glbRig = rig;
     charObj.glbKey = portraitStyle || null;
     activeRigs.add(rig);
+    if (charObj._equippedStyle && typeof rig.setHeadAccessory === 'function') {
+      rig.setHeadAccessory(charObj._equippedStyle.hatType, charObj._equippedStyle.hatColor);
+    }
     if (charObj._desiredPoseMode) {
       rig.playState(charObj._desiredPoseMode);
       rig.update(0.016, 0, 0);

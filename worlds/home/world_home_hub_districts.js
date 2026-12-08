@@ -1288,73 +1288,503 @@ window.LailaSalma = window.LailaSalma || {};
     })();
 
     // -----------------------------------------------------------------------
-    // 6. NORTHEAST: COSMO CITY ARCADE + ADJACENT PRIZE & OUTFIT SHOP
+    // 6. NORTHEAST: COSMO CITY ARCADE + PROMENADE + PRIZE & OUTFIT BOUTIQUE
     // -----------------------------------------------------------------------
     (function buildCosmoAndBoutique() {
       const cc = D.cosmoCity;
+      const po = D.prizeOutfitShop;
+
+      // Helper: Extruded 5-Point Star Geometry for Marquees, Signs & Toppers
+      function makeStarGeo(outerR, innerR, depth) {
+        const sh = new THREE.Shape();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+          const sx = Math.cos(a) * r;
+          const sy = -Math.sin(a) * r;
+          if (i === 0) sh.moveTo(sx, sy);
+          else sh.lineTo(sx, sy);
+        }
+        sh.closePath();
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: depth, bevelEnabled: false });
+        geo.translate(0, 0, -depth * 0.5);
+        return geo;
+      }
+
+      // Shared District Palette Materials (enables clean material baking!)
+      const piazzaRoseMat = LS.makeStylizedPBRMat(0xf3dde8, { microKind: 'stone', microRepX: 5, microRepY: 5, roughness: 0.80 });
+      const piazzaCreamMat = LS.makeStylizedPBRMat(0xfbf3e6, { microKind: 'stone', microRepX: 4, microRepY: 4, roughness: 0.78 });
+      const lilacStucco = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#d8bef0'), microKind: 'stucco', roughness: 0.78 });
+      const deepIndigoMat = LS.makeStylizedPBRMat(0x2b1d52, { roughness: 0.55 });
+      const mintAccentMat = LS.makeStylizedPBRMat(0x56cfe1, { roughness: 0.38 });
+      const goldTrimMat = LS.makeStylizedPBRMat(0xf4c44e, { roughness: 0.28, metalness: 0.58 });
+      const pinkNeonMat = LS.makeEmissiveMat(0xff8fab, 0xf472b6, 0.68);
+      const cyanNeonMat = LS.makeEmissiveMat(0x72efdd, 0x38bdf8, 0.72);
+      const starGoldGlow = LS.makeEmissiveMat(0xfef08a, 0xfacc15, 0.78);
+      const blushStucco = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#ffe5ec'), microKind: 'stucco', roughness: 0.80 });
+      const berrySatinMat = LS.makeStylizedPBRMat(0xec4899, { roughness: 0.36 });
+      const coralPinkMat = LS.makeToonMat(0xff758f);
+
+      // ---------------------------------------------------------------------
+      // A. COSMO CITY ARCADE PAVILION & STARLIGHT PIAZZA
+      // ---------------------------------------------------------------------
       const g = new THREE.Group();
       g.position.set(cc.x, 0, cc.z);
       g.rotation.y = cc.rotY;
 
-      // Pastel Piazza & Cosmo City Arcade Pavilion
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 13.8, 0.09, 28), LS.makeStylizedPBRMat(0xf4dce8, { microKind: 'stone', roughness: 0.78 }));
-      pad.position.set(2, 0.045, 2.5); pad.receiveShadow = true; g.add(pad);
+      // Layered Circular Piazza + Inlaid 8-Point Pastel Compass-Star Medallion
+      const outerPad = new THREE.Mesh(new THREE.CylinderGeometry(14.4, 14.7, 0.08, 32), piazzaRoseMat);
+      outerPad.position.set(1.6, 0.04, 2.8); outerPad.receiveShadow = true; g.add(outerPad);
+      const innerPad = new THREE.Mesh(new THREE.CylinderGeometry(11.4, 11.5, 0.092, 32), piazzaCreamMat);
+      innerPad.position.set(1.6, 0.048, 2.8); innerPad.receiveShadow = true; g.add(innerPad);
 
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(16.0, 6.2, 10.2), LS.makeStylizedPBRMat(0xd4b6e6, { microKind: 'stucco', roughness: 0.76 }));
-      hall.position.y = 3.1; hall.castShadow = true; hall.receiveShadow = true; g.add(hall);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.45, 10.7), LS.makeEmissiveMat(0xff99c8, 0xff7aa2, 0.55));
-      band.position.y = 6.25; g.add(band);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.32, 3.4), LS.makeStylizedPBRMat(0x52c7f2, { roughness: 0.4 }));
-      canopy.position.set(0, 3.6, 6.4); canopy.castShadow = true; g.add(canopy);
-      const cDoor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.9, 0.24), makeWarmWin(0xffe066, 1.3));
-      cDoor.position.set(0, 1.45, 5.15); g.add(cDoor);
+      const starMedallionRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.05, 28), mintAccentMat);
+      starMedallionRing.rotation.x = -Math.PI / 2;
+      starMedallionRing.position.set(0, 0.098, 8.2);
+      g.add(starMedallionRing);
+      for (let ri = 0; ri < 4; ri++) {
+        const ray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 5.2), ri % 2 === 0 ? goldTrimMat : coralPinkMat);
+        ray.position.set(0, 0.099, 8.2);
+        ray.rotation.y = (ri * Math.PI) / 4;
+        g.add(ray);
+      }
+      const welcomeCarpet = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.03, 2.4), berrySatinMat);
+      welcomeCarpet.position.set(0, 0.098, 6.1); g.add(welcomeCarpet);
 
+      // Sculpted Art-Deco Lilac Arcade Hall + Corner Mint Pilaster Towers
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(16.2, 6.4, 10.4), lilacStucco);
+      hall.position.y = 3.2; hall.castShadow = true; hall.receiveShadow = true; g.add(hall);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(16.7, 0.55, 10.9), deepIndigoMat);
+      plinth.position.y = 0.28; g.add(plinth);
+
+      [[-7.85, 5.05], [7.85, 5.05], [-7.85, -5.05], [7.85, -5.05]].forEach(cp => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(1.15, 6.9, 1.15), mintAccentMat);
+        pil.position.set(cp[0], 3.45, cp[1]); pil.castShadow = true; g.add(pil);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), starGoldGlow);
+        cap.position.set(cp[0], 7.12, cp[1]); g.add(cap);
+      });
+
+      // Double Neon Roof Cornice + Stepped Art-Deco Center Parapet Arch
+      const bandPink = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.34, 10.9), pinkNeonMat);
+      bandPink.position.y = 6.42; g.add(bandPink);
+      const bandCyan = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.22, 10.65), cyanNeonMat);
+      bandCyan.position.y = 6.76; g.add(bandCyan);
+
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.55, 1.6), deepIndigoMat);
+      parapet.position.set(0, 7.15, 4.35); parapet.castShadow = true; g.add(parapet);
+      const parapetTrim = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 1.8), goldTrimMat);
+      parapetTrim.position.set(0, 7.98, 4.35); g.add(parapetTrim);
+      const roofPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 0.65, 12), goldTrimMat);
+      roofPedestal.position.set(0, 8.32, 4.35); g.add(roofPedestal);
+
+      // Cantilevered Sky-Teal Marquee Canopy + Brass Support Rods + Warm Arcade Doors
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.34, 3.2), mintAccentMat);
+      canopy.position.set(0, 3.62, 6.55); canopy.castShadow = true; g.add(canopy);
+      const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(10.25, 0.14, 3.32), starGoldGlow);
+      canopyGlow.position.set(0, 3.44, 6.55); g.add(canopyGlow);
+      [-4.86, 4.86].forEach(rx => {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.5, 6), goldTrimMat);
+        rod.position.set(rx, 4.55, 6.35);
+        rod.rotation.x = 0.68;
+        g.add(rod);
+      });
+
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.15, 0.34), deepIndigoMat);
+      doorFrame.position.set(0, 1.58, 5.18); g.add(doorFrame);
+      const cDoor = new THREE.Mesh(new THREE.BoxGeometry(4.1, 2.85, 0.22), makeWarmWin(0xffe066, 1.35));
+      cDoor.position.set(0, 1.48, 5.28); g.add(cDoor);
+      const doorMullion = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.85, 0.28), goldTrimMat);
+      doorMullion.position.set(0, 1.48, 5.30); g.add(doorMullion);
+
+      // Twin Illuminated Arcade Display Windows (Mini Claw Machine & Retro Cabinet inside!)
+      [-5.15, 5.15].forEach((wx, wi) => {
+        const alcove = new THREE.Mesh(new THREE.BoxGeometry(3.3, 2.45, 0.55), deepIndigoMat);
+        alcove.position.set(wx, 1.85, 5.05); g.add(alcove);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.20, 0.64), goldTrimMat);
+        frame.position.set(wx, 0.62, 5.08); g.add(frame);
+        if (wi === 0) {
+          // Left Window: Mini Pink Claw Machine + Golden Bear Plushies
+          const miniClaw = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.65, 0.36), coralPinkMat);
+          miniClaw.position.set(wx - 0.55, 1.55, 5.18); g.add(miniClaw);
+          const plushA = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 7), starGoldGlow);
+          plushA.position.set(wx + 0.65, 1.05, 5.20); g.add(plushA);
+          const plushB = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 7), cyanNeonMat);
+          plushB.position.set(wx + 1.05, 1.00, 5.20); g.add(plushB);
+        } else {
+          // Right Window: Twin Glowing Pixel Arcade Cabinets
+          const cabA = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.65, 0.36), mintAccentMat);
+          cabA.position.set(wx - 0.58, 1.55, 5.18); g.add(cabA);
+          const cabB = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.65, 0.36), pinkNeonMat);
+          cabB.position.set(wx + 0.58, 1.55, 5.18); g.add(cabB);
+        }
+        const winGlass = new THREE.Mesh(new THREE.BoxGeometry(3.15, 2.22, 0.10), glassMat);
+        winGlass.position.set(wx, 1.85, 5.34); g.add(winGlass);
+      });
+
+      // Crisp Unclipped Upper Fascia Sign on Art-Deco Parapet
       const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(7.8, 1.55, 0.24),
-        makeSign('🕹️ COSMO CITY', '#2b194d', '#f472b6', '#72efdd', 512, 128, 'bold 42px sans-serif')
+        new THREE.BoxGeometry(9.4, 1.48, 0.24),
+        makeSign('🕹️ COSMO CITY ARCADE 🚀', '#231542', '#72efdd', '#fde047', 600, 120, 'bold 34px sans-serif')
       );
-      sign.position.set(0, 5.15, 5.25); g.add(sign);
+      sign.position.set(0, 5.32, 5.30); g.add(sign);
 
-      // Cute colorful outdoor parasol tables in Cosmo plaza!
-      [[-5.2, 8.6, 0xff8fab], [5.2, 8.6, 0x72efdd]].forEach(pt => {
-        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.08, 12), warmTrim);
+      // Outdoor Pastel Bistro Parasol Tables + Chairs + Topiary Entrance Planters
+      [-2.8, 2.8].forEach(px => {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.30, 0.52, 10), warmTrim);
+        pot.position.set(px, 0.28, 5.85); g.add(pot);
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), LS.makeToonMat(0x52b788));
+        bush.position.set(px, 0.80, 5.85); g.add(bush);
+      });
+
+      [[-5.8, 9.2, 0xff8fab], [5.8, 9.2, 0x72efdd]].forEach(pt => {
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.08, 12), warmTrim);
         tbl.position.set(pt[0], 0.78, pt[1]); g.add(tbl);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.5, 7), silverMat);
-        pole.position.set(pt[0], 1.25, pt[1]); g.add(pole);
-        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.55, 8), LS.makeToonMat(pt[2]));
-        umb.position.set(pt[0], 2.55, pt[1]); umb.castShadow = true; g.add(umb);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.55, 7), silverMat);
+        pole.position.set(pt[0], 1.28, pt[1]); g.add(pole);
+        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.62, 0.58, 8), LS.makeToonMat(pt[2]));
+        umb.position.set(pt[0], 2.60, pt[1]); umb.castShadow = true; g.add(umb);
+        [-1.18, 1.18].forEach(cx => {
+          const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.26, 0.07, 10), warmTrim);
+          seat.position.set(pt[0] + cx, 0.46, pt[1]); g.add(seat);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.44, 6), silverMat);
+          leg.position.set(pt[0] + cx, 0.22, pt[1]); g.add(leg);
+        });
       });
 
       worldGroup.add(g);
-      addObbCol(cc.x, cc.z, cc.rotY, 8.2, 5.3);
+      addObbCol(cc.x, cc.z, cc.rotY, 8.35, 5.35);
 
-      const cosmoDoorX = cc.x + Math.sin(cc.rotY) * 6.8;
-      const cosmoDoorZ = cc.z + Math.cos(cc.rotY) * 6.8;
+      const cosmoDoorW = toWorld(cc.x, cc.z, cc.rotY, 0, 6.8);
       W.zones.push({
         id: 'enter_cosmo_city',
         label: 'Step Inside Cosmo City Arcade 🕹️🚀',
-        pos: new THREE.Vector3(cosmoDoorX, 0, cosmoDoorZ),
+        pos: new THREE.Vector3(cosmoDoorW.x, 0, cosmoDoorW.z),
         radius: 3.8
       });
 
-      // Adjacent Prize & Outfit Shop Stall (NE East side)
-      const po = D.prizeOutfitShop;
+      // ---------------------------------------------------------------------
+      // B. CONNECTING PASTEL STAR PROMENADE & BOUTIQUE COURTYARD TERRACE
+      // ---------------------------------------------------------------------
+      const promGroup = new THREE.Group();
+      const pStart = toWorld(cc.x, cc.z, cc.rotY, 8.2, 3.8);
+      const pEnd = toWorld(po.x, po.z, po.rotY, 0.0, 2.2);
+      const pdx = pEnd.x - pStart.x;
+      const pdz = pEnd.z - pStart.z;
+      const pLen = Math.hypot(pdx, pdz);
+      const pYaw = Math.atan2(-pdz, pdx);
+
+      const promSlab = new THREE.Mesh(new THREE.BoxGeometry(pLen + 3.2, 0.085, 4.6), piazzaCreamMat);
+      promSlab.position.set((pStart.x + pEnd.x) * 0.5, 0.043, (pStart.z + pEnd.z) * 0.5);
+      promSlab.rotation.y = pYaw;
+      promSlab.receiveShadow = true;
+      promGroup.add(promSlab);
+
+      const promBorder = new THREE.Mesh(new THREE.BoxGeometry(pLen + 3.4, 0.072, 5.25), piazzaRoseMat);
+      promBorder.position.set((pStart.x + pEnd.x) * 0.5, 0.036, (pStart.z + pEnd.z) * 0.5);
+      promBorder.rotation.y = pYaw;
+      promBorder.receiveShadow = true;
+      promGroup.add(promBorder);
+
+      // Circular Boutique Terrace Pad under Prize & Outfit Shop
+      const shopTerraceOuter = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.85, 0.08, 28), piazzaRoseMat);
+      shopTerraceOuter.position.set(pEnd.x, 0.04, pEnd.z - 0.4);
+      shopTerraceOuter.receiveShadow = true;
+      promGroup.add(shopTerraceOuter);
+      const shopTerraceInner = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.35, 0.092, 28), piazzaCreamMat);
+      shopTerraceInner.position.set(pEnd.x, 0.048, pEnd.z - 0.4);
+      shopTerraceInner.receiveShadow = true;
+      promGroup.add(shopTerraceInner);
+
+      // 4 Pastel Star-Topped Promenade Posts supporting the Overhead Pennant Bunting
+      const buntingPosts = [
+        toWorld(cc.x, cc.z, cc.rotY, 10.2, 1.4),
+        toWorld(cc.x, cc.z, cc.rotY, 10.2, 6.2),
+        toWorld(po.x, po.z, po.rotY, -4.6, 0.8),
+        toWorld(po.x, po.z, po.rotY, -4.4, 5.2)
+      ];
+      buntingPosts.forEach(bp => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 3.85, 8), goldTrimMat);
+        post.position.set(bp.x, 1.92, bp.z);
+        promGroup.add(post);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), starGoldGlow);
+        globe.position.set(bp.x, 3.95, bp.z);
+        promGroup.add(globe);
+      });
+      worldGroup.add(promGroup);
+
+      // Instanced Overhead Festive Pennant Bunting Flags (1 draw call for 22 flags!)
+      const flagSpans = [
+        [buntingPosts[0], buntingPosts[2]],
+        [buntingPosts[1], buntingPosts[3]]
+      ];
+      const flagGeo = new THREE.ConeGeometry(0.20, 0.42, 3);
+      flagGeo.rotateX(Math.PI);
+      const flagsPerSpan = 11;
+      const buntingIM = new THREE.InstancedMesh(flagGeo, LS.makeToonMat(0xffffff), flagSpans.length * flagsPerSpan);
+      const flagPalette = [0xff8fab, 0x72efdd, 0xfde047, 0xc084fc, 0x60a5fa];
+      const _dm = new THREE.Object3D();
+      const _col = new THREE.Color();
+      let fi = 0;
+      flagSpans.forEach(sp => {
+        const a = sp[0], b = sp[1];
+        const yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+        for (let k = 1; k <= flagsPerSpan; k++) {
+          const u = k / (flagsPerSpan + 1);
+          const sag = Math.sin(u * Math.PI) * 0.48;
+          _dm.position.set(a.x + (b.x - a.x) * u, 3.78 - sag, a.z + (b.z - a.z) * u);
+          _dm.rotation.set(0, yaw, 0);
+          _dm.scale.set(0.35, 1.0, 1.0);
+          _dm.updateMatrix();
+          buntingIM.setMatrixAt(fi, _dm.matrix);
+          _col.setHex(flagPalette[fi % flagPalette.length]);
+          buntingIM.setColorAt(fi, _col);
+          fi++;
+        }
+      });
+      buntingIM.instanceMatrix.needsUpdate = true;
+      if (buntingIM.instanceColor) buntingIM.instanceColor.needsUpdate = true;
+      worldGroup.add(buntingIM);
+
+      // ---------------------------------------------------------------------
+      // C. COSMO PRIZE & OUTFIT BOUTIQUE + 3D GACHAPON CAPSULE MACHINE
+      // ---------------------------------------------------------------------
       const sg = new THREE.Group();
       sg.position.set(po.x, 0, po.z);
       sg.rotation.y = po.rotY;
-      const sBox = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.8, 5.2), LS.makeStylizedPBRMat(0xffe5d9, { microKind: 'stucco', roughness: 0.80 }));
-      sBox.position.y = 1.9; sBox.castShadow = true; sg.add(sBox);
-      const sAwning = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, 1.8), LS.makeToonMat(0xf4a261));
-      sAwning.position.set(0, 3.25, 3.15); sAwning.rotation.x = 0.25; sg.add(sAwning);
-      const sWin = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.9, 0.22), makeWarmWin(0xffe9b5, 1.2));
-      sWin.position.set(0, 1.45, 2.62); sg.add(sWin);
+
+      // 2-Tier Parisian-Pastel Blush Stucco Boutique + Corner Quoins + Roof Parapet
+      const sBase = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.36, 5.8), warmTrim);
+      sBase.position.y = 0.18; sg.add(sBase);
+      const sBox = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.4, 5.4), blushStucco);
+      sBox.position.y = 2.35; sBox.castShadow = true; sBox.receiveShadow = true; sg.add(sBox);
+
+      [[-3.72, 2.62], [3.72, 2.62], [-3.72, -2.62], [3.72, -2.62]].forEach(qp => {
+        const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.5, 0.42), warmTrim);
+        quoin.position.set(qp[0], 2.38, qp[1]); sg.add(quoin);
+      });
+
+      const sCornice = new THREE.Mesh(new THREE.BoxGeometry(8.15, 0.34, 5.95), berrySatinMat);
+      sCornice.position.y = 4.62; sCornice.castShadow = true; sg.add(sCornice);
+      const sParapet = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.18, 0.9), warmTrim);
+      sParapet.position.set(0, 5.22, 2.25); sg.add(sParapet);
+
+      // Sculpted 3D Giant Pink Satin Ribbon Bow crowning the Boutique Rooftop!
+      const roofBowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), berrySatinMat);
+      roofBowKnot.position.set(0, 6.08, 2.45); sg.add(roofBowKnot);
+      [-1, 1].forEach(side => {
+        const wing = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.05, 10), coralPinkMat);
+        wing.scale.set(1.0, 1.0, 0.45);
+        wing.rotation.z = side * (Math.PI / 2 - 0.22);
+        wing.position.set(side * 0.62, 6.16, 2.45);
+        sg.add(wing);
+        const ribbonTail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.12), berrySatinMat);
+        ribbonTail.position.set(side * 0.36, 5.66, 2.52);
+        ribbonTail.rotation.z = -side * 0.32;
+        sg.add(ribbonTail);
+      });
+
+      // Crisp Unclipped Boutique Signboard on Parapet
       const sSign = new THREE.Mesh(
-        new THREE.BoxGeometry(5.6, 0.88, 0.16),
-        makeSign('🎀 PRIZE & OUTFIT SHOP', '#fff5f7', '#ec4899', '#831843', 460, 88, 'bold 24px sans-serif')
+        new THREE.BoxGeometry(6.2, 0.94, 0.18),
+        makeSign('🎀 PRIZE & OUTFIT BOUTIQUE', '#fff5f8', '#ec4899', '#831843', 540, 96, 'bold 26px sans-serif')
       );
-      sSign.position.set(0, 4.1, 2.68); sg.add(sSign);
+      sSign.position.set(0, 5.18, 2.74); sg.add(sSign);
+
+      // Scalloped Striped Pink-and-Cream Boutique Awning
+      for (let st = -3; st <= 3; st++) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.98, 0.18, 1.85),
+          st % 2 === 0 ? coralPinkMat : warmTrim
+        );
+        stripe.position.set(st * 1.0, 3.22, 3.42);
+        stripe.rotation.x = 0.26;
+        stripe.castShadow = true;
+        sg.add(stripe);
+      }
+
+      // Central Boutique Glass Door + Checkered Welcome Mat
+      const bDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 2.58, 0.26), berrySatinMat);
+      bDoorFrame.position.set(0, 1.32, 2.72); sg.add(bDoorFrame);
+      const bDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.38, 0.16), makeWarmWin(0xffe9b5, 1.25));
+      bDoorGlass.position.set(0, 1.28, 2.78); sg.add(bDoorGlass);
+      const bWelcomeMat = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.03, 1.25), coralPinkMat);
+      bWelcomeMat.position.set(0, 0.098, 3.48); sg.add(bWelcomeMat);
+
+      // Twin Illuminated Display Windows with 3D Outfit Mannequins inside!
+      [-2.35, 2.35].forEach((wx, wi) => {
+        const boxBg = new THREE.Mesh(new THREE.BoxGeometry(2.05, 2.15, 0.48), warmTrim);
+        boxBg.position.set(wx, 1.55, 2.58); sg.add(boxBg);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, 0.72, 8), goldTrimMat);
+        stand.position.set(wx, 0.88, 2.68); sg.add(stand);
+        const dressMat = wi === 0 ? berrySatinMat : mintAccentMat;
+        const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.72, 10), dressMat);
+        skirt.position.set(wx, 1.34, 2.68); sg.add(skirt);
+        const bodice = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.42, 10), dressMat);
+        bodice.position.set(wx, 1.82, 2.68); sg.add(bodice);
+        const topper = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), wi === 0 ? starGoldGlow : coralPinkMat);
+        topper.position.set(wx, 2.18, 2.68); sg.add(topper);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.96, 0.08), glassMat);
+        pane.position.set(wx, 1.55, 2.83); sg.add(pane);
+      });
+
+      // Outdoor Pastel Dress & Ribbon Rack (Left side of Boutique Porch)
+      const rackBar = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.07, 0.07), goldTrimMat);
+      rackBar.position.set(-2.55, 1.48, 3.65); sg.add(rackBar);
+      [-3.18, -1.92].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.48, 6), goldTrimMat);
+        leg.position.set(lx, 0.74, 3.65); sg.add(leg);
+      });
+      [-2.85, -2.55, -2.25].forEach((hx, hi) => {
+        const hang = new THREE.Mesh(
+          new THREE.ConeGeometry(0.22, 0.68, 8),
+          hi === 0 ? coralPinkMat : (hi === 1 ? mintAccentMat : starGoldGlow)
+        );
+        hang.position.set(hx, 1.05, 3.65); sg.add(hang);
+      });
+
+      // Interactive 3D Cosmo Star Gachapon Capsule Machine (Right side of Boutique Porch!)
+      const gachaX = 3.15, gachaZ = 3.55;
+      const gBase = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 0.92), coralPinkMat);
+      gBase.position.set(gachaX, 0.60, gachaZ); gBase.castShadow = true; sg.add(gBase);
+      const gChute = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.14), deepIndigoMat);
+      gChute.position.set(gachaX, 0.36, gachaZ + 0.44); sg.add(gChute);
+      const gWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 12), goldTrimMat);
+      gWheel.rotation.x = Math.PI / 2;
+      gWheel.position.set(gachaX, 0.78, gachaZ + 0.46); sg.add(gWheel);
+      const gGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.50, 14, 12), glassMat);
+      gGlobe.position.set(gachaX, 1.52, gachaZ); sg.add(gGlobe);
+      const gCap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.52, 0.24, 12), mintAccentMat);
+      gCap.position.set(gachaX, 2.02, gachaZ); sg.add(gCap);
+      // Colorful miniature prize capsules piled inside the glass globe
+      [[-0.18, 1.32, 0.14, coralPinkMat], [0.18, 1.34, 0.12, mintAccentMat], [0.0, 1.46, 0.20, starGoldGlow], [-0.14, 1.54, -0.10, pinkNeonMat], [0.15, 1.52, -0.12, cyanNeonMat]].forEach(cp => {
+        const capBall = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 7), cp[3]);
+        capBall.position.set(gachaX + cp[0], cp[1], gachaZ + cp[2]);
+        sg.add(capBall);
+      });
+
       worldGroup.add(sg);
-      addObbCol(po.x, po.z, po.rotY, 3.6, 2.8);
+      addObbCol(po.x, po.z, po.rotY, 3.95, 2.85);
+      const gachaWorld = toWorld(po.x, po.z, po.rotY, gachaX, gachaZ);
+      addCircleCol(gachaWorld.x, gachaWorld.z, 0.62);
+
+      // Distinct Boutique Door & Cosmo Star Capsule Machine Interaction Zones!
+      const shopDoorZoneW = toWorld(po.x, po.z, po.rotY, -0.35, 4.35);
+      const gachaZoneW = toWorld(po.x, po.z, po.rotY, 3.35, 4.55);
+      W.zones.push(
+        {
+          id: 'home_outfit_shop',
+          label: 'Shop Outfits, Bows & Tiaras at Cosmo Boutique 🎀👗',
+          pos: new THREE.Vector3(shopDoorZoneW.x, 0, shopDoorZoneW.z),
+          radius: 2.7
+        },
+        {
+          id: 'home_gachapon',
+          label: 'Spin Cosmo Star Capsule Machine (15c) 🎁✨',
+          pos: new THREE.Vector3(gachaZoneW.x, 0, gachaZoneW.z),
+          radius: 2.4
+        }
+      );
+
+      // ---------------------------------------------------------------------
+      // D. INSTANCED FLOATING PARTY BALLOON CLUSTERS (2 draw calls total!)
+      // ---------------------------------------------------------------------
+      const balloonClusters = [
+        toWorld(cc.x, cc.z, cc.rotY, -4.5, 6.2),
+        toWorld(cc.x, cc.z, cc.rotY, 4.5, 6.2),
+        toWorld(po.x, po.z, po.rotY, 4.05, 3.25)
+      ];
+      const balloonOffsets = [
+        [-0.22, 2.25, 0.0, 0xff8fab],
+        [0.22, 2.42, 0.12, 0x72efdd],
+        [0.0, 2.66, -0.10, 0xfde047],
+        [-0.16, 2.52, -0.20, 0xc084fc],
+        [0.18, 2.18, -0.14, 0x60a5fa],
+        [0.02, 2.84, 0.06, 0xfb7185]
+      ];
+      const totalBalloons = balloonClusters.length * balloonOffsets.length;
+      const balGeo = new THREE.SphereGeometry(0.24, 10, 8);
+      balGeo.scale(0.92, 1.14, 0.92);
+      const balStrGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.85, 5);
+      const balloonIM = new THREE.InstancedMesh(balGeo, LS.makeStylizedPBRMat(0xffffff, { roughness: 0.24, metalness: 0.08 }), totalBalloons);
+      const balloonStrIM = new THREE.InstancedMesh(balStrGeo, silverMat, totalBalloons);
+      let bi = 0;
+      balloonClusters.forEach(cl => {
+        balloonOffsets.forEach(bo => {
+          _dm.position.set(cl.x + bo[0], bo[1], cl.z + bo[2]);
+          _dm.rotation.set(0, 0, 0);
+          _dm.scale.set(1, 1, 1);
+          _dm.updateMatrix();
+          balloonIM.setMatrixAt(bi, _dm.matrix);
+          _col.setHex(bo[3]);
+          balloonIM.setColorAt(bi, _col);
+
+          _dm.position.set(cl.x + bo[0] * 0.5, bo[1] * 0.5, cl.z + bo[2] * 0.5);
+          _dm.rotation.set(bo[2] * 0.35, 0, -bo[0] * 0.35);
+          _dm.scale.set(1, bo[1] / 1.85, 1);
+          _dm.updateMatrix();
+          balloonStrIM.setMatrixAt(bi, _dm.matrix);
+          bi++;
+        });
+      });
+      balloonIM.instanceMatrix.needsUpdate = true;
+      if (balloonIM.instanceColor) balloonIM.instanceColor.needsUpdate = true;
+      balloonStrIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(balloonIM);
+      worldGroup.add(balloonStrIM);
+
+      // ---------------------------------------------------------------------
+      // E. ANIMATED 3D ROOFTOP SATURN PLANET MARQUEE & CAPSULE STAR TOPPER
+      // ---------------------------------------------------------------------
+      const cosmoDynGroup = new THREE.Group();
+      const marqueeW = toWorld(cc.x, cc.z, cc.rotY, 0, 4.35);
+      const planetPivot = new THREE.Group();
+      planetPivot.position.set(marqueeW.x, 9.75, marqueeW.z);
+      planetPivot.rotation.y = cc.rotY;
+
+      const planetOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(1.08, 16, 12),
+        LS.makeEmissiveMat(0xc084fc, 0x9333ea, 0.45)
+      );
+      planetPivot.add(planetOrb);
+
+      const planetRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.85, 0.13, 8, 28),
+        cyanNeonMat
+      );
+      planetRing.rotation.set(Math.PI / 2 - 0.38, 0.18, 0);
+      planetPivot.add(planetRing);
+
+      const starOrbitPivot = new THREE.Group();
+      const starGeoLg = makeStarGeo(0.42, 0.19, 0.14);
+      const orbitStarA = new THREE.Mesh(starGeoLg, starGoldGlow);
+      orbitStarA.position.set(2.45, 0.35, 0);
+      const orbitStarB = new THREE.Mesh(starGeoLg, pinkNeonMat);
+      orbitStarB.position.set(-2.45, -0.25, 0);
+      starOrbitPivot.add(orbitStarA, orbitStarB);
+      planetPivot.add(starOrbitPivot);
+      cosmoDynGroup.add(planetPivot);
+
+      const gachaTopStar = new THREE.Mesh(makeStarGeo(0.30, 0.14, 0.10), starGoldGlow);
+      gachaTopStar.position.set(gachaWorld.x, 2.42, gachaWorld.z);
+      cosmoDynGroup.add(gachaTopStar);
+
+      cosmoDynGroup.traverse(o => {
+        o.userData.dynamic = true;
+        o.userData.noBatch = true;
+      });
+      worldGroup.add(cosmoDynGroup);
+      W.cosmoDynGroup = cosmoDynGroup;
+
+      W.cosmoAnimate = function (dt, elapsed) {
+        planetPivot.position.y = 9.75 + Math.sin(elapsed * 1.6) * 0.16;
+        planetRing.rotation.z = elapsed * 0.65;
+        starOrbitPivot.rotation.y = elapsed * 1.15;
+        starOrbitPivot.rotation.z = Math.sin(elapsed * 0.9) * 0.18;
+        orbitStarA.rotation.y = -elapsed * 1.8;
+        orbitStarB.rotation.y = -elapsed * 1.8;
+        gachaTopStar.rotation.y = elapsed * 1.9;
+        gachaTopStar.position.y = 2.42 + Math.sin(elapsed * 2.6) * 0.08;
+      };
     })();
 
     // -----------------------------------------------------------------------
@@ -2517,7 +2947,8 @@ window.LailaSalma = window.LailaSalma || {};
         if (Math.abs(x - D.galleria.x) < 16.5 && Math.abs(z - D.galleria.z) < 11.5) return false;
         if (Math.abs(x - D.ngsc.x) < 20.0 && Math.abs(z - D.ngsc.z) < 12.0) return false;
         if (D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false;
-        if (Math.abs(x - D.cosmoCity.x) < 13.5 && Math.abs(z - D.cosmoCity.z) < 12.0) return false;
+        // Keep entire Cosmo City Piazza, Connecting Promenade, Boutique Terrace & South camera sightline 100% clear!
+        if (x > 39.5 && x < 81.5 && z > -46.5 && z < -18.5) return false;
         if (Math.abs(x - D.nanaGedoHouse.x) < 9.5 && Math.abs(z - D.nanaGedoHouse.z) < 8.5) return false;
         if (D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.5) return false;
         if (D.lagoonPier && Math.hypot(x - D.lagoonPier.x, z - D.lagoonPier.z) < 6.5) return false;
@@ -2558,8 +2989,8 @@ window.LailaSalma = window.LailaSalma || {};
           });
         }
       });
-      // Framing trees around Town Square & East Community Park
-      [[14, -52], [-15, -50], [16, -28], [-15, -28], [62, 3], [88, 8], [86, 26], [64, 30]].forEach(p => {
+      // Framing trees around Town Square, behind Cosmo/Boutique & East Community Park
+      [[14, -52], [-15, -50], [16, -28], [-15, -28], [41, -48], [66, -47], [83, -34], [62, 3], [88, 8], [86, 26], [64, 30]].forEach(p => {
         if (isClearSpot(p[0], p[1], 0.2)) treeCoords.push(p);
       });
 
