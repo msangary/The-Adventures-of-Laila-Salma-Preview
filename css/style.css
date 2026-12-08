@@ -1110,7 +1110,7 @@ html, body {
   pointer-events: none;
   z-index: 60;
 }
-#balloon-banner, #cheetah-banner {
+#balloon-banner, #cheetah-banner, #monorail-banner {
   position: fixed;
   top: 76px;
   left: 50%;
@@ -1778,3 +1778,14 @@ body.on-title-screen #toast {
   .fishing-action { padding: 8px; font-size: 16px; }
   .fishing-album { display: none; }
 }
+
+#monorail-banner {
+  top: auto;
+  bottom: 84px;
+  max-width: min(92vw, 640px);
+  white-space: nowrap;
+  background: rgba(240, 253, 250, 0.96);
+  border: 3px solid #14b8a6;
+  color: #134e4a;
+}
+#monorail-banner.hidden { display: none !important; }

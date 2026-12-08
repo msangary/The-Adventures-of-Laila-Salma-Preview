@@ -596,7 +596,8 @@ window.LailaSalma = window.LailaSalma || {};
         LS.hdAssets.addInstancedGrass(worldGroup, { minX: -92, maxX: 92, minZ: -86, maxZ: 54 }, (x, z) => {
           if (riv && z > riv.shoreZAt(x) - 8.5) return false;
           if (Math.hypot(x - rg.x, z - rg.z) < rg.outerRadius + 2.2) return false; // courtyard + ring road + sidewalk
-          if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.8) return false; // Town Square
+          if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 2.0) return false; // Town Square
+          if (Math.hypot(x - 6.2, z + 52.0) < 8.8) return false; // Monorail Station Plaza
           if (Math.hypot(x - 42.5, z - 17.5) < 12.8) return false; // East Lagoon
           if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC
           if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false; // Schoolyard
@@ -1086,16 +1087,29 @@ window.LailaSalma = window.LailaSalma || {};
         },
         {
           name: 'Auntie Mona (Fountain) ⛲',
-          line: 'Isn\'t the Town Square fountain beneath the Monorail Station grand, {leader}? ⛲🚝',
+          line: 'Toss a lucky wish coin into our sparkling Town Square Fountain, {leader}! ⛲🪙✨',
           lines: [
-            'Isn\'t the Town Square fountain beneath the Monorail Station grand, {leader}? ⛲🚝',
-            'You can walk straight north to the Airport or east to Cosmo City from here, {leader}! ✨',
-            'You and {companion} always brighten up Sunnyside, {leader}! 🌸'
+            'Toss a lucky wish coin into our sparkling Town Square Fountain, {leader}! ⛲🪙✨',
+            'Watch the Sky-Line Monorail glide into the station right above the piazza, {leader}! 🚝✨',
+            'You and {companion} always brighten up Town Square, {leader}! 🌸'
           ],
-          pos: new THREE.Vector3(5.5, 0, -37.5),
+          pos: new THREE.Vector3(5.6, 0, -37.2),
           baseRot: -Math.PI * 0.65,
           waveOnNear: true,
           char: { scale: 0.92, skinColor: 0xe6b898, hairColor: 0x2a1d17, topColor: 0xa855f7, bottomColor: 0x334155, longHair: true }
+        },
+        {
+          name: 'Conductor Karim (Monorail) 🚝',
+          line: 'All aboard the Sky-Line Monorail, {leader}! Step up to the Glass Lift for a panoramic city tour! 🚝✨',
+          lines: [
+            'All aboard the Sky-Line Monorail, {leader}! Step up to the Glass Lift for a panoramic city tour! 🚝✨',
+            'From the upper track you can see Town Square Fountain, NGSC Pool, Sunny Oaks School & Cosmo City! 🏙️☀️',
+            'Our pastel Sky-Line train stops right at Town Square Station every few moments, {leader}! 🔔🚝'
+          ],
+          pos: new THREE.Vector3(0.4, 0, -49.2),
+          baseRot: 0.15,
+          waveOnNear: true,
+          char: { scale: 0.95, skinColor: 0xd9a482, hairColor: 0x1e293b, topColor: 0x1d3557, bottomColor: 0x0f172a, pants: true, hatType: 'cap', hatColor: 0x2a9d8f }
         },
         {
           name: 'Uncle Adel (Marina) ⛵',
@@ -1247,7 +1261,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (x < -28 && z < -16) return 'NGSC Sports Club 🎾🏊‍♀️';
       if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 15.5) return 'Sunny Oaks School 🏫📚';
       if (x > 34 && z < -18) return 'Cosmo City Arcade & Prize Shop 🕹️🎀';
-      if (Math.hypot(x + 1.0, z + 41.5) < 17.0) return 'Town Square Fountain & Monorail Station ⛲🚝';
+      if (Math.hypot(x + 1.0, z + 41.5) < 19.5 || (Math.abs(x - 6.2) < 9.5 && z > -58 && z < -46)) return 'Town Square Fountain & Monorail Station ⛲🚝';
       if (x < -28 && z >= -16 && z < 30) return 'West Dining Promenade & Library 🍲🥟🍨';
       if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 14.0) return "Gedo Mahmoud & Nana Omaima's House 🏡🌿";
       if (Math.hypot(x - 42.5, z - 17.5) < 15.0 || (x > 40 && x < 56 && z > 5 && z < 12)) return 'Landscaped Lagoon & Fishing Pier 🎣🌊';
@@ -1272,6 +1286,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (W.swingPivot) W.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * 0.24;
       if (W.schoolFlag) W.schoolFlag.rotation.y = Math.sin(elapsed * 3.8) * 0.18;
       if (W.lagoonAnimate) W.lagoonAnimate(dt, elapsed);
+      if (W.townSquareAnimate) W.townSquareAnimate(dt, elapsed);
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
@@ -1366,12 +1381,41 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.arc(toX(rg.x), toY(rg.z), rPx, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Town Square & Lagoon water circles
+      // Town Square Piazza + Fountain water circle & Lagoon water circle
       const ts = (HUB && HUB.roads && HUB.roads.townSquareCenter) ? HUB.roads.townSquareCenter : { x: -1, z: -41.5, radius: 13.5 };
-      ctx.fillStyle = '#d9ccb2';
+      ctx.fillStyle = '#e5d8bf';
       ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.abs(toX(ts.radius) - toX(0)), 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.max(2.6, Math.abs(toX(4.0) - toX(0))), 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(9.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+
+      // Elevated Monorail Track Line + Station Pill + Live Moving Monorail Train Dot
+      if (W.monorailCurve) {
+        ctx.save();
+        ctx.strokeStyle = '#14b8a6';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let mi = 0; mi <= 24; mi++) {
+          const mp = W.monorailCurve.getPointAt(mi / 24);
+          if (mi === 0) ctx.moveTo(toX(mp.x), toY(mp.z));
+          else ctx.lineTo(toX(mp.x), toY(mp.z));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (W.monorailStationWorld) {
+          ctx.fillStyle = '#1d3557';
+          ctx.fillRect(toX(W.monorailStationWorld.x) - 5, toY(W.monorailStationWorld.z) - 2.5, 10, 5);
+        }
+        if (W.monorailTrainState) {
+          const mx = toX(W.monorailTrainState.x), my = toY(W.monorailTrainState.z);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f766e';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(mx, my, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // District anchors
       const dd = HUB ? HUB.districts : {};
@@ -1398,6 +1442,7 @@ window.LailaSalma = window.LailaSalma || {};
 
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('HOME', toX(0), toY(0));
+      ctx.fillText('SQUARE', toX(ts.x), toY(ts.z - 5.5));
       ctx.fillText('AIRPORT', toX(-60), toY(-72));
       ctx.fillText('NGSC', toX(-50), toY(-31));
       ctx.fillText('SCHOOL', toX(-73), toY(-5));

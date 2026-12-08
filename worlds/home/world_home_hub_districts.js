@@ -362,67 +362,257 @@ window.LailaSalma = window.LailaSalma || {};
     })();
 
     // -----------------------------------------------------------------------
-    // 3. NORTH-CENTER: TOWN SQUARE FOUNTAIN, QUIZ KIOSK & ELEVATED MONORAIL
+    // 3. NORTH-CENTER: TOWN SQUARE FOUNTAIN, QUIZ KIOSK & ELEVATED MONORAIL (Phase 2 · Area 2)
     // -----------------------------------------------------------------------
     (function buildTownSquareAndMonorail() {
       const ts = R.townSquareCenter;
+      const dummy = new THREE.Object3D();
 
-      // Ornate Multi-Tier Centerpiece 3D Fountain
+      // A. Piazza Sunburst / Compass Stone Inlays + Perimeter Flower Planters & Vintage Lamps
+      const inlayMat = LS.makeToonMat(0xd99b66);
+      const innerRing = new THREE.Mesh(new THREE.RingGeometry(4.85, 5.42, 36), inlayMat);
+      innerRing.rotation.x = -Math.PI / 2; innerRing.position.set(ts.x, 0.104, ts.z); worldGroup.add(innerRing);
+      const outerRing = new THREE.Mesh(new THREE.RingGeometry(12.45, 13.05, 44), inlayMat);
+      outerRing.rotation.x = -Math.PI / 2; outerRing.position.set(ts.x, 0.104, ts.z); worldGroup.add(outerRing);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const spk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.014, 6.95), inlayMat);
+        spk.position.set(ts.x + Math.sin(a) * 8.92, 0.103, ts.z + Math.cos(a) * 8.92);
+        spk.rotation.y = a;
+        worldGroup.add(spk);
+      }
+
+      // 4 Raised Sandstone Perimeter Flower Planters on open piazza arcs (clear of roads, kiosk & station)
+      const planterAngles = [-0.16, 0.36, 2.18, -1.78];
+      const soilMat = LS.makeToonMat(0x6b4423);
+      const bushLeafMat = LS.makeToonMat(0x4b9b4f);
+      const bloomSpots = [];
+      planterAngles.forEach((ang, idx) => {
+        const px = ts.x + Math.cos(ang) * 12.05;
+        const pz = ts.z + Math.sin(ang) * 12.05;
+        const rot = -ang + Math.PI / 2;
+        const pg = new THREE.Group();
+        pg.position.set(px, 0.08, pz);
+        pg.rotation.y = rot;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.56, 1.15), sandstoneMat);
+        box.position.y = 0.28; box.castShadow = true; box.receiveShadow = true; pg.add(box);
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.10, 1.34), creamStucco);
+        lip.position.y = 0.58; pg.add(lip);
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.08, 0.92), soilMat);
+        soil.position.y = 0.56; pg.add(soil);
+        [-1.0, -0.32, 0.35, 1.02].forEach((bx, bi) => {
+          const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), bushLeafMat);
+          tuft.position.set(bx, 0.72, (bi % 2 === 0 ? -0.1 : 0.1));
+          tuft.scale.set(1.15, 0.75, 0.95);
+          pg.add(tuft);
+        });
+        worldGroup.add(pg);
+        addObbCol(px, pz, rot, 1.72, 0.68);
+        for (let k = 0; k < 9; k++) {
+          const lx = -1.25 + (k / 8) * 2.5 + ((idx + k) % 2) * 0.08;
+          const lz = ((k * 3 + idx) % 3 - 1) * 0.24;
+          const c = Math.cos(rot), s = Math.sin(rot);
+          bloomSpots.push({
+            x: px + lx * c + lz * s,
+            y: 0.96 + (k % 3) * 0.05,
+            z: pz - lx * s + lz * c,
+            col: [0xff8fab, 0xffd166, 0xc77dff, 0xffb703][(idx + k) % 4]
+          });
+        }
+      });
+      const bloomIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 7, 5), LS.makeToonMat(0xffffff), bloomSpots.length);
+      bloomSpots.forEach((b, i) => {
+        dummy.position.set(b.x, b.y, b.z);
+        dummy.rotation.set(0, i * 0.7, 0);
+        dummy.scale.set(1.1, 0.85, 1.1);
+        dummy.updateMatrix();
+        bloomIM.setMatrixAt(i, dummy.matrix);
+        bloomIM.setColorAt(i, new THREE.Color(b.col));
+      });
+      bloomIM.instanceMatrix.needsUpdate = true;
+      if (bloomIM.instanceColor) bloomIM.instanceColor.needsUpdate = true;
+      worldGroup.add(bloomIM);
+
+      // 4 Ornamental Twin-Globe Town Square Lantern Posts + Piazza Wayfinding Signpost
+      const ironMat = LS.makeStylizedPBRMat(0x2b3a42, { roughness: 0.46, metalness: 0.55 });
+      const lanternGlow = LS.makeEmissiveMat(0xfff5d6, 0xffd166, 0.92);
+      [1.12, 1.98, -0.44, -2.02].forEach(ang => {
+        const lx = ts.x + Math.cos(ang) * 12.85;
+        const lz = ts.z + Math.sin(ang) * 12.85;
+        const lgp = new THREE.Group();
+        lgp.position.set(lx, 0.08, lz);
+        lgp.rotation.y = -ang;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.45, 8), ironMat);
+        base.position.y = 0.22; lgp.add(base);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 3.5, 8), ironMat);
+        pole.position.y = 1.95; pole.castShadow = true; lgp.add(pole);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.07, 0.07), ironMat);
+        arm.position.y = 3.55; lgp.add(arm);
+        [-0.48, 0.48].forEach(gx => {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.1, 8), ironMat);
+          cup.position.set(gx, 3.62, 0); lgp.add(cup);
+          const glb = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 6), lanternGlow);
+          glb.position.set(gx, 3.80, 0); lgp.add(glb);
+        });
+        worldGroup.add(lgp);
+        addCircleCol(lx, lz, 0.34);
+      });
+
+      const dirPost = new THREE.Group();
+      dirPost.position.set(ts.x + 4.4, 0.08, ts.z + 9.4);
+      dirPost.rotation.y = -0.24;
+      const dpPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.55, 8), ironMat);
+      dpPole.position.y = 1.28; dpPole.castShadow = true; dirPost.add(dpPole);
+      const dpSign1 = new THREE.Mesh(
+        new THREE.BoxGeometry(2.75, 0.46, 0.10),
+        makeSign('🚝 MONORAIL & FOUNTAIN ⛲', '#1d3557', '#72efdd', '#ffffff', 420, 76, 'bold 22px sans-serif')
+      );
+      dpSign1.position.set(0, 2.34, 0); dirPost.add(dpSign1);
+      const dpSign2 = new THREE.Mesh(
+        new THREE.BoxGeometry(2.55, 0.42, 0.10),
+        makeSign('⬅️ QUIZ & NGSC • COSMO ➡️', '#fff9ec', '#d97706', '#4a2b14', 420, 72, 'bold 20px sans-serif')
+      );
+      dpSign2.position.set(0, 1.84, 0); dirPost.add(dpSign2);
+      worldGroup.add(dirPost);
+      addCircleCol(ts.x + 4.4, ts.z + 9.4, 0.32);
+
+      // B. Sculpted Multi-Tier Centerpiece 3D Fountain (Fixed visible lower sapphire water basin!)
       const fg = new THREE.Group();
       fg.position.set(ts.x, 0.08, ts.z);
-      const stone = concreteMat;
-      const waterMat = LS.makeWaterMat(0.94);
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.7, 0.24, 32), sandstoneMat);
-      step.position.y = 0.12; step.receiveShadow = true; fg.add(step);
-      const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.95, 0.56, 32), stone);
-      wall.position.y = 0.44; wall.castShadow = true; fg.add(wall);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(3.82, 0.28, 10, 32), stone);
-      rim.rotation.x = Math.PI / 2; rim.position.y = 0.72; fg.add(rim);
-      const pool = new THREE.Mesh(new THREE.CircleGeometry(3.62, 30), waterMat);
-      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.68; fg.add(pool);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 1.85, 16), stone);
-      stem.position.y = 1.4; stem.castShadow = true; fg.add(stem);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 0.62, 0.42, 20), stone);
-      bowl.position.y = 2.35; bowl.castShadow = true; fg.add(bowl);
-      const bowlWater = new THREE.Mesh(new THREE.CircleGeometry(1.5, 18), waterMat);
-      bowlWater.rotation.x = -Math.PI / 2; bowlWater.position.y = 2.57; fg.add(bowlWater);
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.34, 0.95, 12), stone);
-      spire.position.y = 2.95; fg.add(spire);
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), LS.makeStylizedPBRMat(0xd4a359, { roughness: 0.28, metalness: 0.72 }));
-      finial.position.y = 3.55; fg.add(finial);
-      worldGroup.add(fg);
-      addCircleCol(ts.x, ts.z, 4.35);
+      const stone = creamStucco;
+      const bronzeMat = LS.makeStylizedPBRMat(0xc9963b, { roughness: 0.30, metalness: 0.68 });
+      const waterMat = LS.makeWaterMat(0.95);
+      const deepBasinMat = LS.makeToonMat(0x0e6ba8);
 
-      // Quiz Kiosk Booth on West edge of Town Square (`home_school`)
+      const step1 = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.92, 0.18, 32), sandstoneMat);
+      step1.position.y = 0.09; step1.receiveShadow = true; fg.add(step1);
+      const step2 = new THREE.Mesh(new THREE.CylinderGeometry(4.18, 4.38, 0.18, 32), sandstoneMat);
+      step2.position.y = 0.24; step2.receiveShadow = true; fg.add(step2);
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.84, 3.98, 0.52, 32), stone);
+      wall.position.y = 0.54; wall.castShadow = true; wall.receiveShadow = true; fg.add(wall);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(3.84, 0.22, 10, 32), sandstoneMat);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.81; fg.add(rim);
+      // Deep turquoise basin bed + clearly elevated shimmering water surface (above wall cap y=0.80!)
+      const poolBed = new THREE.Mesh(new THREE.CircleGeometry(3.66, 30), deepBasinMat);
+      poolBed.rotation.x = -Math.PI / 2; poolBed.position.y = 0.806; fg.add(poolBed);
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(3.70, 32), waterMat);
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.835; pool.receiveShadow = true; fg.add(pool);
+
+      // 8 Carved Rim Pilasters & Bronze Water Spout Nozzles + Floating Water Lilies
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.42), sandstoneMat);
+        pil.position.set(Math.cos(a) * 3.88, 0.58, Math.sin(a) * 3.88);
+        pil.rotation.y = -a;
+        fg.add(pil);
+        const spout = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), bronzeMat);
+        spout.position.set(Math.cos(a) * 3.64, 0.96, Math.sin(a) * 3.64);
+        fg.add(spout);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.35;
+        const r = 2.45 + (i % 2) * 0.45;
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(0.36, 10, 0.3, Math.PI * 2 - 0.6), bushLeafMat);
+        pad.rotation.x = -Math.PI / 2; pad.rotation.z = a;
+        pad.position.set(Math.cos(a) * r, 0.852, Math.sin(a) * r);
+        fg.add(pad);
+        if (i % 2 === 0) {
+          const lotus = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 6), LS.makeToonMat(0xffafcc));
+          lotus.position.set(Math.cos(a) * r, 0.95, Math.sin(a) * r);
+          fg.add(lotus);
+        }
+      }
+
+      // Fluted Center Pedestal + Scalloped Middle Bowl + Upper Crown Bowl + Golden Sunburst Finial
+      const stemBase = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 1.02, 0.55, 16), sandstoneMat);
+      stemBase.position.y = 1.05; fg.add(stemBase);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.66, 1.55, 16), stone);
+      stem.position.y = 1.75; stem.castShadow = true; fg.add(stem);
+      const midBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 0.72, 0.42, 24), stone);
+      midBowl.position.y = 2.02; midBowl.castShadow = true; fg.add(midBowl);
+      const midRim = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.11, 8, 24), sandstoneMat);
+      midRim.rotation.x = Math.PI / 2; midRim.position.y = 2.23; fg.add(midRim);
+      const midWater = new THREE.Mesh(new THREE.CircleGeometry(1.92, 22), waterMat);
+      midWater.rotation.x = -Math.PI / 2; midWater.position.y = 2.245; fg.add(midWater);
+
+      const upperStem = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.40, 0.92, 14), stone);
+      upperStem.position.y = 2.68; upperStem.castShadow = true; fg.add(upperStem);
+      const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.38, 0.32, 18), stone);
+      topBowl.position.y = 3.12; topBowl.castShadow = true; fg.add(topBowl);
+      const topWater = new THREE.Mesh(new THREE.CircleGeometry(1.02, 18), waterMat);
+      topWater.rotation.x = -Math.PI / 2; topWater.position.y = 3.29; fg.add(topWater);
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.56, 12), sandstoneMat);
+      spire.position.y = 3.52; fg.add(spire);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), bronzeMat);
+      finial.position.y = 3.88; fg.add(finial);
+      const finialRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.045, 8, 18), bronzeMat);
+      finialRing.position.y = 3.88; fg.add(finialRing);
+
+      worldGroup.add(fg);
+      addCircleCol(ts.x, ts.z, 4.45);
+
+      W.fountainWishSpot = { x: ts.x, z: ts.z + 5.25 };
+      W.zones.push({
+        id: 'town_square_fountain',
+        label: 'Make a Lucky Coin Wish in Town Square Fountain ⛲🪙✨',
+        pos: new THREE.Vector3(ts.x, 0, ts.z + 5.25),
+        radius: 3.1
+      });
+
+      // C. Upgraded Quiz Kiosk Booth on West edge of Town Square (Sign mounted cleanly below eaves!)
       const qk = D.quizKiosk;
       const kg = new THREE.Group();
       kg.position.set(qk.x, 0.08, qk.z);
       kg.rotation.y = qk.rotY;
-      const kBody = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.3, 1.9), sandstoneMat);
-      kBody.position.y = 1.15; kBody.castShadow = true; kg.add(kBody);
-      const kWin = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.95, 1.96), makeWarmWin(0xfff1bf, 1.2));
-      kWin.position.y = 1.45; kg.add(kWin);
-      const kAwning = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 1.1), LS.makeToonMat(0xe07a5f));
-      kAwning.position.set(0, 2.15, 0.95); kAwning.rotation.x = 0.28; kg.add(kAwning);
-      const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.15, 1.15, 4), roofTerraMat);
-      kRoof.position.y = 2.85; kRoof.rotation.y = Math.PI / 4; kRoof.castShadow = true; kg.add(kRoof);
+      const kPlinth = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.16, 2.5), concreteMat);
+      kPlinth.position.y = 0.08; kg.add(kPlinth);
+      const kBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.45, 2.05), creamStucco);
+      kBody.position.y = 1.35; kBody.castShadow = true; kg.add(kBody);
+      const kTrim = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.55, 2.15), sandstoneMat);
+      kTrim.position.y = 0.42; kg.add(kTrim);
+      const kWin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.02, 2.10), makeWarmWin(0xfff1bf, 1.25));
+      kWin.position.y = 1.52; kg.add(kWin);
+      // Service counter with stacked colorful trivia books & brass quiz bell
+      const kCounter = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.52), woodDeckMat);
+      kCounter.position.set(0, 1.02, 1.16); kCounter.castShadow = true; kg.add(kCounter);
+      [0x2a9d8f, 0xe76f51, 0xf4a261].forEach((bh, bi) => {
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.26), LS.makeToonMat(bh));
+        bk.position.set(-0.62, 1.11 + bi * 0.072, 1.15);
+        bk.rotation.y = (bi - 1) * 0.12;
+        kg.add(bk);
+      });
+      const kBell = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), bronzeMat);
+      kBell.position.set(0.65, 1.10, 1.16); kg.add(kBell);
+      // Striped coral & cream awning + pyramid roof raised cleanly above sign fascia
+      const kAwning = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.14, 1.05), LS.makeToonMat(0xe07a5f));
+      kAwning.position.set(0, 2.12, 1.32); kAwning.rotation.x = 0.24; kAwning.castShadow = true; kg.add(kAwning);
+      [-0.95, 0, 0.95].forEach(sx => {
+        const stp = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.15, 1.07), creamStucco);
+        stp.position.set(sx, 2.12, 1.32); stp.rotation.x = 0.24; kg.add(stp);
+      });
+      const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.18, 4), roofTerraMat);
+      kRoof.position.y = 3.22; kRoof.rotation.y = Math.PI / 4; kRoof.castShadow = true; kg.add(kRoof);
       const kSign = new THREE.Mesh(
-        new THREE.BoxGeometry(2.3, 0.56, 0.12),
-        makeSign('❓ QUIZ KIOSK', '#264653', '#ffd166', '#fffdf7', 320, 88, 'bold 28px sans-serif')
+        new THREE.BoxGeometry(2.48, 0.54, 0.14),
+        makeSign('❓ QUIZ KIOSK', '#264653', '#ffd166', '#fffdf7', 340, 88, 'bold 28px sans-serif')
       );
-      kSign.position.set(0, 2.55, 1.05); kg.add(kSign);
+      kSign.position.set(0, 2.46, 1.36); kg.add(kSign);
+      // Side Chalkboard Easel
+      const easel = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.96, 0.10), makeSign('⭐ TRIVIA!', '#1f4e3d', '#d4a359', '#fffbeb', 200, 240, 'bold 30px sans-serif'));
+      easel.position.set(1.68, 0.56, 0.85); easel.rotation.y = -0.35; easel.rotation.x = -0.12; kg.add(easel);
+
       worldGroup.add(kg);
-      addCircleCol(qk.x, qk.z, 1.55);
+      addCircleCol(qk.x, qk.z, 1.65);
 
       W.zones.push({
         id: 'home_school',
         label: 'Take Town Square Quiz at Kiosk (Ms. Nadia) ❓🏫',
-        pos: new THREE.Vector3(qk.x + 1.4, 0, qk.z + 1.6),
+        pos: new THREE.Vector3(qk.x + Math.sin(qk.rotY) * 2.35, 0, qk.z + Math.cos(qk.rotY) * 2.35),
         radius: 3.4
       });
 
       // Town Square Seating Benches facing the Fountain
-      [[ts.x - 8.2, ts.z + 5.2, 0.72], [ts.x + 7.2, ts.z + 6.4, -0.58], [ts.x - 5.2, ts.z - 8.4, 2.65]].forEach(b => {
+      [[ts.x - 8.2, ts.z + 5.2, 0.72], [ts.x + 7.4, ts.z + 6.2, -0.58], [ts.x - 5.4, ts.z - 8.2, 2.62]].forEach(b => {
         const bn = createBench();
         bn.position.set(b[0], 0.08, b[1]);
         bn.rotation.y = b[2];
@@ -430,55 +620,520 @@ window.LailaSalma = window.LailaSalma || {};
         addObbCol(b[0], b[1], b[2], 1.12, 0.36);
       });
 
-      // Elevated Monorail Station Platform + Canopy + Viaduct Track (Phase 1 static geometry!)
-      const st = EL.monorailStationPos;
-      const stG = new THREE.Group();
-      stG.position.set(st.x, 0, st.z);
-      stG.rotation.y = st.rotY;
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.45, 3.6), concreteMat);
-      plat.position.set(0, EL.monorailHeightY - 0.1, 2.2); plat.castShadow = true; stG.add(plat);
-      const stCanopy = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.24, 5.2), LS.makeStylizedPBRMat(0x2a9d8f, { roughness: 0.45 }));
-      stCanopy.position.set(0, EL.monorailHeightY + 2.8, 1.4); stCanopy.castShadow = true; stG.add(stCanopy);
-      [-4.6, 0, 4.6].forEach(cx => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, EL.monorailHeightY + 2.7, 10), concreteMat);
-        leg.position.set(cx, (EL.monorailHeightY + 2.7) * 0.5, 3.3); leg.castShadow = true; stG.add(leg);
-      });
-      const stSign = new THREE.Mesh(
-        new THREE.BoxGeometry(5.8, 0.82, 0.14),
-        makeSign('🚝 TOWN SQUARE MONORAIL', '#1d3557', '#72efdd', '#ffffff', 480, 88, 'bold 26px sans-serif')
-      );
-      stSign.position.set(0, EL.monorailHeightY + 2.15, 4.02); stG.add(stSign);
-      worldGroup.add(stG);
-      addCircleCol(st.x + 2.5, st.z + 2.0, 1.4);
-
-      // Sweeping Curved Elevated Monorail Beam (NE Curve -> Town Square Station -> N Curve -> Airport Corridor)
+      // D. Continuous Curved Elevated Monorail Guideway + Aligned Town Square Station & Glass Lift Pavilion
+      const monoY = EL.monorailHeightY;
       const monoCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-112, EL.monorailHeightY, -46),
-        new THREE.Vector3(-58,  EL.monorailHeightY, -55),
-        new THREE.Vector3(-10,  EL.monorailHeightY, -52),
-        new THREE.Vector3(9.2,  EL.monorailHeightY, -44.5),
-        new THREE.Vector3(36,   EL.monorailHeightY, -54),
-        new THREE.Vector3(74,   EL.monorailHeightY, -67),
-        new THREE.Vector3(114,  EL.monorailHeightY, -75)
+        new THREE.Vector3(-124, monoY, -45.0),
+        new THREE.Vector3(-68,  monoY, -54.0),
+        new THREE.Vector3(-22,  monoY, -56.5),
+        new THREE.Vector3(6.2,  monoY, -55.3),
+        new THREE.Vector3(36,   monoY, -56.5),
+        new THREE.Vector3(76,   monoY, -66.5),
+        new THREE.Vector3(124,  monoY, -75.5)
       ]);
       W.monorailCurve = monoCurve;
-      const mSegs = 44;
-      const mPts = monoCurve.getSpacedPoints(mSegs);
-      for (let i = 0; i < mSegs; i++) {
-        const p0 = mPts[i], p1 = mPts[i + 1];
-        const mid = p0.clone().add(p1).multiplyScalar(0.5);
-        const len = p0.distanceTo(p1) + 0.12;
-        const ang = Math.atan2(p1.x - p0.x, p1.z - p0.z);
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(EL.monorailBeamWidth, 0.85, len), concreteMat);
-        beam.position.copy(mid); beam.rotation.y = ang; beam.castShadow = true; worldGroup.add(beam);
-      }
-      // Monorail Viaduct Pillars
-      [0.08, 0.24, 0.40, 0.56, 0.72, 0.88].forEach(u => {
+
+      // Find exact curve parameter uStation closest to Town Square north-east crest (6.2, -55.3)
+      let uStation = 0.50, bestDist = 1e9;
+      for (let i = 0; i <= 200; i++) {
+        const u = i / 200;
         const p = monoCurve.getPointAt(u);
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, p.y - 0.3, 10), concreteMat);
-        pil.position.set(p.x, (p.y - 0.3) * 0.5, p.z); pil.castShadow = true; worldGroup.add(pil);
-        addCircleCol(p.x, p.z, 0.75);
+        const d = Math.hypot(p.x - 6.2, p.z + 55.3);
+        if (d < bestDist) { bestDist = d; uStation = u; }
+      }
+      W.monorailStationU = uStation;
+
+      // Build 1 single smooth extruded 3D Box-Beam BufferGeometry along monoCurve (zero jagged joints, 1 draw call!)
+      (function buildSmoothGuidewayBeam() {
+        const segs = 84;
+        const hw = 0.58, hh = 0.44;
+        // Cross-section perimeter (top-left -> top-right -> bottom-right -> bottom-left -> top-left)
+        const prof = [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]];
+        const norms = [[0, 1], [1, 0], [0, -1], [-1, 0]]; // face normals (up, out-right, down, out-left)
+        const pos = [];
+        const nrm = [];
+        const idx = [];
+        const frames = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const p = monoCurve.getPointAt(u);
+          const t = monoCurve.getTangentAt(u);
+          const len = Math.hypot(t.x, t.z) || 1;
+          // Perpendicular horizontal right vector
+          frames.push({ p, nx: -t.z / len, nz: t.x / len });
+        }
+        for (let f = 0; f < 4; f++) {
+          const a0 = prof[f], a1 = prof[(f + 1) % 4];
+          const fn = norms[f];
+          const baseV = pos.length / 3;
+          for (let i = 0; i <= segs; i++) {
+            const fr = frames[i];
+            pos.push(fr.p.x + fr.nx * a0[0], fr.p.y + a0[1], fr.p.z + fr.nz * a0[0]);
+            pos.push(fr.p.x + fr.nx * a1[0], fr.p.y + a1[1], fr.p.z + fr.nz * a1[0]);
+            nrm.push(fr.nx * fn[0], fn[1], fr.nz * fn[0]);
+            nrm.push(fr.nx * fn[0], fn[1], fr.nz * fn[0]);
+            if (i < segs) {
+              const v0 = baseV + i * 2;
+              idx.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2);
+            }
+          }
+        }
+        const bGeo = new THREE.BufferGeometry();
+        bGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        bGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+        bGeo.setIndex(idx);
+        const beamMesh = new THREE.Mesh(bGeo, concreteMat);
+        beamMesh.castShadow = true; beamMesh.receiveShadow = true;
+        worldGroup.add(beamMesh);
+
+        // Sleek Mint-Teal Power Rail Ribbon along south side of guideway
+        const rPos = [], rNrm = [], rIdx = [];
+        for (let i = 0; i <= segs; i++) {
+          const fr = frames[i];
+          rPos.push(fr.p.x + fr.nx * (hw + 0.03), fr.p.y + 0.14, fr.p.z + fr.nz * (hw + 0.03));
+          rPos.push(fr.p.x + fr.nx * (hw + 0.03), fr.p.y - 0.08, fr.p.z + fr.nz * (hw + 0.03));
+          rNrm.push(fr.nx, 0, fr.nz, fr.nx, 0, fr.nz);
+          if (i < segs) {
+            const v0 = i * 2;
+            rIdx.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2);
+          }
+        }
+        const rGeo = new THREE.BufferGeometry();
+        rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+        rGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rNrm, 3));
+        rGeo.setIndex(rIdx);
+        worldGroup.add(new THREE.Mesh(rGeo, LS.makeToonMat(0x2a9d8f)));
+      })();
+
+      // Viaduct T-Pillars (skipping Town Square Station span & avoiding Airport Parkway asphalt!)
+      [0.08, 0.19, 0.30, 0.42, 0.59, 0.71, 0.83, 0.93].forEach(u => {
+        const p = monoCurve.getPointAt(u);
+        const t = monoCurve.getTangentAt(u);
+        // Nudge away if near nw_airport_parkway
+        const onRoad = builtRoadCurves.some(rc => {
+          for (let k = 0; k <= 12; k++) {
+            const rp = rc.curve.getPointAt(k / 12);
+            if (Math.hypot(p.x - rp.x, p.z - rp.z) < rc.width * 0.5 + 1.6) return true;
+          }
+          return false;
+        });
+        if (onRoad) return;
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, p.y - 0.35, 10), concreteMat);
+        pil.position.set(p.x, (p.y - 0.35) * 0.5, p.z); pil.castShadow = true; worldGroup.add(pil);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.38, 1.1), concreteMat);
+        cap.position.set(p.x, p.y - 0.52, p.z);
+        cap.rotation.y = Math.atan2(t.x, t.z);
+        worldGroup.add(cap);
+        addCircleCol(p.x, p.z, 0.72);
       });
+
+      // Town Square Monorail Station — 100% tangent-aligned to monoCurve at uStation!
+      // Local +X = East along track, Local +Z = South toward Town Square Piazza!
+      const pSt = monoCurve.getPointAt(uStation);
+      const tanSt = monoCurve.getTangentAt(uStation);
+      const stRotY = Math.atan2(-tanSt.z, tanSt.x);
+      const stG = new THREE.Group();
+      stG.position.set(pSt.x, 0, pSt.z);
+      stG.rotation.y = stRotY;
+      const stToWorld = (lx, lz) => {
+        const c = Math.cos(stRotY), s = Math.sin(stRotY);
+        return { x: pSt.x + lx * c + lz * s, z: pSt.z - lx * s + lz * c };
+      };
+      W.monorailStationWorld = { x: pSt.x, z: pSt.z, rotY: stRotY };
+
+      const tealMetal = LS.makeStylizedPBRMat(0x2a9d8f, { roughness: 0.42, metalness: 0.25 });
+      const navyMetal = LS.makeStylizedPBRMat(0x1d3557, { roughness: 0.48, metalness: 0.3 });
+      const safetyYellow = LS.makeToonMat(0xfacc15);
+
+      // Ground-level Cobble & Sandstone Station Entrance Plaza connecting directly to Town Square rim
+      const stPlaza = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.10, 4.6), sandstoneMat);
+      stPlaza.position.set(0, 0.05, 3.85); stPlaza.receiveShadow = true; stG.add(stPlaza);
+
+      // Elevated Concourse Platform (flush with monorail car doors at zLocal = +1.12, y = monoY + 0.45)
+      const platY = monoY + 0.42;
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.36, 3.05), concreteMat);
+      plat.position.set(0, platY - 0.18, 2.72); plat.castShadow = true; plat.receiveShadow = true; stG.add(plat);
+      const platTile = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.05, 2.85), creamStucco);
+      platTile.position.set(0, platY + 0.02, 2.72); stG.add(platTile);
+      const tacStrip = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.06, 0.22), safetyYellow);
+      tacStrip.position.set(0, platY + 0.03, 1.38); stG.add(tacStrip);
+
+      // Platform Tempered-Glass Screen Doors (with 2 open boarding gateways at x = -3.55 and x = +3.55!)
+      [[-5.85, 2.3], [0, 4.3], [5.85, 2.3]].forEach(seg => {
+        const gls = new THREE.Mesh(new THREE.BoxGeometry(seg[1], 1.25, 0.10), glassMat);
+        gls.position.set(seg[0], platY + 0.65, 1.26); stG.add(gls);
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(seg[1] + 0.08, 0.10, 0.14), tealMetal);
+        topBar.position.set(seg[0], platY + 1.30, 1.26); stG.add(topBar);
+      });
+      // Back & End Platform Safety Railings
+      const backRail = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.05, 0.10), glassMat);
+      backRail.position.set(-2.2, platY + 0.55, 4.20); backRail.scale.x = 0.68; stG.add(backRail);
+      [-7.22, 7.22].forEach(ex => {
+        const endR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 3.0), glassMat);
+        endR.position.set(ex, platY + 0.55, 2.72); stG.add(endR);
+      });
+
+      // Vaulted Teal & Cream Station Canopy Roof + Support Arches + Warm Ceiling Light Strips
+      const canopyY = platY + 3.05;
+      const stCanopy = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.26, 5.6), tealMetal);
+      stCanopy.position.set(0, canopyY, 1.65); stCanopy.castShadow = true; stG.add(stCanopy);
+      const stCrown = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 14.8, 12), creamStucco);
+      stCrown.rotation.z = Math.PI / 2; stCrown.scale.set(0.36, 1, 1.4);
+      stCrown.position.set(0, canopyY + 0.12, 1.65); stG.add(stCrown);
+      [-5.6, 0, 5.6].forEach(cx => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, canopyY, 10), concreteMat);
+        col.position.set(cx, canopyY * 0.5, 4.05); col.castShadow = true; stG.add(col);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 5.4), navyMetal);
+        rib.position.set(cx, canopyY - 0.18, 1.65); stG.add(rib);
+      });
+      [-3.2, 3.2].forEach(lx => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.28), lanternGlow);
+        strip.position.set(lx, canopyY - 0.16, 2.35); stG.add(strip);
+      });
+      // Platform waiting bench
+      const pBench = createBench();
+      pBench.scale.set(0.85, 0.85, 0.85);
+      pBench.position.set(0, platY + 0.04, 3.35);
+      pBench.rotation.y = Math.PI;
+      stG.add(pBench);
+
+      // South-Facing Station Marquee & Live Digital Sky-Line Arrival Ticker
+      const stSign = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.92, 0.16),
+        makeSign('🚝 TOWN SQUARE MONORAIL', '#1d3557', '#72efdd', '#ffffff', 540, 92, 'bold 28px sans-serif')
+      );
+      stSign.position.set(0, canopyY + 0.10, 4.54); stG.add(stSign);
+      const ticker = new THREE.Mesh(
+        new THREE.BoxGeometry(5.1, 0.48, 0.14),
+        makeSign('✨ SKY-LINE TOUR • BOARD AT LIFT BELOW', '#0f172a', '#facc15', '#fde68a', 480, 64, 'bold 19px monospace')
+      );
+      ticker.position.set(0, canopyY - 0.56, 4.50); stG.add(ticker);
+
+      // Panoramic Glass Elevator Tower (West side of station plaza, xLocal = -3.35, zLocal = +3.55)
+      const liftH = platY + 1.48;
+      const liftShaft = new THREE.Mesh(new THREE.BoxGeometry(2.15, liftH, 1.95), glassMat);
+      liftShaft.position.set(-3.35, liftH * 0.5, 3.65); stG.add(liftShaft);
+      [[-4.38, 2.72], [-2.32, 2.72], [-4.38, 4.58], [-2.32, 4.58]].forEach(fp => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, liftH + 0.1, 0.16), tealMetal);
+        post.position.set(fp[0], liftH * 0.5, fp[1]); stG.add(post);
+      });
+      const liftCap = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.28, 2.25), navyMetal);
+      liftCap.position.set(-3.35, liftH + 0.1, 3.65); stG.add(liftCap);
+      const liftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.15, 0.12), makeWarmWin(0xffe8a3, 1.35));
+      liftDoor.position.set(-3.35, 1.15, 4.62); stG.add(liftDoor);
+      const liftSign = new THREE.Mesh(
+        new THREE.BoxGeometry(1.85, 0.42, 0.10),
+        makeSign('🛗 SKY-LIFT • BOARD', '#1d3557', '#72efdd', '#ffffff', 300, 68, 'bold 21px sans-serif')
+      );
+      liftSign.position.set(-3.35, 2.48, 4.66); stG.add(liftSign);
+
+      // Pastel Ticket Kiosk Machine beside Glass Lift
+      const tMach = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.45, 0.52), tealMetal);
+      tMach.position.set(-1.65, 0.78, 4.35); tMach.castShadow = true; stG.add(tMach);
+      const tScr = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.06), makeWarmWin(0x90e0ef, 1.3));
+      tScr.position.set(-1.65, 1.12, 4.62); stG.add(tScr);
+
+      // Covered Stepped Sandstone Staircase (East side of station plaza, ascending from ground to platform!)
+      const numSteps = 10;
+      for (let s = 0; s < numSteps; s++) {
+        const u = s / (numSteps - 1);
+        const sx = 4.65 - u * 3.65;
+        const sy = 0.32 + u * (platY - 0.45);
+        const stepM = new THREE.Mesh(new THREE.BoxGeometry(0.55, sy, 1.45), s % 2 === 0 ? sandstoneMat : creamStucco);
+        stepM.position.set(sx, sy * 0.5, 4.25);
+        stepM.castShadow = true; stepM.receiveShadow = true;
+        stG.add(stepM);
+      }
+      const stairRail = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.10, 0.08), tealMetal);
+      stairRail.position.set(2.82, platY * 0.56 + 0.85, 4.96);
+      stairRail.rotation.z = Math.atan2(platY - 0.5, 3.85);
+      stG.add(stairRail);
+
+      worldGroup.add(stG);
+      const stColW = stToWorld(-0.2, 3.85);
+      addObbCol(stColW.x, stColW.z, stRotY, 5.2, 1.35);
+
+      const boardW = stToWorld(-2.4, 5.55);
+      const exitW = stToWorld(-2.4, 6.05);
+      W.monorailExitPos = { x: exitW.x, z: exitW.z, rotY: stRotY };
+      W.zones.push({
+        id: 'monorail_station',
+        label: 'Board Town Square Monorail Sky-Ride 🚝✨',
+        pos: new THREE.Vector3(boardW.x, 0, boardW.z),
+        radius: 3.4
+      });
+
+      // E. Dynamic Town Square Group: 36 Instanced Fountain Water Jets, 3D Wish Coin & Ripples, and 2-Car Monorail Train!
+      const tsDyn = new THREE.Group();
+      tsDyn.userData.dynamic = true; tsDyn.userData.noBatch = true;
+      worldGroup.add(tsDyn);
+
+      // 1. 36 Arcing Fountain Droplets in 1 single InstancedMesh (18 crown jets + 18 outer rim spout jets)
+      const jetCount = 36;
+      const jetGeo = new THREE.SphereGeometry(0.085, 7, 5);
+      const jetMat = LS.makeEmissiveMat(0xe6fcff, 0x72efdd, 0.72);
+      const jetIM = new THREE.InstancedMesh(jetGeo, jetMat, jetCount);
+      jetIM.frustumCulled = false;
+      tsDyn.add(jetIM);
+
+      // 2. 3D Lucky Wish Coin & Expanding Splash Ripples in Lower Fountain Basin
+      const wishCoin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.035, 12),
+        LS.makeEmissiveMat(0xffe066, 0xf59e0b, 0.85)
+      );
+      wishCoin.visible = false;
+      tsDyn.add(wishCoin);
+
+      const fRingGeo = new THREE.RingGeometry(0.18, 0.26, 28);
+      fRingGeo.rotateX(-Math.PI / 2);
+      const fRipples = [];
+      for (let i = 0; i < 4; i++) {
+        const rm = new THREE.Mesh(fRingGeo, new THREE.MeshBasicMaterial({
+          color: 0xfff3b0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+        }));
+        rm.visible = false; rm.userData.age = 9; rm.userData.life = 1.6;
+        tsDyn.add(rm); fRipples.push(rm);
+      }
+      let fRipIdx = 0;
+      const spawnFountainRipple = (x, z, colHex, life) => {
+        const rm = fRipples[fRipIdx++ % fRipples.length];
+        rm.position.set(x, 0.94, z);
+        rm.material.color.setHex(colHex || 0xe0fbfc);
+        rm.userData.age = 0; rm.userData.life = life || 1.6;
+        rm.visible = true;
+      };
+
+      const wishFX = { active: false, t: 0, dur: 0.92, from: new THREE.Vector3(), to: new THREE.Vector3(), boostT: 0 };
+      W.triggerFountainCoinToss = function (fromPos) {
+        const ang = (Math.random() - 0.5) * 0.9 + Math.PI * 0.5;
+        wishFX.from.set(
+          fromPos ? fromPos.x : ts.x,
+          (fromPos ? fromPos.y : 0) + 1.18,
+          fromPos ? fromPos.z : (ts.z + 5.1)
+        );
+        wishFX.to.set(ts.x + Math.cos(ang) * 2.15, 0.92, ts.z + Math.sin(ang) * 2.15);
+        wishFX.t = 0;
+        wishFX.active = true;
+        wishFX.boostT = 4.6;
+        wishCoin.visible = true;
+      };
+
+      // 3. Sleek 2-Car Articulated Pastel-Teal & Cream Sky-Line Monorail Train
+      const carCream = LS.makeStylizedPBRMat(0xfffaf0, { roughness: 0.36 });
+      const carTeal = LS.makeStylizedPBRMat(0x2a9d8f, { roughness: 0.38, metalness: 0.18 });
+      const carMint = LS.makeToonMat(0x72efdd);
+      const carSlate = LS.makeStylizedPBRMat(0x334155, { roughness: 0.62 });
+      const carWinGlow = makeWarmWin(0xfff1c1, 1.18);
+      const headGlow = LS.makeEmissiveMat(0xffffff, 0xfff3b0, 1.0);
+
+      function buildMonorailCar(isFrontCar) {
+        const cg = new THREE.Group();
+        // Straddle lower bogie skirts hugging the concrete guideway beam (y = -0.35 .. +0.42 relative to beam center)
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.78, 6.05), carTeal);
+        skirt.position.y = 0.04; skirt.castShadow = true; cg.add(skirt);
+        // Main streamlined ivory passenger cabin (floor at +0.44, roof at +2.24)
+        const body = new THREE.Mesh(new THREE.BoxGeometry(2.14, 1.76, 6.15), carCream);
+        body.position.y = 1.32; body.castShadow = true; cg.add(body);
+        // Mint & Teal Livery Ribbon Band
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.24, 6.18), carTeal);
+        stripe.position.y = 0.88; cg.add(stripe);
+        const accent = new THREE.Mesh(new THREE.BoxGeometry(2.19, 0.09, 6.18), carMint);
+        accent.position.y = 1.03; cg.add(accent);
+        // Panoramic side windows + double sliding door frames
+        const winBand = new THREE.Mesh(new THREE.BoxGeometry(2.17, 0.76, 5.15), carWinGlow);
+        winBand.position.y = 1.52; cg.add(winBand);
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.19, 1.42, 1.24), carTeal);
+        doorFrame.position.y = 1.24; cg.add(doorFrame);
+        const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(2.21, 0.82, 0.96), carWinGlow);
+        doorGlass.position.y = 1.48; cg.add(doorGlass);
+        // Rounded roof fairing & AC pod
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.18, 5.75), carTeal);
+        roof.position.y = 2.28; cg.add(roof);
+        const acPod = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 1.65), carCream);
+        acPod.position.set(0, 2.42, 0); cg.add(acPod);
+
+        // Aerodynamic outer nose cone (front car has nose at +Z, rear car has nose at -Z)
+        const nzDir = isFrontCar ? 1 : -1;
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(1.06, 14, 10), carCream);
+        nose.scale.set(0.98, 0.82, 1.18);
+        nose.position.set(0, 1.28, nzDir * 3.02);
+        nose.castShadow = true;
+        cg.add(nose);
+        const windshield = new THREE.Mesh(new THREE.SphereGeometry(0.98, 12, 8), carWinGlow);
+        windshield.scale.set(0.92, 0.48, 0.82);
+        windshield.position.set(0, 1.54, nzDir * 3.35);
+        cg.add(windshield);
+        const noseSkirt = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.62, 0.95), carTeal);
+        noseSkirt.position.set(0, 0.08, nzDir * 3.22);
+        cg.add(noseSkirt);
+        [-0.58, 0.58].forEach(hx => {
+          const hl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), headGlow);
+          hl.position.set(hx, 0.96, nzDir * 4.08);
+          cg.add(hl);
+        });
+        return cg;
+      }
+
+      const monoCar1 = buildMonorailCar(true);
+      const monoCar2 = buildMonorailCar(false);
+      if (LS.bakeStaticGroupByMaterial) {
+        LS.bakeStaticGroupByMaterial(monoCar1);
+        LS.bakeStaticGroupByMaterial(monoCar2);
+      }
+      const monoBellows = new THREE.Mesh(new THREE.BoxGeometry(1.68, 1.56, 1.15), carSlate);
+      tsDyn.add(monoCar1);
+      tsDyn.add(monoCar2);
+      tsDyn.add(monoBellows);
+
+      tsDyn.traverse(o => { o.userData.dynamic = true; o.userData.noBatch = true; });
+      W.townSquareDynGroup = tsDyn;
+
+      const curveLen = monoCurve.getLength() || 248;
+      const carHalfOffsetU = 3.62 / curveLen;
+      W.monorailTrainState = {
+        x: pSt.x, y: monoY, z: pSt.z, yaw: 0, u: uStation, dir: 1,
+        car1Pos: new THREE.Vector3(pSt.x, monoY, pSt.z), car1Yaw: 0, atStation: true
+      };
+
+      function positionMonorailAtU(uCenter, moveDir) {
+        const uC = Math.max(0.035, Math.min(0.965, uCenter));
+        const u1 = Math.max(0.01, Math.min(0.99, uC + carHalfOffsetU));
+        const u2 = Math.max(0.01, Math.min(0.99, uC - carHalfOffsetU));
+        const pC = monoCurve.getPointAt(uC), tC = monoCurve.getTangentAt(uC);
+        const p1 = monoCurve.getPointAt(u1), t1 = monoCurve.getTangentAt(u1);
+        const p2 = monoCurve.getPointAt(u2), t2 = monoCurve.getTangentAt(u2);
+
+        const yawC = Math.atan2(tC.x, tC.z);
+        const yaw1 = Math.atan2(t1.x, t1.z);
+        const yaw2 = Math.atan2(t2.x, t2.z);
+
+        monoCar1.position.copy(p1); monoCar1.rotation.y = yaw1;
+        monoCar2.position.copy(p2); monoCar2.rotation.y = yaw2;
+        monoBellows.position.set(pC.x, pC.y + 1.28, pC.z); monoBellows.rotation.y = yawC;
+
+        const leadP = moveDir >= 0 ? p1 : p2;
+        const leadYaw = moveDir >= 0 ? yaw1 : (yaw2 + Math.PI);
+        const st = W.monorailTrainState;
+        st.x = pC.x; st.y = pC.y; st.z = pC.z; st.yaw = yawC; st.u = uC; st.dir = moveDir;
+        st.car1Pos.copy(leadP); st.car1Yaw = leadYaw;
+        st.atStation = Math.abs(uC - uStation) < 0.012;
+      }
+
+      // Smooth ambient shuttle schedule: West Overlook (0.08) <-> Town Square Station (3.6s stop!) <-> East Overlook (0.92)
+      function computeAmbientMonorail(elapsed) {
+        const cycle = 36.0;
+        const ph = ((elapsed % cycle) + cycle) % cycle;
+        const s = uStation;
+        const ease = k => 0.5 - 0.5 * Math.cos(Math.max(0, Math.min(1, k)) * Math.PI);
+        if (ph < 3.6) return { u: s, dir: 1 }; // Paused at Town Square Station (Eastbound)
+        if (ph < 11.2) return { u: s + (0.91 - s) * ease((ph - 3.6) / 7.6), dir: 1 };
+        if (ph < 18.0) return { u: 0.91 - (0.91 - s) * ease((ph - 11.2) / 6.8), dir: -1 };
+        if (ph < 21.6) return { u: s, dir: -1 }; // Paused at Town Square Station (Westbound)
+        if (ph < 29.2) return { u: s - (s - 0.09) * ease((ph - 21.6) / 7.6), dir: -1 };
+        return { u: 0.09 + (s - 0.09) * ease((ph - 29.2) / 6.8), dir: 1 };
+      }
+
+      W.setMonorailRideProgress = function (rideT) {
+        // Seamless panoramic loop starting & ending right at Town Square Station:
+        // 0.00..0.32: Station -> Cosmo City & East Gardens Overlook (u = 0.78)
+        // 0.32..0.74: East Overlook -> Town Square Fountain -> NGSC & Airport Overlook (u = 0.22)
+        // 0.74..1.00: West Overlook -> glide smoothly back into Town Square Station (u = uStation)
+        const s = uStation;
+        const ease = k => 0.5 - 0.5 * Math.cos(Math.max(0, Math.min(1, k)) * Math.PI);
+        let u = s, dir = 1;
+        if (rideT < 0.32) {
+          u = s + (0.78 - s) * ease(rideT / 0.32);
+          dir = 1;
+        } else if (rideT < 0.74) {
+          u = 0.78 - (0.78 - 0.22) * ease((rideT - 0.32) / 0.42);
+          dir = -1;
+        } else {
+          u = 0.22 + (s - 0.22) * ease((rideT - 0.74) / 0.26);
+          dir = 1;
+        }
+        positionMonorailAtU(u, dir);
+        return W.monorailTrainState;
+      };
+
+      positionMonorailAtU(uStation, 1);
+
+      W.townSquareAnimate = function (dt, elapsed) {
+        if (wishFX.boostT > 0) wishFX.boostT = Math.max(0, wishFX.boostT - dt);
+        const boost = wishFX.boostT > 0 ? (1.0 + 0.42 * Math.min(1, wishFX.boostT * 1.2)) : 1.0;
+
+        // 1. Update 36 Instanced Fountain Water Droplets
+        for (let i = 0; i < jetCount; i++) {
+          if (i < 18) {
+            // Upper crown jets arcing outward from top spire into middle & lower bowls
+            const a = (i / 18) * Math.PI * 2 + elapsed * 0.22;
+            const t = ((elapsed * 1.35 + (i / 18) * 1.7) % 1.0);
+            const r = 0.14 + t * 1.75 * (i % 2 === 0 ? 1.0 : 1.65);
+            const peak = (0.78 + (i % 3) * 0.14) * boost;
+            const y = 0.08 + (1 - t) * 3.35 + t * (i % 2 === 0 ? 2.25 : 0.92) + Math.sin(t * Math.PI) * peak;
+            const sc = (0.75 + Math.sin(t * Math.PI) * 0.55) * (boost > 1 ? 1.18 : 1.0);
+            dummy.position.set(ts.x + Math.cos(a) * r, y, ts.z + Math.sin(a) * r);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(sc, sc * 1.25, sc);
+            dummy.updateMatrix();
+            jetIM.setMatrixAt(i, dummy.matrix);
+          } else {
+            // Outer rim bronze spout jets arcing inward into the lower/middle pool
+            const k = i - 18;
+            const spoutIdx = k % 8;
+            const a = (spoutIdx / 8) * Math.PI * 2;
+            const t = ((elapsed * 1.55 + Math.floor(k / 8) * 0.48 + spoutIdx * 0.13) % 1.0);
+            const r = 3.62 - t * 1.65;
+            const y = 0.08 + 0.96 + Math.sin(t * Math.PI) * (1.05 * boost) - t * 0.12;
+            const sc = 0.72 + Math.sin(t * Math.PI) * 0.45;
+            dummy.position.set(ts.x + Math.cos(a) * r, y, ts.z + Math.sin(a) * r);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            jetIM.setMatrixAt(i, dummy.matrix);
+          }
+        }
+        jetIM.instanceMatrix.needsUpdate = true;
+
+        // 2. Coin-wish parabolic toss & fountain water ripples
+        if (wishFX.active) {
+          wishFX.t += dt;
+          const e = Math.min(1, wishFX.t / wishFX.dur);
+          wishCoin.position.set(
+            wishFX.from.x + (wishFX.to.x - wishFX.from.x) * e,
+            wishFX.from.y + (wishFX.to.y - wishFX.from.y) * e + Math.sin(e * Math.PI) * 1.85,
+            wishFX.from.z + (wishFX.to.z - wishFX.from.z) * e
+          );
+          wishCoin.rotation.x = wishFX.t * 14.0;
+          wishCoin.rotation.z = wishFX.t * 7.5;
+          if (e >= 1) {
+            wishFX.active = false;
+            wishCoin.visible = false;
+            spawnFountainRipple(wishFX.to.x, wishFX.to.z, 0xffe066, 1.5);
+            spawnFountainRipple(ts.x, ts.z, 0x90e0ef, 1.9);
+          }
+        }
+        W._tsRippleT = (W._tsRippleT || 0) - dt;
+        if (W._tsRippleT <= 0) {
+          W._tsRippleT = wishFX.boostT > 0 ? 0.35 : 1.15;
+          const ra = Math.random() * Math.PI * 2, rr = 1.4 + Math.random() * 1.9;
+          spawnFountainRipple(ts.x + Math.cos(ra) * rr, ts.z + Math.sin(ra) * rr, wishFX.boostT > 0 ? 0xffe066 : 0xcaf0f8, 1.6);
+        }
+        fRipples.forEach(rm => {
+          if (!rm.visible) return;
+          rm.userData.age += dt;
+          const k = rm.userData.age / rm.userData.life;
+          if (k >= 1) { rm.visible = false; return; }
+          const s = 0.45 + k * 2.4;
+          rm.scale.set(s, 1, s);
+          rm.material.opacity = 0.58 * (1 - k) * (1 - k);
+        });
+
+        // 3. Ambient Monorail Shuttle (when player isn't actively driving a Sky-Ride)
+        if (!LS.runtime || !LS.runtime.monorailRide) {
+          const amb = computeAmbientMonorail(elapsed);
+          positionMonorailAtU(amb.u, amb.dir);
+        }
+      };
     })();
 
     // -----------------------------------------------------------------------
@@ -1854,7 +2509,8 @@ window.LailaSalma = window.LailaSalma || {};
         const ex = extraClear || 0;
         const rr = Math.hypot(x - rg.x, z - rg.z);
         if (rr < rg.outerRadius + 2.0 + ex) return false;
-        if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.6 + ex) return false;
+        if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 1.8 + ex) return false;
+        if (W.monorailStationWorld && Math.hypot(x - W.monorailStationWorld.x, z - (W.monorailStationWorld.z + 3.2)) < 8.5 + ex) return false;
         if (Math.hypot(x - lg.x, z - lg.z) < 13.8 + ex) return false;
         if (z > RIV.shoreZAt(x) - 6.6) return false;
         if (z < -62 && x < -25) return false; // keep airport apron/runway clear

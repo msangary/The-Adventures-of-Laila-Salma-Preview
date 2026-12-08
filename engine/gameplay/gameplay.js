@@ -1432,6 +1432,121 @@ window.LailaSalma = window.LailaSalma || {};
     if (modal) modal.classList.remove('hidden');
   };
 
+
+  // ===== Phase 2 · Area 2: Town Square Fountain Coin Wish & Elevated Sky-Line Monorail Tour =====
+  let lastFountainWishAt = 0;
+  let fountainWishIdx = 0;
+  const FOUNTAIN_WISHES = [
+    "I wish for sunny bike rides and yummy gelato with my sister every weekend!! 🪙⛲✨",
+    "I wish for cozy family adventures with Mom, Dad, Nano, Gedo & Mochi!! 💛⛲",
+    "I wish to catch the shiniest Golden Carp at the Lagoon Pier!! 🐠🪙✨",
+    "I wish for magical storybooks and fun trips all around the world!! ✈️📚✨"
+  ];
+
+  LS.tossFountainWishCoin = function () {
+    if (LS.runtime.modalOpen || LS.runtime.traveling || LS.runtime.monorailRide || LS.runtime.eating) return;
+    const W = LS.activeWorld;
+    if (!W || !W.triggerFountainCoinToss) return;
+    const now = Date.now();
+    if (now - lastFountainWishAt < 1800) return;
+    lastFountainWishAt = now;
+
+    const leaderObj = (LS.state && LS.state.activeLeader === 'salma' && LS.chars.salma) ? LS.chars.salma : LS.chars.laila;
+    const otherObj = (leaderObj === LS.chars.salma) ? LS.chars.laila : LS.chars.salma;
+    const ts = (LS.OPEN_HUB_CONFIG && LS.OPEN_HUB_CONFIG.roads && LS.OPEN_HUB_CONFIG.roads.townSquareCenter)
+      ? LS.OPEN_HUB_CONFIG.roads.townSquareCenter : { x: -1.0, z: -41.5 };
+    if (leaderObj && leaderObj.root) {
+      leaderObj.root.rotation.y = Math.atan2(ts.x - leaderObj.root.position.x, ts.z - leaderObj.root.position.z);
+    }
+    if (otherObj && otherObj.root) {
+      otherObj.root.rotation.y = Math.atan2(ts.x - otherObj.root.position.x, ts.z - otherObj.root.position.z);
+    }
+
+    LS.runtime.poseTimer = 2.1;
+    W.triggerFountainCoinToss(leaderObj && leaderObj.root ? leaderObj.root.position : null);
+    LS.runtime.sparkleUntil = Math.max(LS.runtime.sparkleUntil || 0, now + 45000);
+
+    const firstTime = !(LS.state.stamps && LS.state.stamps.includes('home_fountain_wish'));
+    if (firstTime) {
+      LS.addCoins(20);
+      LS.addXP(20);
+      LS.unlockStamp('home_fountain_wish');
+      if (LS.completeCozyMission) { try { LS.completeCozyMission('play'); } catch (e) {} }
+    } else {
+      LS.addXP(6);
+    }
+    LS.playSFX('coin');
+    setTimeout(() => { if (LS.playSFX) LS.playSFX('splash'); }, 750);
+    const wishLine = FOUNTAIN_WISHES[fountainWishIdx++ % FOUNTAIN_WISHES.length];
+    if (LS.setSalmaBubbleText) LS.setSalmaBubbleText(wishLine, 4600);
+    LS.showToast(firstTime
+      ? '🪙⛲ Plink! Lucky Fountain Wish made! (+20c, +20 XP & Sparkle Aura!)'
+      : '🪙⛲ Splash! Another lucky Town Square wish! (+6 XP & Sparkle Aura!)');
+    if (LS.updateHUD) LS.updateHUD();
+  };
+
+  LS.startMonorailRide = function () {
+    if (LS.runtime.monorailRide || LS.runtime.balloonRide || LS.runtime.safariRide || LS.runtime.modalOpen || LS.runtime.traveling || LS.runtime.eating) return;
+    const W = LS.activeWorld;
+    if (!W || !W.setMonorailRideProgress) return;
+    if (LS.runtime.hometownBikeOn) {
+      LS.runtime.hometownBikeOn = false;
+      const bBtn = document.getElementById('btn-bike');
+      if (bBtn) bBtn.classList.remove('active');
+      if (W.homeBikes) {
+        if (W.homeBikes.laila) W.homeBikes.laila.visible = false;
+        if (W.homeBikes.salma) W.homeBikes.salma.visible = false;
+      }
+    }
+    LS.runtime.nearZone = null;
+    LS.runtime.monorailRide = { t: 0, duration: 16.0, stage: 0 };
+    W.setMonorailRideProgress(0);
+    const statusEl = document.getElementById('monorail-status');
+    if (statusEl) statusEl.textContent = '🚝 Sky-Line Monorail • Gliding East toward Cosmo City & Gardens!';
+    const ban = document.getElementById('monorail-banner');
+    if (ban) ban.classList.remove('hidden');
+    const prompt = document.getElementById('interact-prompt');
+    const mobBtn = document.getElementById('btn-interact-mobile');
+    if (prompt) prompt.classList.add('hidden');
+    if (mobBtn) mobBtn.classList.add('hidden');
+    LS.playSFX('train');
+    if (LS.setSalmaBubbleText) {
+      LS.setSalmaBubbleText('All aboard!! Look at Cosmo City Arcade and our whole Home Town from the sky!! 🚝✨', 4800);
+    }
+    LS.showToast('🚝 All aboard the Town Square Sky-Line Monorail!');
+  };
+
+  LS.finishMonorailRide = function (skipped) {
+    if (!LS.runtime.monorailRide) return;
+    LS.runtime.monorailRide = null;
+    const ban = document.getElementById('monorail-banner');
+    if (ban) ban.classList.add('hidden');
+    const W = LS.activeWorld;
+    if (W && W.setMonorailRideProgress) W.setMonorailRideProgress(1.0);
+    const ex = (W && W.monorailExitPos) ? W.monorailExitPos : { x: 4.0, z: -49.2, rotY: 0 };
+    if (LS.chars.laila && LS.chars.laila.root) {
+      LS.chars.laila.root.position.set(ex.x, 0, ex.z);
+      LS.chars.laila.root.rotation.y = 0;
+      LS.chars.laila.rightArm.rotation.z = 0;
+      LS.chars.laila.rightArm.rotation.x = 0;
+    }
+    if (LS.chars.salma && LS.chars.salma.root) {
+      LS.chars.salma.root.position.set(ex.x + 1.15, 0, ex.z + 0.25);
+      LS.chars.salma.root.rotation.y = -0.12;
+      LS.chars.salma.rightArm.rotation.z = 0;
+      LS.chars.salma.rightArm.rotation.x = 0;
+    }
+    LS.addCoins(25);
+    LS.addXP(22);
+    LS.unlockStamp('home_monorail');
+    if (LS.completeCozyMission) { try { LS.completeCozyMission('play'); } catch (e) {} }
+    LS.playSFX('correct');
+    LS.showToast(skipped
+      ? '🚝 Arrived back at Town Square Station! (+25c & +22 XP!)'
+      : '🚝✨ Wonderful Sky-Line Monorail Panorama Tour! (+25c & +22 XP!)');
+    if (LS.updateHUD) LS.updateHUD();
+  };
+
   LS.startBalloonRide = function () {
     if (LS.runtime.balloonRide || LS.runtime.safariRide || LS.runtime.modalOpen || LS.runtime.traveling) return;
     if (!LS.activeWorld || !LS.activeWorld.hotAirBalloon) return;
@@ -2015,6 +2130,8 @@ window.LailaSalma = window.LailaSalma || {};
     }
     const btnSkipBalloon = document.getElementById('btn-skip-balloon');
     if (btnSkipBalloon) btnSkipBalloon.addEventListener('click', () => LS.finishBalloonRide(true));
+    const btnSkipMonorail = document.getElementById('btn-skip-monorail');
+    if (btnSkipMonorail) btnSkipMonorail.addEventListener('click', () => { if (LS.finishMonorailRide) LS.finishMonorailRide(true); });
 
     // Safari Glamping Tent Decorator Tabs
     const stRug = document.getElementById('sttab-rug');

@@ -149,7 +149,7 @@ window.LailaSalma = window.LailaSalma || {};
       overpassWidth: 8.4,
       monorailHeightY: 6.1,
       monorailBeamWidth: 1.35,
-      monorailStationPos: { x: 9.2, z: -44.5, rotY: -0.62 }
+      monorailStationPos: { x: 6.2, z: -55.3, rotY: 0.0 }
     },
 
     // 7. Radial & Organic District Anchor Coordinates + Angled Rotations

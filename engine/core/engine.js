@@ -543,7 +543,9 @@ window.LailaSalma = window.LailaSalma || {};
         ...(LS.activeWorld.fountainDrops || []),
         ...(LS.activeWorld.butterflies || []),
         ...(LS.activeWorld.skyBirds || []),
-        ...(LS.activeWorld.homeBikeList || [])
+        ...(LS.activeWorld.homeBikeList || []),
+        LS.activeWorld.lagoonDynGroup,
+        LS.activeWorld.townSquareDynGroup
       ].filter(Boolean);
       const dynSet = new Set(dynExcl);
       for (let i = 0; i < worldGroup.children.length; i++) {
@@ -554,7 +556,7 @@ window.LailaSalma = window.LailaSalma || {};
           if (dynSet.has(o) || npcSet.has(o) || o.userData?.dynamic || o.userData?.noBatch) hasDyn = true;
           if (o.isMesh && !o.isInstancedMesh) mCount++;
         });
-        if (!hasDyn && mCount >= 3 && mCount <= 28) {
+        if (!hasDyn && mCount >= 3 && mCount <= 85) {
           LS.bakeStaticGroupByMaterial(ch, dynExcl);
         }
       }
@@ -642,6 +644,9 @@ window.LailaSalma = window.LailaSalma || {};
     if (typeof updateBikeOptionAvailability === 'function') updateBikeOptionAvailability(worldId);
     const bikeBan = document.getElementById('bike-banner');
     if (bikeBan) bikeBan.classList.add('hidden');
+    LS.runtime.monorailRide = null;
+    const monoBan = document.getElementById('monorail-banner');
+    if (monoBan) monoBan.classList.add('hidden');
     const balBan = document.getElementById('balloon-banner');
     if (balBan) balBan.classList.add('hidden');
     const chBan = document.getElementById('cheetah-banner');
@@ -1312,7 +1317,7 @@ window.LailaSalma = window.LailaSalma || {};
       updateBikeOptionAvailability();
       return;
     }
-    if (LS.runtime.modalOpen || LS.runtime.eating || LS.runtime.traveling || LS.runtime.ngscActivity || LS.runtime.parkActivity) return;
+    if (LS.runtime.modalOpen || LS.runtime.eating || LS.runtime.traveling || LS.runtime.ngscActivity || LS.runtime.parkActivity || LS.runtime.monorailRide) return;
     LS.runtime.hometownBikeOn = !LS.runtime.hometownBikeOn;
     updateBikeOptionAvailability('home_neighborhood');
 
@@ -1652,6 +1657,10 @@ window.LailaSalma = window.LailaSalma || {};
   function triggerInteract() {
     if (LS.runtime.titleScreenActive || LS.runtime.modalOpen || LS.runtime.eating || LS.runtime.traveling || LS.runtime.ngscActivity || LS.runtime.wave1Anim) return;
     if (LS.unlockAudio) LS.unlockAudio();
+    if (LS.runtime.monorailRide) {
+      if (LS.finishMonorailRide) LS.finishMonorailRide(true);
+      return;
+    }
     if (LS.runtime.bikeRide) {
       LS.dismountYellowBike();
       return;
@@ -1668,6 +1677,8 @@ window.LailaSalma = window.LailaSalma || {};
     else if (zid === 'enter_home_apartment') LS.enterInterior('home_apartment');
     else if (zid === 'enter_gedo_mahmoud') LS.enterInterior('dest_gedo_mahmoud');
     else if (zid === 'lagoon_fishing') { if (LS.openFishingModal) LS.openFishingModal(); }
+    else if (zid === 'monorail_station') { if (LS.startMonorailRide) LS.startMonorailRide(); }
+    else if (zid === 'town_square_fountain') { if (LS.tossFountainWishCoin) LS.tossFountainWishCoin(); }
     else if (zid === 'enter_grandparents') LS.enterInterior('dest_grandparents');
     else if (zid === 'enter_eatery') LS.enterInterior('dest_eatery');
     else if (zid === 'enter_yiwan') LS.enterInterior('dest_yiwan');
@@ -2459,6 +2470,47 @@ window.LailaSalma = window.LailaSalma || {};
         LS.unlockStamp('safari_jeep');
         LS.playSFX('correct');
         LS.showToast('🚙🎉 Amazing Safari Jeep Tour! +25c & +20 XP!');
+      }
+      return;
+    }
+
+    // Elevated Town Square Sky-Line Monorail Panoramic Tour!
+    if (LS.runtime.monorailRide && LS.activeWorld && LS.activeWorld.setMonorailRideProgress) {
+      const mr = LS.runtime.monorailRide;
+      mr.t += dt / mr.duration;
+      const u = Math.min(1, mr.t);
+      const st = LS.activeWorld.setMonorailRideProgress(u);
+      const cp = st.car1Pos;
+      const cy = st.car1Yaw;
+      const fx = Math.sin(cy), fz = Math.cos(cy);
+      const rx = -fz, rz = fx;
+      // Stand Laila & Salma inside the lead panoramic observation cab looking South over Home Town!
+      laila.root.position.set(cp.x + fx * 1.9 - rx * 0.34, st.y + 0.55, cp.z + fz * 1.9 - rz * 0.34);
+      laila.root.rotation.y = 0;
+      laila.leftLeg.rotation.x = 0; laila.rightLeg.rotation.x = 0;
+      if (LS.applyArticulatedPose) LS.applyArticulatedPose(laila, 0, 'wave', elapsed);
+      if (salma) {
+        salma.root.position.set(cp.x + fx * 1.9 + rx * 0.34, st.y + 0.55, cp.z + fz * 1.9 + rz * 0.34);
+        salma.root.rotation.y = 0;
+        salma.leftLeg.rotation.x = 0; salma.rightLeg.rotation.x = 0;
+        if (LS.applyArticulatedPose) LS.applyArticulatedPose(salma, 0, 'wave', elapsed + 0.35);
+      }
+
+      const statusEl = document.getElementById('monorail-status');
+      if (u >= 0.34 && mr.stage < 1) {
+        mr.stage = 1;
+        if (statusEl) statusEl.textContent = '🚝 Sky-Line Monorail • Passing Town Square Fountain & Home Roundabout!';
+        if (LS.setSalmaBubbleText) LS.setSalmaBubbleText('Whoa Laila!! Look down at the sparkling Town Square Fountain & our Home Roundabout!! ⛲🏡✨', 4400);
+      } else if (u >= 0.62 && mr.stage < 2) {
+        mr.stage = 2;
+        if (statusEl) statusEl.textContent = '🚝 Sky-Line Monorail • Overlooking NGSC Pool, Sunny Oaks School & Airport!';
+        if (LS.setSalmaBubbleText) LS.setSalmaBubbleText('Look!! There is NGSC Swimming Pool, Sunny Oaks School, and the big Airport jets!! 🏊‍♀️✈️', 4400);
+      }
+      const zoneEl = document.getElementById('compass-zone');
+      if (zoneEl) zoneEl.textContent = 'Sky-Line Elevated Monorail Tour 🚝✨';
+
+      if (mr.t >= 1.0 && LS.finishMonorailRide) {
+        LS.finishMonorailRide(false);
       }
       return;
     }
@@ -3364,6 +3416,25 @@ window.LailaSalma = window.LailaSalma || {};
       _chaseLook.set(jp.x + Math.sin(jy) * 2.5, jp.y + 1.5, jp.z + Math.cos(jy) * 2.5);
       camera.position.lerp(_chasePos, Math.min(1, dt * 5.0));
       camTarget.lerp(_chaseLook, Math.min(1, dt * 7.0));
+      camera.lookAt(camTarget);
+      camSnapNext = false;
+      return;
+    }
+
+    // Elevated Sky-Line Monorail Panoramic Cityscape Camera (train in foreground + sunlit city panorama behind)!
+    if (LS.runtime.monorailRide && LS.activeWorld && LS.activeWorld.monorailTrainState) {
+      const mr = LS.runtime.monorailRide;
+      const st = LS.activeWorld.monorailTrainState;
+      _chasePos.set(st.x - st.dir * 8.4, st.y + 3.5, st.z - 6.4);
+      _chaseLook.set(st.x + st.dir * 1.8, st.y - 0.35, st.z + 10.5);
+      if (!mr._camSnapped) {
+        mr._camSnapped = true;
+        camera.position.copy(_chasePos);
+        camTarget.copy(_chaseLook);
+      } else {
+        camera.position.lerp(_chasePos, Math.min(1, dt * 5.5));
+        camTarget.lerp(_chaseLook, Math.min(1, dt * 7.0));
+      }
       camera.lookAt(camTarget);
       camSnapNext = false;
       return;
