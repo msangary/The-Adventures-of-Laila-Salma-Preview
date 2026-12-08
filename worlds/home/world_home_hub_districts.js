@@ -179,10 +179,20 @@ window.LailaSalma = window.LailaSalma || {};
       wallTop.receiveShadow = true;
       worldGroup.add(wallTop);
 
-      const railTopGeo = buildSplineRibbonGeo(seawallCurve, 0.12, 56, 0.88, 4.0);
-      const railTop = new THREE.Mesh(railTopGeo, woodDeckMat);
-      railTop.castShadow = true;
-      worldGroup.add(railTop);
+      // Segmented Wooden Seawall Top Rail (opens cleanly across Marina Finger Docks & Brass Telescope Belvedere!)
+      [[-94, -75.2], [-37.0, -0.9], [5.9, 94]].forEach(seg => {
+        const segPts = [];
+        const steps = Math.max(6, Math.round((seg[1] - seg[0]) / 4));
+        for (let si = 0; si <= steps; si++) {
+          const sx = seg[0] + ((seg[1] - seg[0]) * si) / steps;
+          segPts.push(new THREE.Vector3(sx, 0, RIV.shoreZAt(sx) - 0.45));
+        }
+        const segCurve = new THREE.CatmullRomCurve3(segPts);
+        const railGeo = buildSplineRibbonGeo(segCurve, 0.12, steps * 2, 0.88, 4.0);
+        const railMesh = new THREE.Mesh(railGeo, woodDeckMat);
+        railMesh.castShadow = true;
+        worldGroup.add(railMesh);
+      });
 
       // Low Stone Seawall Skirt dropping down into river (-0.35..0.31) + Instanced Fence Posts along curve
       const swSegs = 48;
@@ -201,6 +211,8 @@ window.LailaSalma = window.LailaSalma || {};
 
       const postPts = [];
       for (let rx = -88; rx <= 88; rx += 4.2) {
+        if (rx >= -75.4 && rx <= -36.8) continue; // open for Marina Boardwalk & Finger Docks
+        if (rx >= -1.0 && rx <= 6.0) continue;   // open for Brass Telescope Belvedere
         postPts.push([rx, RIV.shoreZAt(rx) - 0.45, -Math.atan(RIV.shoreSlopeAt ? RIV.shoreSlopeAt(rx) : 0.04)]);
       }
       const pGeo = new THREE.BoxGeometry(0.14, 0.92, 0.14);
@@ -217,10 +229,43 @@ window.LailaSalma = window.LailaSalma || {};
       pIM.castShadow = true;
       worldGroup.add(pIM);
 
-      // Curved Riverfront Boundary Colliders aligned to shore tangent
-      for (let rx = -92; rx <= 92; rx += 8) {
+      // Instanced Nautical Cast-Iron Mooring Bollards + Shaded Corniche Waterfront Benches
+      const bolPts = [];
+      for (let bx = -84; bx <= 84; bx += 12) {
+        if (bx >= -1.5 && bx <= 6.5) continue;
+        bolPts.push([bx, RIV.shoreZAt(bx) - 0.65]);
+      }
+      const bolGeo = new THREE.CylinderGeometry(0.11, 0.15, 0.42, 8);
+      bolGeo.translate(0, 0.50, 0);
+      const bolIM = new THREE.InstancedMesh(bolGeo, steelMat, bolPts.length);
+      bolPts.forEach((bp, bi) => {
+        dm.position.set(bp[0], 0, bp[1]);
+        dm.rotation.set(0, 0, 0);
+        dm.scale.set(1, 1, 1);
+        dm.updateMatrix();
+        bolIM.setMatrixAt(bi, dm.matrix);
+      });
+      bolIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(bolIM);
+
+      const cornicheBenchesG = new THREE.Group();
+      [-30.0, -16.0, 17.5, 31.5, 45.5].forEach(bx => {
+        const bz = RIV.shoreZAt(bx) - 6.15;
+        const bYaw = -Math.atan(RIV.shoreSlopeAt ? RIV.shoreSlopeAt(bx) : 0.04);
+        const bn = createBench();
+        bn.position.set(bx, 0.06, bz);
+        bn.rotation.y = bYaw;
+        cornicheBenchesG.add(bn);
+        addObbCol(bx, bz, bYaw, 1.12, 0.38);
+      });
+      worldGroup.add(cornicheBenchesG);
+
+      // Curved Riverfront Boundary Colliders aligned to shore tangent (leaving Marina Docks & Belvedere walkable!)
+      for (let rx = -92; rx <= 92; rx += 6) {
+        if (rx >= -74.5 && rx <= -37.5) continue; // Marina docks & water gaps handled in buildWaterfrontMarina
         const ang = -Math.atan(RIV.shoreSlopeAt ? RIV.shoreSlopeAt(rx) : 0.04);
-        addObbCol(rx, RIV.shoreZAt(rx) + 2.0, ang, 4.4, 2.0);
+        const belvShift = (rx >= -2.5 && rx <= 7.5) ? 3.55 : 0.0;
+        addObbCol(rx, RIV.shoreZAt(rx) + 2.0 + belvShift, ang, 3.4, 2.0);
       }
 
       // D. Shimmering Southern / Southeastern Curved River Surface
@@ -2730,8 +2775,13 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(parkG);
     })();
 
+    // Shared Dynamic Group for Area 4 (Brass Telescope Barrel, Wave-Bobbing Swan Boats & Sailing Feluccas!)
+    const marinaDynGroup = new THREE.Group();
+    const belvX = 2.5;
+    const belvZ = RIV.shoreZAt(belvX) + 0.55;
+
     // -----------------------------------------------------------------------
-    // 10. SOUTH-CENTER: PEDESTRIAN PLAZA & GALLERIA (Multi-Level + Escalators)
+    // 10. SOUTH-CENTER: PEDESTRIAN PLAZA & GALLERIA + TELESCOPE BELVEDERE
     // -----------------------------------------------------------------------
     (function buildGalleriaComplex() {
       const gl = D.galleria;
@@ -2739,83 +2789,394 @@ window.LailaSalma = window.LailaSalma || {};
       g.position.set(gl.x, 0, gl.z);
       g.rotation.y = gl.rotY || 0;
 
-      // Open-air stone plaza court
-      const court = new THREE.Mesh(new THREE.BoxGeometry(28, 0.10, 18), sidewalkMat);
-      court.position.y = 0.05; court.receiveShadow = true; g.add(court);
+      const terraTileMat = LS.makeStylizedPBRMat(0xdf9a78, { microKind: 'stone', roughness: 0.80 });
+      const tealTileMat = LS.makeStylizedPBRMat(0x2a9d8f, { roughness: 0.42 });
+      const brassMat = LS.makeStylizedPBRMat(0xd9a846, { roughness: 0.24, metalness: 0.68 });
+      const greenPergolaMat = LS.makeToonMat(0x4c9e47);
+      const coralAwnMat = LS.makeToonMat(0xe76f51);
 
-      // West & East Two-Story Galleria Wings with Green Rooftop Terraces
-      [-9.5, 9.5].forEach((wx, idx) => {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.2, 14.5), creamStucco);
+      // Extended Open-Air Stone Plaza Court seamlessly joining Corniche Sidewalk!
+      const court = new THREE.Mesh(new THREE.BoxGeometry(29.0, 0.10, 22.0), sidewalkMat);
+      court.position.set(0, 0.05, 1.8); court.receiveShadow = true; g.add(court);
+
+      // Warm Terracotta Geometric Promenade Carpet Inlay leading South toward the River
+      const carpetInlay = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.018, 18.8), terraTileMat);
+      carpetInlay.position.set(0, 0.104, 2.0); carpetInlay.receiveShadow = true; g.add(carpetInlay);
+      const carpetInner = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.020, 17.2), sandstoneMat);
+      carpetInner.position.set(0, 0.108, 2.0); carpetInner.receiveShadow = true; g.add(carpetInner);
+
+      // West & East Two-Story Mediterranean Galleria Wings with Rooftop Timber Pergolas
+      [-9.6, 9.6].forEach((wx, idx) => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.2, 15.0), creamStucco);
         wing.position.set(wx, 3.1, 0); wing.castShadow = true; wing.receiveShadow = true; g.add(wing);
-        const roofGrass = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 13.4), LS.makeToonMat(0x52a648));
+        const roofGrass = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 13.8), greenPergolaMat);
         roofGrass.position.set(wx, 6.26, 0); g.add(roofGrass);
-        const parapet = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.55, 14.7), glassMat);
-        parapet.position.set(wx, 6.5, 0); g.add(parapet);
-        const shops = new THREE.Mesh(new THREE.BoxGeometry(8.35, 2.2, 11.2), makeWarmWin(0xffe7b2, 1.1));
-        shops.position.set(wx, 1.4, 0); g.add(shops);
-        const awn = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 12.2), LS.makeToonMat(idx === 0 ? 0xe76f51 : 0x2a9d8f));
-        awn.position.set(wx > 0 ? wx - 4.7 : wx + 4.7, 2.7, 0);
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.58, 15.2), glassMat);
+        parapet.position.set(wx, 6.52, 0); g.add(parapet);
+
+        // Rooftop Timber Pergola Posts, Crossbeams & Trailing Greenery
+        [[-2.8, -5.2], [2.8, -5.2], [-2.8, 5.2], [2.8, 5.2]].forEach(pp => {
+          const pPost = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.15, 0.22), darkWoodMat);
+          pPost.position.set(wx + pp[0], 7.35, pp[1]); g.add(pPost);
+        });
+        [-4.5, -1.5, 1.5, 4.5].forEach(bz => {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 0.22), woodDeckMat);
+          beam.position.set(wx, 8.42, bz); beam.castShadow = true; g.add(beam);
+        });
+        const vineCanopy = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.18, 10.2), greenPergolaMat);
+        vineCanopy.position.set(wx, 8.56, 0); g.add(vineCanopy);
+
+        // Illuminated Colonnade Boutique Display Windows & Striped Canvas Awnings
+        const wingGlassMat = makeWarmWin(0xffe7b2, 1.18);
+        const shops = new THREE.Mesh(new THREE.BoxGeometry(8.38, 2.35, 11.8), wingGlassMat);
+        shops.position.set(wx, 1.45, 0); g.add(shops);
+        const awn = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.20, 12.8), idx === 0 ? coralAwnMat : tealTileMat);
+        awn.position.set(wx > 0 ? wx - 4.75 : wx + 4.75, 2.82, 0);
+        awn.rotation.z = wx > 0 ? 0.18 : -0.18;
+        awn.castShadow = true;
         g.add(awn);
+
+        // South Corniche-Facing Storefront Window, Awning & Upper-Story Windows
+        const southShopWin = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.25, 0.16), wingGlassMat);
+        southShopWin.position.set(wx, 1.45, 7.52); g.add(southShopWin);
+        const southAwn = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.18, 1.35), idx === 0 ? coralAwnMat : tealTileMat);
+        southAwn.position.set(wx, 2.82, 8.05); southAwn.rotation.x = 0.20; southAwn.castShadow = true; g.add(southAwn);
+        [-1.95, 1.95].forEach(uwx => {
+          const uw = createDetailedWin(1.45, 1.35, solidGlassMat, darkWoodMat, idx === 0 ? 0xe76f51 : 0x2a9d8f);
+          uw.position.set(wx + uwx, 4.48, 7.52); g.add(uw);
+        });
+
+        // Outdoor Bistro Parasol Table outside South end of each Galleria Wing
+        const tx = wx > 0 ? wx - 4.4 : wx + 4.4;
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.08, 10), warmTrim);
+        tbl.position.set(tx, 0.78, 8.5); g.add(tbl);
+        const tPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.35, 7), silverMat);
+        tPole.position.set(tx, 1.25, 8.5); g.add(tPole);
+        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.42, 0.52, 8), idx === 0 ? coralAwnMat : tealTileMat);
+        umb.position.set(tx, 2.45, 8.5); umb.castShadow = true; g.add(umb);
+
         const wPos = toWorld(gl.x, gl.z, gl.rotY, wx, 0);
-        addObbCol(wPos.x, wPos.z, gl.rotY || 0, 4.2, 7.4);
+        addObbCol(wPos.x, wPos.z, gl.rotY || 0, 4.25, 7.6);
       });
 
-      // Connecting North Skybridge & Upper Promenade
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(12.0, 1.4, 5.2), creamStucco);
+      // Connecting North Skybridge & Upper Promenade + Golden Compass Emblem
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.45, 5.2), creamStucco);
       bridge.position.set(0, 5.4, -4.6); bridge.castShadow = true; g.add(bridge);
-      const bridgeParapet = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.6, 5.4), glassMat);
-      bridgeParapet.position.set(0, 6.4, -4.6); g.add(bridgeParapet);
+      const bridgeParapet = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.62, 5.4), glassMat);
+      bridgeParapet.position.set(0, 6.42, -4.6); g.add(bridgeParapet);
 
       // Twin Diagonal Outdoor Escalators ascending from Plaza Center to Upper Wings!
       [-3.2, 3.2].forEach(ex => {
         const esc = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.45, 9.2), silverMat);
-        esc.position.set(ex, 2.95, 1.0);
+        esc.position.set(ex, 2.95, -0.4);
         esc.rotation.x = 0.58;
         esc.castShadow = true;
         g.add(esc);
         const rail = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.85, 9.2), glassMat);
-        rail.position.set(ex, 3.45, 1.0);
+        rail.position.set(ex, 3.45, -0.4);
         rail.rotation.x = 0.58;
         g.add(rail);
       });
 
+      // Galleria Central Octagonal Turquoise Mosaic Courtyard Fountain!
+      const fBase = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.22, 0.48, 8), sandstoneMat);
+      fBase.position.set(0, 0.28, 4.4); fBase.castShadow = true; g.add(fBase);
+      const fRim = new THREE.Mesh(new THREE.CylinderGeometry(1.88, 1.88, 0.52, 8), tealTileMat);
+      fRim.position.set(0, 0.29, 4.4); g.add(fRim);
+      const fWater = new THREE.Mesh(new THREE.CircleGeometry(1.75, 16), LS.makeWaterMat(0.94));
+      fWater.rotation.x = -Math.PI / 2; fWater.position.set(0, 0.56, 4.4); g.add(fWater);
+      const fStem = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.05, 8), sandstoneMat);
+      fStem.position.set(0, 0.92, 4.4); g.add(fStem);
+      const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.32, 0.26, 10), tealTileMat);
+      fBowl.position.set(0, 1.46, 4.4); g.add(fBowl);
+      const fSpout = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), brassMat);
+      fSpout.position.set(0, 1.72, 4.4); g.add(fSpout);
+      const fWorld = toWorld(gl.x, gl.z, gl.rotY, 0, 4.4);
+      addCircleCol(fWorld.x, fWorld.z, 2.15);
+
       const galSign = new THREE.Mesh(
-        new THREE.BoxGeometry(8.8, 1.05, 0.2),
-        makeSign('🛍️ PEDESTRIAN PLAZA & GALLERIA', '#fffaf0', '#2a9d8f', '#1e293b', 560, 96, 'bold 26px sans-serif')
+        new THREE.BoxGeometry(9.2, 1.08, 0.22),
+        makeSign('🛍️ PEDESTRIAN PLAZA & GALLERIA', '#fffaf0', '#2a9d8f', '#1e293b', 580, 96, 'bold 26px sans-serif')
       );
-      galSign.position.set(0, 6.8, -1.9); g.add(galSign);
+      galSign.position.set(0, 6.85, -1.9); g.add(galSign);
       worldGroup.add(g);
+
+      // ---------------------------------------------------------------------
+      // B. PROJECTING SANDSTONE RIVERFRONT BRASS TELESCOPE BELVEDERE
+      //    + DISTANT EMERALD RIVER ISLET & RED-WHITE HARBOR LIGHTHOUSE!
+      // ---------------------------------------------------------------------
+      const belvG = new THREE.Group();
+      const belvBase = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.65, 0.78, 24), sandstoneMat);
+      belvBase.position.set(belvX, -0.08, belvZ);
+      belvBase.castShadow = true; belvBase.receiveShadow = true;
+      belvG.add(belvBase);
+
+      const belvStep = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.25), curbMat);
+      belvStep.position.set(belvX, 0.16, belvZ - 3.15);
+      belvStep.receiveShadow = true;
+      belvG.add(belvStep);
+
+      const belvCompass = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.78, 24), tealTileMat);
+      belvCompass.rotation.x = -Math.PI / 2;
+      belvCompass.position.set(belvX, 0.318, belvZ + 0.15);
+      belvG.add(belvCompass);
+
+      // Curved Southern Waterfront Balustrade Posts & Brass Top Rail around Belvedere
+      for (let bi = -4; bi <= 4; bi++) {
+        const ang = (bi / 4) * (Math.PI * 0.44); // spans -80deg..+80deg around +Z South water edge
+        const px = belvX + Math.sin(ang) * 3.05;
+        const pz = belvZ + Math.cos(ang) * 3.05;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.78, 8), sandstoneMat);
+        post.position.set(px, 0.70, pz);
+        belvG.add(post);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), brassMat);
+        cap.position.set(px, 1.12, pz);
+        belvG.add(cap);
+      }
+      const belvRail = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.055, 8, 22, Math.PI * 0.88), brassMat);
+      belvRail.rotation.set(Math.PI / 2, 0, Math.PI * 0.06);
+      belvRail.position.set(belvX, 1.04, belvZ);
+      belvG.add(belvRail);
+
+      // Mounted 3D Brass Harbor Telescope Pedestal & Tripod (Static Base)
+      const teleZ = belvZ + 1.45;
+      const telePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.16, 12), steelMat);
+      telePlinth.position.set(belvX, 0.39, teleZ); belvG.add(telePlinth);
+      const teleColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.12, 0.82, 10), brassMat);
+      teleColumn.position.set(belvX, 0.86, teleZ); belvG.add(teleColumn);
+      const teleYoke = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), brassMat);
+      teleYoke.position.set(belvX, 1.28, teleZ); belvG.add(teleYoke);
+
+      // Articulated 3D Brass Spyglass Barrel (Rotates live inside marinaDynGroup!)
+      const telePivot = new THREE.Group();
+      telePivot.position.set(belvX, 1.32, teleZ);
+      const barrelMain = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.062, 0.96, 12), brassMat);
+      barrelMain.rotation.x = Math.PI / 2;
+      barrelMain.position.z = 0.12;
+      telePivot.add(barrelMain);
+      const barrelBell = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.095, 0.24, 12), brassMat);
+      barrelBell.rotation.x = Math.PI / 2;
+      barrelBell.position.z = 0.68;
+      telePivot.add(barrelBell);
+      const lensGlow = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), LS.makeEmissiveMat(0xe0f2fe, 0x38bdf8, 0.65));
+      lensGlow.position.z = 0.805;
+      telePivot.add(lensGlow);
+      const eyePiece = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.055, 0.20, 10), steelMat);
+      eyePiece.rotation.x = Math.PI / 2;
+      eyePiece.position.z = -0.44;
+      telePivot.add(eyePiece);
+      marinaDynGroup.add(telePivot);
+      W.cornicheTelescopeBarrel = telePivot;
+      W.telescopeStandPos = { x: belvX, y: 0.31, z: belvZ + 0.55 };
+      W.telescopeEyePos = new THREE.Vector3(belvX, 1.62, teleZ + 0.82);
+
+      // Scenic Emerald River Islet & Red-and-White Ghibli Harbor Lighthouse at (4.0, 88.0)!
+      const lhX = 4.0, lhZ = 88.0;
+      const isletRock = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 8.4, 1.15, 16), curbMat);
+      isletRock.position.set(lhX, 0.15, lhZ); belvG.add(isletRock);
+      const isletLawn = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 6.1, 0.45, 16), greenPergolaMat);
+      isletLawn.position.set(lhX, 0.82, lhZ); belvG.add(isletLawn);
+      const whiteLhMat = LS.makeToonMat(0xfffcf5);
+      const redLhMat = LS.makeToonMat(0xd62828);
+      [
+        [1.15, 1.38, 1.6, 1.80, whiteLhMat],
+        [0.98, 1.15, 1.5, 3.35, redLhMat],
+        [0.82, 0.98, 1.5, 4.85, whiteLhMat],
+        [0.70, 0.82, 1.3, 6.25, redLhMat]
+      ].forEach(tier => {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(tier[0], tier[1], tier[2], 14), tier[4]);
+        seg.position.set(lhX, tier[3], lhZ); seg.castShadow = true; belvG.add(seg);
+      });
+      const lhDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.95, 0.24, 14), steelMat);
+      lhDeck.position.set(lhX, 7.0, lhZ); belvG.add(lhDeck);
+      const lhBeacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.56, 0.92, 12),
+        LS.makeEmissiveMat(0xfff3b0, 0xfacc15, 0.95)
+      );
+      lhBeacon.position.set(lhX, 7.55, lhZ); belvG.add(lhBeacon);
+      const lhDome = new THREE.Mesh(new THREE.ConeGeometry(0.76, 0.75, 12), redLhMat);
+      lhDome.position.set(lhX, 8.38, lhZ); belvG.add(lhDome);
+      [[-3.2, -1.2, 1.1], [3.1, 1.4, 0.9]].forEach(cy => {
+        const cTree = new THREE.Mesh(new THREE.ConeGeometry(0.85 * cy[2], 3.2 * cy[2], 8), LS.makeToonMat(0x2d6a4f));
+        cTree.position.set(lhX + cy[0], 2.3 * cy[2], lhZ + cy[1]); belvG.add(cTree);
+      });
+
+      worldGroup.add(belvG);
+      addCircleCol(belvX, teleZ, 0.46);
+
+      W.telescopeLandmarks = [
+        {
+          id: 'marina',
+          title: 'Waterfront Marina & Swan Boats 🦢',
+          lookAt: { x: -53.5, y: 1.4, z: 51.5 },
+          salmaLine: 'Look Laila!! The cute Pearl & Pink Swan Pedal Boats are bobbing right by the Marina docks!! 🦢🌊'
+        },
+        {
+          id: 'feluccas',
+          title: 'Sailing White-Winged Feluccas ⛵',
+          lookAt: { x: -20.0, y: 2.3, z: 69.5 },
+          salmaLine: 'Whoa!! Look at the white-sailed Felucca boats gliding across the sparkling blue waves!! ⛵✨'
+        },
+        {
+          id: 'lighthouse',
+          title: 'Emerald Islet Harbor Lighthouse 🏮',
+          lookAt: { x: lhX, y: 5.2, z: lhZ },
+          salmaLine: 'I see the red-and-white Harbor Lighthouse shining out on Emerald Islet!! 🏮🏝️'
+        },
+        {
+          id: 'tower',
+          title: "Mai & Mostafa's Riverfront Tower 🏙️",
+          lookAt: { x: 60.0, y: 9.2, z: 43.0 },
+          salmaLine: 'Hey!! There is Mai, Mostafa, Nouzi & Bibo\'s tall riverfront apartment tower!! Wave hi!! 🏙️💛'
+        }
+      ];
+
+      W.zones.push({
+        id: 'corniche_telescope',
+        label: 'Look Through Brass Riverfront Telescope 🔭🌊',
+        pos: new THREE.Vector3(belvX, 0, belvZ + 0.25),
+        radius: 2.85
+      });
     })();
 
     // -----------------------------------------------------------------------
-    // 11. SOUTHWEST: WATERFRONT MARINA (Boardwalk, Docks, Swan & Felucca Boats)
+    // 11. SOUTHWEST: WATERFRONT MARINA (Walkable Docks, Swan Cruise & Feluccas)
     // -----------------------------------------------------------------------
     (function buildWaterfrontMarina() {
       const mr = D.marina;
+      const cosM = Math.cos(mr.rotY || 0);
+      const sinM = Math.sin(mr.rotY || 0);
+      const pierXs = [-14, -5, 4, 13];
+
+      function toMarinaLocal(wx, wz) {
+        const dx = wx - mr.x, dz = wz - mr.z;
+        return {
+          x: dx * cosM - dz * sinM,
+          z: dx * sinM + dz * cosM
+        };
+      }
+
+      // Walkable Ground Elevation for Marina Boardwalk, All 4 Wooden Finger Docks & Telescope Belvedere!
+      W.marinaHeightAt = function (wx, wz) {
+        const bd = Math.hypot(wx - belvX, wz - belvZ);
+        if (bd <= 3.75) {
+          if (bd <= 3.05) return 0.31;
+          return 0.08 + ((3.75 - bd) / 0.70) * 0.23;
+        }
+        const loc = toMarinaLocal(wx, wz);
+        if (Math.abs(loc.x) <= 19.2 && loc.z >= -3.8 && loc.z <= 3.15) {
+          if (loc.z < -2.9) {
+            return 0.08 + ((loc.z + 3.8) / 0.9) * 0.18;
+          }
+          return 0.26;
+        }
+        if (loc.z > 3.15 && loc.z <= 14.2) {
+          for (let i = 0; i < pierXs.length; i++) {
+            if (Math.abs(loc.x - pierXs[i]) <= 1.48) {
+              return loc.z < 3.65 ? (0.26 - ((loc.z - 3.15) / 0.50) * 0.04) : 0.22;
+            }
+          }
+        }
+        return 0;
+      };
+
+      // Crisp Water-Gap & Outer-Harbor OBB Colliders so all 4 Finger Docks are 100% walkable & water-safe!
+      function addMarinaObb(lx, lz, hx, hz) {
+        const wp = toWorld(mr.x, mr.z, mr.rotY, lx, lz);
+        addObbCol(wp.x, wp.z, mr.rotY, hx, hz);
+      }
+      addMarinaObb(-19.8, 8.6, 0.7, 6.2);
+      addMarinaObb(19.8, 8.6, 0.7, 6.2);
+      addMarinaObb(-17.35, 8.8, 1.80, 5.65); // West of Dock #1
+      addMarinaObb(-9.50, 8.8, 3.00, 5.65);  // Water gap between Dock #1 (-14) & Dock #2 (-5)
+      addMarinaObb(-0.50, 8.8, 3.00, 5.65);  // Water gap between Dock #2 (-5) & Dock #3 (+4)
+      addMarinaObb(8.50, 8.8, 3.00, 5.65);   // Water gap between Dock #3 (+4) & Dock #4 (+13)
+      addMarinaObb(16.85, 8.8, 2.30, 5.65);  // East of Dock #4
+      addMarinaObb(0.0, 15.85, 20.4, 1.65);  // South water boundary past finger dock tips
+
       const g = new THREE.Group();
       g.position.set(mr.x, 0, mr.z);
       g.rotation.y = mr.rotY;
 
-      // Timber Boardwalk Deck overlooking SW River
-      const bw = new THREE.Mesh(new THREE.BoxGeometry(38, 0.24, 6.2), woodDeckMat);
-      bw.position.set(0, 0.14, 0); bw.receiveShadow = true; g.add(bw);
+      const brassMat = LS.makeStylizedPBRMat(0xd9a846, { roughness: 0.26, metalness: 0.65 });
+      const skyBlueMat = LS.makeToonMat(0x38bdf8);
+      const redBuoyMat = LS.makeToonMat(0xe63946);
+      const whiteMat = LS.makeToonMat(0xfffdf8);
+      const pinkMat = LS.makeToonMat(0xff99c8);
 
-      // 4 Projecting Wooden Finger Docks extending South into River!
-      const pierXs = [-14, -5, 4, 13];
-      pierXs.forEach((px, idx) => {
-        const dk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 11.5), woodDeckMat);
-        dk.position.set(px, 0.10, 8.2); dk.receiveShadow = true; g.add(dk);
+      // Timber Boardwalk Deck overlooking SW River + Access Ramp Trim
+      const bw = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.24, 6.3), woodDeckMat);
+      bw.position.set(0, 0.14, 0); bw.receiveShadow = true; g.add(bw);
+      const bwRamp = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.14, 0.9), woodDeckMat);
+      bwRamp.position.set(0, 0.12, -3.45); bwRamp.rotation.x = -0.18; bwRamp.receiveShadow = true; g.add(bwRamp);
+
+      // 4 Projecting Walkable Wooden Finger Docks extending South into River!
+      pierXs.forEach(px => {
+        const dk = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.22, 11.4), woodDeckMat);
+        dk.position.set(px, 0.11, 8.55); dk.receiveShadow = true; g.add(dk);
+        const endBumper = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.26, 0.22), darkWoodMat);
+        endBumper.position.set(px, 0.14, 14.22); g.add(endBumper);
       });
 
-      // Instanced Dock Pilings
-      const pileGeo = new THREE.CylinderGeometry(0.15, 0.17, 1.6, 8);
-      const pileIM = new THREE.InstancedMesh(pileGeo, darkWoodMat, pierXs.length * 4);
+      // Nautical Boardwalk Guardrails along the 5 Non-Dock Water Gaps + Lifebuoy Rings!
+      [[-17.35, 3.1], [-9.5, 5.4], [-0.5, 5.4], [8.5, 5.4], [16.85, 4.1]].forEach((seg, si) => {
+        const railBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, seg[1], 7), warmTrim);
+        railBar.rotation.z = Math.PI / 2;
+        railBar.position.set(seg[0], 0.88, 2.98);
+        g.add(railBar);
+        [-seg[1] * 0.46, seg[1] * 0.46].forEach(ox => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.78, 7), darkWoodMat);
+          p.position.set(seg[0] + ox, 0.62, 2.98);
+          g.add(p);
+        });
+        if (si === 1 || si === 2 || si === 3) {
+          const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.085, 8, 16), si % 2 === 1 ? redBuoyMat : whiteMat);
+          buoy.position.set(seg[0], 0.78, 3.08);
+          g.add(buoy);
+        }
+      });
+
+      // Sturdy Timber Marina Welcome Archway supporting WATERFRONT MARINA Signboard!
+      [-3.75, 3.75].forEach(ax => {
+        const archPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 3.55, 8), darkWoodMat);
+        archPost.position.set(-0.5 + ax, 1.85, -2.75); archPost.castShadow = true; g.add(archPost);
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 7), LS.makeEmissiveMat(0xfff3b0, 0xf59e0b, 0.85));
+        lantern.position.set(-0.5 + ax, 2.85, -2.42); g.add(lantern);
+      });
+      const archBeam = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.24, 0.34), darkWoodMat);
+      archBeam.position.set(-0.5, 3.65, -2.75); archBeam.castShadow = true; g.add(archBeam);
+      const mSign = new THREE.Mesh(
+        new THREE.BoxGeometry(7.3, 0.96, 0.18),
+        makeSign('⛵ WATERFRONT MARINA & CRUISES 🦢', '#e0f2fe', '#0284c7', '#0c4a6e', 560, 92, 'bold 25px sans-serif')
+      );
+      mSign.position.set(-0.5, 3.12, -2.62); g.add(mSign);
+
+      // Cozy Blue-and-Cream Striped Boat Rental & Harbor Ticket Kiosk (on Boardwalk beside Dock #2)
+      const kX = -9.2, kZ = -0.65;
+      const kBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.35, 2.4), creamStucco);
+      kBody.position.set(kX, 1.42, kZ); kBody.castShadow = true; g.add(kBody);
+      const kCounter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.55), woodDeckMat);
+      kCounter.position.set(kX, 1.18, kZ + 1.32); g.add(kCounter);
+      const kWin = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.95, 0.12), makeWarmWin(0xffe9b5, 1.2));
+      kWin.position.set(kX, 1.68, kZ + 1.22); g.add(kWin);
+      const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.55, 0.95, 4), skyBlueMat);
+      kRoof.position.set(kX, 3.08, kZ); kRoof.rotation.y = Math.PI / 4; kRoof.castShadow = true; g.add(kRoof);
+      const kSign = new THREE.Mesh(
+        new THREE.BoxGeometry(2.85, 0.48, 0.12),
+        makeSign('🦢 SWAN BOAT RENTALS', '#fffbeb', '#0284c7', '#0c4a6e', 380, 72, 'bold 24px sans-serif')
+      );
+      kSign.position.set(kX, 2.46, kZ + 1.26); g.add(kSign);
+      addMarinaObb(kX, kZ, 1.75, 1.35);
+
+      // Instanced Dock Pilings + Brass-Capped Dock Mooring Cleats
+      const pileGeo = new THREE.CylinderGeometry(0.15, 0.17, 1.65, 8);
+      const pileIM = new THREE.InstancedMesh(pileGeo, darkWoodMat, pierXs.length * 6);
       const dm = new THREE.Object3D();
       let pi = 0;
       pierXs.forEach(px => {
-        [4.5, 13.5].forEach(pz => {
-          [-1.35, 1.35].forEach(ox => {
-            dm.position.set(px + ox, 0.35, pz);
+        [4.5, 9.2, 13.8].forEach(pz => {
+          [-1.48, 1.48].forEach(ox => {
+            dm.position.set(px + ox, 0.34, pz);
             dm.rotation.set(0, 0, 0);
             dm.scale.set(1, 1, 1);
             dm.updateMatrix();
@@ -2824,47 +3185,345 @@ window.LailaSalma = window.LailaSalma || {};
         });
       });
       pileIM.instanceMatrix.needsUpdate = true;
+      worldGroup.add(g);
+      // Add pileIM directly in Marina world coordinates via a static wrapper or inside g
       g.add(pileIM);
 
-      // Moored Swan Pedal Boats (West piers)
-      const whiteMat = LS.makeToonMat(0xfffdf8);
-      const pinkMat = LS.makeToonMat(0xff99c8);
-      [-10.2, -1.2].forEach((bx, bi) => {
-        const sw = new THREE.Group();
-        sw.position.set(bx, -0.05, 8.8);
-        sw.rotation.y = 0.18;
-        const hull = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.65, 2.75), bi === 0 ? whiteMat : pinkMat);
-        hull.castShadow = true; sw.add(hull);
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.15, 8), whiteMat);
-        neck.position.set(0, 0.72, 1.15); neck.rotation.x = 0.25; sw.add(neck);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), whiteMat);
-        head.position.set(0, 1.32, 1.35); sw.add(head);
-        g.add(sw);
+      // ---------------------------------------------------------------------
+      // SCULPTED GHIBLI SWAN PEDAL BOAT & BILLOWED NILE FELUCCA BUILDERS
+      // ---------------------------------------------------------------------
+      const beakMat = LS.makeToonMat(0xf97316);
+      const eyeDarkMat = LS.makeToonMat(0x1e293b);
+      const wakeMat = new THREE.MeshBasicMaterial({ color: 0xe0f8ff, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
+
+      function buildGhibliSwanBoat(featherMat, trimMat) {
+        const root = new THREE.Group();
+        const hullStatic = new THREE.Group();
+
+        // Rounded Double-Ender Boat Hull + Cockpit Deck + Twin Pedal Benches
+        const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.78, 0.62, 16), featherMat);
+        hull.scale.set(1.0, 1.0, 1.78);
+        hull.position.set(0, 0.30, 0);
+        hull.castShadow = true;
+        hullStatic.add(hull);
+
+        const gunwale = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.94, 0.12, 16), trimMat);
+        gunwale.scale.set(1.0, 1.0, 1.80);
+        gunwale.position.set(0, 0.58, 0);
+        hullStatic.add(gunwale);
+
+        const floorWell = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 1.65), woodDeckMat);
+        floorWell.position.set(0, 0.42, -0.08);
+        hullStatic.add(floorWell);
+
+        const seatBench = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.22, 0.46), trimMat);
+        seatBench.position.set(0, 0.56, -0.35);
+        hullStatic.add(seatBench);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.34, 0.12), trimMat);
+        seatBack.position.set(0, 0.78, -0.56);
+        hullStatic.add(seatBack);
+
+        // Layered Feathered Side Swan Wings
+        [-1, 1].forEach(side => {
+          const wingLower = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), featherMat);
+          wingLower.scale.set(0.32, 0.72, 2.35);
+          wingLower.position.set(side * 0.88, 0.68, -0.15);
+          wingLower.rotation.x = 0.14;
+          hullStatic.add(wingLower);
+
+          const wingTip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.95, 8), featherMat);
+          wingTip.scale.set(0.45, 1.0, 0.85);
+          wingTip.position.set(side * 0.84, 0.86, -1.12);
+          wingTip.rotation.x = -1.12;
+          hullStatic.add(wingTip);
+        });
+
+        // Uplifted Swan Tail Plume
+        const tailPlume = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.82, 8), featherMat);
+        tailPlume.position.set(0, 0.86, -1.48);
+        tailPlume.rotation.x = -0.78;
+        hullStatic.add(tailPlume);
+
+        // Graceful 3-Segment S-Curved Swan Neck + Sculpted Head + Orange Beak + Eyes!
+        const neckLow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.72, 10), featherMat);
+        neckLow.position.set(0, 0.82, 1.28);
+        neckLow.rotation.x = 0.38;
+        hullStatic.add(neckLow);
+
+        const neckMid = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.76, 10), featherMat);
+        neckMid.position.set(0, 1.42, 1.44);
+        neckMid.rotation.x = -0.14;
+        hullStatic.add(neckMid);
+
+        const swanHead = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), featherMat);
+        swanHead.scale.set(0.92, 0.96, 1.18);
+        swanHead.position.set(0, 1.84, 1.42);
+        hullStatic.add(swanHead);
+
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 8), beakMat);
+        beak.rotation.x = Math.PI / 2 + 0.16;
+        beak.position.set(0, 1.80, 1.74);
+        hullStatic.add(beak);
+
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), eyeDarkMat);
+        knob.position.set(0, 1.89, 1.60);
+        hullStatic.add(knob);
+
+        [-0.15, 0.15].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), eyeDarkMat);
+          eye.position.set(ex, 1.88, 1.54);
+          hullStatic.add(eye);
+        });
+
+        // High Bimini Pastel Sun Canopy on 4 Thin Brass Struts (leaves seated riders 100% visible!)
+        [[-0.68, -0.72], [0.68, -0.72], [-0.68, 0.48], [0.68, 0.48]].forEach(sp => {
+          const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.42, 6), brassMat);
+          strut.position.set(sp[0], 1.30, sp[1]);
+          hullStatic.add(strut);
+        });
+        const canopyTop = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 1.42), trimMat);
+        canopyTop.position.set(0, 2.02, -0.12);
+        hullStatic.add(canopyTop);
+
+        if (LS.bakeStaticGroupByMaterial) {
+          LS.bakeStaticGroupByMaterial(hullStatic);
+        }
+        root.add(hullStatic);
+
+        // Spinning Rear Paddle Wheel + Shimmering Water Ripple Ring
+        const paddleWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 8), beakMat);
+        paddleWheel.rotation.z = Math.PI / 2;
+        paddleWheel.position.set(0, 0.22, -1.62);
+        root.add(paddleWheel);
+
+        const rippleRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.38, 22), wakeMat);
+        rippleRing.rotation.x = -Math.PI / 2;
+        rippleRing.position.set(0, 0.03, 0);
+        root.add(rippleRing);
+
+        return { root, paddleWheel, rippleRing };
+      }
+
+      function buildGhibliFelucca(trimMat, pennantMat) {
+        const root = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.72, 0.66, 14), darkWoodMat);
+        hull.scale.set(0.95, 1.0, 2.55);
+        hull.position.set(0, 0.28, 0);
+        hull.castShadow = true;
+        root.add(hull);
+
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.02, 0.13, 14), trimMat);
+        stripe.scale.set(0.96, 1.0, 2.56);
+        stripe.position.set(0, 0.56, 0);
+        root.add(stripe);
+
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 3.6), woodDeckMat);
+        deck.position.set(0, 0.48, 0);
+        root.add(deck);
+
+        [-1.0, 0.2, 1.2].forEach(bz => {
+          const bench = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.08, 0.32), warmTrim);
+          bench.position.set(0, 0.58, bz);
+          root.add(bench);
+        });
+
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.095, 5.1, 8), darkWoodMat);
+        mast.position.set(0, 2.75, 0.35);
+        mast.rotation.x = 0.06;
+        root.add(mast);
+
+        // Diagonal Lateen Yardarm Spar + Curved Billowing Cream Canvas Sail
+        const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 5.8, 7), woodDeckMat);
+        spar.position.set(0, 3.15, 0.15);
+        spar.rotation.x = 0.62;
+        root.add(spar);
+
+        const sail = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 2.35, 4.75, 12, 1, true, -Math.PI * 0.28, Math.PI * 0.56),
+          LS.makeStylizedPBRMat(0xfffaf0, { roughness: 0.78, side: THREE.DoubleSide })
+        );
+        sail.position.set(0.12, 2.95, -0.05);
+        sail.rotation.set(0.14, Math.PI * 0.42, -0.08);
+        sail.castShadow = true;
+        root.add(sail);
+
+        const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 5), pennantMat);
+        pennant.rotation.z = Math.PI / 2;
+        pennant.position.set(0.32, 5.25, 0.50);
+        root.add(pennant);
+
+        if (LS.bakeStaticGroupByMaterial) {
+          LS.bakeStaticGroupByMaterial(root);
+        }
+        return root;
+      }
+
+      // 1. Rideable Pearl-White Swan Pedal Boat moored beside Finger Dock #2 (-5.0)
+      const rideSwan = buildGhibliSwanBoat(whiteMat, skyBlueMat);
+      const swanMoorW = toWorld(mr.x, mr.z, mr.rotY, -2.15, 9.2);
+      const swanBaseYaw = (mr.rotY || 0) + 0.06;
+      rideSwan.root.position.set(swanMoorW.x, -0.14, swanMoorW.z);
+      rideSwan.root.rotation.y = swanBaseYaw;
+      marinaDynGroup.add(rideSwan.root);
+      W.rideSwanBoat = rideSwan;
+
+      // 2. Decorative Rosy-Pink Swan Pedal Boat moored beside Finger Dock #1 (-14.0)
+      const pinkSwan = buildGhibliSwanBoat(pinkMat, whiteMat);
+      const pinkMoorW = toWorld(mr.x, mr.z, mr.rotY, -11.15, 9.0);
+      pinkSwan.root.position.set(pinkMoorW.x, -0.14, pinkMoorW.z);
+      pinkSwan.root.rotation.y = (mr.rotY || 0) - 0.12;
+      marinaDynGroup.add(pinkSwan.root);
+
+      // 3. Two Moored Nile Feluccas beside East Finger Docks #3 (+4.0) & #4 (+13.0)
+      const mooredFeluccas = [];
+      [[6.35, 10.4, -0.22, skyBlueMat, redBuoyMat], [15.35, 11.0, -0.34, LS.makeToonMat(0x2a9d8f), LS.makeToonMat(0xf59e0b)]].forEach(fc => {
+        const fl = buildGhibliFelucca(fc[3], fc[4]);
+        const fw = toWorld(mr.x, mr.z, mr.rotY, fc[0], fc[1]);
+        fl.position.set(fw.x, -0.14, fw.z);
+        fl.rotation.y = (mr.rotY || 0) + fc[2];
+        marinaDynGroup.add(fl);
+        mooredFeluccas.push({ mesh: fl, baseX: fw.x, baseZ: fw.z, baseYaw: (mr.rotY || 0) + fc[2] });
       });
 
-      // 2 White-Sailed Nile Felucca Boats moored at East Marina Docks
-      [8.2, 16.5].forEach((fx, fi) => {
-        const fl = new THREE.Group();
-        fl.position.set(fx, -0.02, 10.5 + fi * 1.4);
-        fl.rotation.y = -0.35;
-        const fHull = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.72, 4.8), darkWoodMat);
-        fHull.castShadow = true; fl.add(fHull);
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.2, 8), darkWoodMat);
-        mast.position.set(0, 2.7, 0.2); fl.add(mast);
-        const sail = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.6, 3), whiteMat);
-        sail.position.set(0, 3.0, -0.2);
-        sail.scale.set(0.18, 1.0, 1.1);
-        sail.castShadow = true; fl.add(sail);
-        g.add(fl);
+      // 4. Two Live Sailing River Feluccas Gliding Across the Shimmering Open Bay!
+      const sailingFeluccas = [
+        { mesh: buildGhibliFelucca(skyBlueMat, redBuoyMat), cx: -18.0, cz: 70.0, rx: 19.0, rz: 3.2, speed: 0.085, phase: 0.2 },
+        { mesh: buildGhibliFelucca(LS.makeToonMat(0xf59e0b), skyBlueMat), cx: 34.0, cz: 72.5, rx: 16.0, rz: 2.8, speed: 0.072, phase: 2.4 }
+      ];
+      sailingFeluccas.forEach(sf => {
+        sf.mesh.position.set(sf.cx, -0.14, sf.cz);
+        marinaDynGroup.add(sf.mesh);
       });
 
-      const mSign = new THREE.Mesh(
-        new THREE.BoxGeometry(7.2, 0.96, 0.18),
-        makeSign('⛵ WATERFRONT MARINA', '#e0f2fe', '#0284c7', '#0c4a6e', 480, 92, 'bold 28px sans-serif')
-      );
-      mSign.position.set(-1.5, 2.1, -2.5); g.add(mSign);
+      // Closed Scenic Riverfront Loop for the Interactive Swan Pedal Boat Cruise!
+      const swanExitChannelW = toWorld(mr.x, mr.z, mr.rotY, -1.1, 17.6);
+      const swanReturnChannelW = toWorld(mr.x, mr.z, mr.rotY, -0.8, 17.2);
+      const swanCruiseCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(swanMoorW.x, -0.14, swanMoorW.z),
+        new THREE.Vector3(swanExitChannelW.x, -0.14, swanExitChannelW.z),
+        new THREE.Vector3(-42.0, -0.14, 64.2),
+        new THREE.Vector3(-16.5, -0.14, 63.2),
+        new THREE.Vector3(-31.0, -0.14, 56.8),
+        new THREE.Vector3(swanReturnChannelW.x, -0.14, swanReturnChannelW.z)
+      ], true);
+      W.swanCruiseCurve = swanCruiseCurve;
 
-      worldGroup.add(g);
+      const swanEmbarkW = toWorld(mr.x, mr.z, mr.rotY, -4.65, 8.8);
+      W.swanBoatExitPos = {
+        x: swanEmbarkW.x,
+        y: 0.22,
+        z: swanEmbarkW.z,
+        rotY: (mr.rotY || 0) + Math.PI * 0.5
+      };
+      W.swanBoatState = { x: swanMoorW.x, y: -0.14, z: swanMoorW.z, yaw: swanBaseYaw };
+
+      // 3 Expanding Trailing Water Wake Rings during Swan Boat Cruise
+      const cruiseWakes = [];
+      for (let wi = 0; wi < 3; wi++) {
+        const wk = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.92, 18), wakeMat.clone());
+        wk.rotation.x = -Math.PI / 2;
+        wk.visible = false;
+        marinaDynGroup.add(wk);
+        cruiseWakes.push({ mesh: wk, age: wi * 0.33, x: swanMoorW.x, z: swanMoorW.z });
+      }
+
+      W.setSwanBoatRideProgress = function (u) {
+        const clamped = ((u % 1) + 1) % 1;
+        const p = swanCruiseCurve.getPointAt(clamped);
+        const t = swanCruiseCurve.getTangentAt(clamped);
+        const yaw = Math.atan2(t.x, t.z);
+        rideSwan.root.position.set(p.x, -0.13 + Math.sin(clamped * Math.PI * 16) * 0.025, p.z);
+        rideSwan.root.rotation.set(Math.sin(clamped * Math.PI * 14) * 0.022, yaw, Math.cos(clamped * Math.PI * 12) * 0.025);
+        W.swanBoatState.x = p.x;
+        W.swanBoatState.y = rideSwan.root.position.y;
+        W.swanBoatState.z = p.z;
+        W.swanBoatState.yaw = yaw;
+        return { pos: rideSwan.root.position, yaw };
+      };
+
+      W.resetSwanBoatMooring = function () {
+        rideSwan.root.position.set(swanMoorW.x, -0.14, swanMoorW.z);
+        rideSwan.root.rotation.set(0, swanBaseYaw, 0);
+        W.swanBoatState.x = swanMoorW.x;
+        W.swanBoatState.y = -0.14;
+        W.swanBoatState.z = swanMoorW.z;
+        W.swanBoatState.yaw = swanBaseYaw;
+        cruiseWakes.forEach(cw => { cw.mesh.visible = false; });
+      };
+
+      W.zones.push({
+        id: 'marina_swan_boat',
+        label: 'Cruise the River in a Swan Pedal Boat 🦢🌊',
+        pos: new THREE.Vector3(swanEmbarkW.x, 0.22, swanEmbarkW.z),
+        radius: 3.1
+      });
+
+      marinaDynGroup.traverse(o => {
+        o.userData.dynamic = true;
+        o.userData.noBatch = true;
+      });
+      worldGroup.add(marinaDynGroup);
+      W.marinaDynGroup = marinaDynGroup;
+
+      W.marinaAnimate = function (dt, elapsed) {
+        const isCruising = Boolean(LS.runtime && LS.runtime.swanBoatRide);
+        if (!isCruising) {
+          rideSwan.root.position.y = -0.14 + Math.sin(elapsed * 1.9) * 0.032;
+          rideSwan.root.rotation.z = Math.sin(elapsed * 1.5) * 0.026;
+          rideSwan.root.rotation.x = Math.cos(elapsed * 1.7) * 0.020;
+          rideSwan.paddleWheel.rotation.x = elapsed * 0.6;
+        } else {
+          rideSwan.paddleWheel.rotation.x -= (dt || 0.016) * 7.5;
+          cruiseWakes.forEach(cw => {
+            cw.age += (dt || 0.016) * 0.85;
+            if (cw.age >= 1.0) {
+              cw.age %= 1.0;
+              cw.x = rideSwan.root.position.x - Math.sin(W.swanBoatState.yaw) * 1.45;
+              cw.z = rideSwan.root.position.z - Math.cos(W.swanBoatState.yaw) * 1.45;
+            }
+            cw.mesh.visible = true;
+            cw.mesh.position.set(cw.x, -0.11, cw.z);
+            const sc = 0.75 + cw.age * 1.65;
+            cw.mesh.scale.set(sc, sc, 1);
+            cw.mesh.material.opacity = (1.0 - cw.age) * 0.55;
+          });
+        }
+        const rPulse = 0.92 + Math.sin(elapsed * 2.2) * 0.10;
+        rideSwan.rippleRing.scale.set(rPulse, rPulse, 1);
+
+        pinkSwan.root.position.y = -0.14 + Math.sin(elapsed * 1.8 + 1.3) * 0.032;
+        pinkSwan.root.rotation.z = Math.sin(elapsed * 1.4 + 0.8) * 0.028;
+        pinkSwan.paddleWheel.rotation.x = elapsed * 0.45;
+        const pPulse = 0.92 + Math.sin(elapsed * 2.1 + 1.1) * 0.10;
+        pinkSwan.rippleRing.scale.set(pPulse, pPulse, 1);
+
+        mooredFeluccas.forEach((mf, idx) => {
+          mf.mesh.position.y = -0.14 + Math.sin(elapsed * 1.6 + idx * 1.7) * 0.036;
+          mf.mesh.rotation.z = Math.sin(elapsed * 1.3 + idx * 1.2) * 0.032;
+          mf.mesh.rotation.x = Math.cos(elapsed * 1.5 + idx) * 0.018;
+        });
+
+        sailingFeluccas.forEach(sf => {
+          const ang = elapsed * sf.speed + sf.phase;
+          const nx = sf.cx + Math.sin(ang) * sf.rx;
+          const nz = sf.cz + Math.cos(ang) * sf.rz;
+          const vx = Math.cos(ang) * sf.rx * sf.speed;
+          const vz = -Math.sin(ang) * sf.rz * sf.speed;
+          sf.mesh.position.set(nx, -0.14 + Math.sin(elapsed * 1.9 + sf.phase) * 0.035, nz);
+          sf.mesh.rotation.y = Math.atan2(vx, vz);
+          sf.mesh.rotation.z = Math.sin(elapsed * 1.4 + sf.phase) * 0.035;
+        });
+
+        if (W.cornicheTelescopeBarrel) {
+          if (LS.runtime && LS.runtime.telescopeView) {
+            W.cornicheTelescopeBarrel.rotation.y = LS.runtime.telescopeView.yaw || 0;
+            W.cornicheTelescopeBarrel.rotation.x = -(LS.runtime.telescopeView.pitch || -0.05);
+          } else {
+            W.cornicheTelescopeBarrel.rotation.y = Math.sin(elapsed * 0.35) * 0.28;
+            W.cornicheTelescopeBarrel.rotation.x = 0.04;
+          }
+        }
+      };
     })();
 
     // -----------------------------------------------------------------------

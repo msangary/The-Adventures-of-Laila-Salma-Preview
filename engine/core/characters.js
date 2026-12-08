@@ -4020,6 +4020,7 @@ window.LailaSalma = window.LailaSalma || {};
     function collectStatic(node) {
       for (let i = 0; i < node.children.length; i++) {
         const ch = node.children[i];
+        if (!ch || ch.isInstancedMesh || ch.userData?.dynamic || ch.userData?.noBatch) continue;
         if (ch !== bone && boneSet && boneSet.has(ch)) continue;
         if (protectedSet && protectedSet.has(ch)) continue;
         if (ch.isMesh) {

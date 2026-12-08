@@ -1779,13 +1779,119 @@ body.on-title-screen #toast {
   .fishing-album { display: none; }
 }
 
-#monorail-banner {
+#monorail-banner, #swan-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
   top: auto;
   bottom: 84px;
-  max-width: min(92vw, 640px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 650px);
   white-space: nowrap;
   background: rgba(240, 253, 250, 0.96);
   border: 3px solid #14b8a6;
   color: #134e4a;
 }
-#monorail-banner.hidden { display: none !important; }
+#swan-banner {
+  background: rgba(240, 249, 255, 0.96);
+  border-color: #0284c7;
+  color: #0c4a6e;
+}
+#monorail-banner.hidden, #swan-banner.hidden, #telescope-overlay.hidden { display: none !important; }
+
+#telescope-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+}
+.telescope-vignette {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 248, 225, 0.02) 0%, rgba(255, 244, 214, 0.05) 31%, rgba(24, 18, 12, 0.72) 44%, rgba(12, 10, 8, 0.90) 64%);
+}
+.telescope-ring {
+  position: relative;
+  width: min(72vmin, 540px);
+  height: min(72vmin, 540px);
+  border-radius: 50%;
+  border: 7px solid #d4a348;
+  box-shadow: 0 0 0 3px #7c5816, inset 0 0 28px rgba(212, 163, 72, 0.35), 0 0 40px rgba(0, 0, 0, 0.65);
+}
+.telescope-cross-h, .telescope-cross-v {
+  position: absolute;
+  background: rgba(255, 236, 179, 0.52);
+}
+.telescope-cross-h {
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+}
+.telescope-cross-v {
+  top: 12%;
+  bottom: 12%;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+}
+.telescope-center-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(254, 240, 138, 0.88);
+  transform: translate(-50%, -50%);
+}
+#telescope-target-badge {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  pointer-events: auto;
+  background: rgba(255, 251, 235, 0.96);
+  border: 3px solid #d97706;
+  color: #451a03;
+  padding: 7px 16px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 92vw;
+  white-space: nowrap;
+}
+#telescope-controls {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  max-width: 95vw;
+  background: rgba(255, 251, 235, 0.96);
+  border: 3px solid #d4a348;
+}
+#telescope-controls .tele-spot-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0369a1;
+}
+@media (max-width: 680px) {
+  #telescope-landmark-sub { display: none; }
+}

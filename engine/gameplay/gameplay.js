@@ -1584,6 +1584,210 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.updateHUD) LS.updateHUD();
   };
 
+  LS.startSwanBoatRide = function () {
+    if (LS.runtime.swanBoatRide || LS.runtime.monorailRide || LS.runtime.telescopeView || LS.runtime.balloonRide || LS.runtime.safariRide || LS.runtime.modalOpen || LS.runtime.traveling || LS.runtime.eating) return;
+    const W = LS.activeWorld;
+    if (!W || !W.setSwanBoatRideProgress) return;
+    if (LS.runtime.hometownBikeOn) {
+      LS.runtime.hometownBikeOn = false;
+      const bBtn = document.getElementById('btn-bike');
+      if (bBtn) bBtn.classList.remove('active');
+      if (W.homeBikes) {
+        if (W.homeBikes.laila) W.homeBikes.laila.visible = false;
+        if (W.homeBikes.salma) W.homeBikes.salma.visible = false;
+      }
+    }
+    LS.runtime.nearZone = null;
+    LS.runtime.swanBoatRide = { t: 0, duration: 17.5, stage: 0 };
+    W.setSwanBoatRideProgress(0);
+    const statusEl = document.getElementById('swan-status');
+    if (statusEl) statusEl.textContent = '🦢 Swan Pedal Boat Cruise • Casting Off Past the Marina Feluccas!';
+    const ban = document.getElementById('swan-banner');
+    if (ban) ban.classList.remove('hidden');
+    const prompt = document.getElementById('interact-prompt');
+    const mobBtn = document.getElementById('btn-interact-mobile');
+    if (prompt) prompt.classList.add('hidden');
+    if (mobBtn) mobBtn.classList.add('hidden');
+    LS.playSFX('splash');
+    if (LS.setSalmaBubbleText) {
+      LS.setSalmaBubbleText('Pedal, pedal, Laila!! Our Pearl Swan Boat is gliding right out onto the sparkling river!! 🦢💦', 4600);
+    }
+    LS.showToast('🦢 Cast off! Cruising the Riverfront in the Marina Swan Pedal Boat!');
+  };
+
+  LS.finishSwanBoatRide = function (skipped) {
+    if (!LS.runtime.swanBoatRide) return;
+    LS.runtime.swanBoatRide = null;
+    const ban = document.getElementById('swan-banner');
+    if (ban) ban.classList.add('hidden');
+    const W = LS.activeWorld;
+    if (W && W.resetSwanBoatMooring) W.resetSwanBoatMooring();
+    const ex = (W && W.swanBoatExitPos) ? W.swanBoatExitPos : { x: -61.8, y: 0.22, z: 49.5, rotY: 1.4 };
+    const gy = (W && W.getGroundHeight) ? W.getGroundHeight(ex.x, ex.z) : (ex.y || 0);
+    if (LS.chars.laila && LS.chars.laila.root) {
+      LS.chars.laila.root.position.set(ex.x, gy, ex.z);
+      LS.chars.laila.root.rotation.y = ex.rotY || 0;
+      LS.chars.laila.leftLeg.rotation.x = 0;
+      LS.chars.laila.rightLeg.rotation.x = 0;
+      LS.chars.laila.rightArm.rotation.z = 0;
+      LS.chars.laila.rightArm.rotation.x = 0;
+      if (LS.applyArticulatedPose) LS.applyArticulatedPose(LS.chars.laila, 0, 'idle', 0);
+    }
+    if (LS.chars.salma && LS.chars.salma.root) {
+      const sGy = (W && W.getGroundHeight) ? W.getGroundHeight(ex.x - 0.15, ex.z - 1.15) : gy;
+      LS.chars.salma.root.position.set(ex.x - 0.15, sGy, ex.z - 1.15);
+      LS.chars.salma.root.rotation.y = ex.rotY || 0;
+      LS.chars.salma.leftLeg.rotation.x = 0;
+      LS.chars.salma.rightLeg.rotation.x = 0;
+      LS.chars.salma.rightArm.rotation.z = 0;
+      LS.chars.salma.rightArm.rotation.x = 0;
+      if (LS.applyArticulatedPose) LS.applyArticulatedPose(LS.chars.salma, 0, 'idle', 0);
+    }
+    LS.addCoins(25);
+    LS.addXP(22);
+    LS.unlockStamp('home_swan_boat');
+    if (LS.completeCozyMission) { try { LS.completeCozyMission('play'); } catch (e) {} }
+    LS.playSFX('correct');
+    LS.showToast(skipped
+      ? '🦢⚓ Moored safely back at Waterfront Marina Dock #2! (+25c & +22 XP!)'
+      : '🦢🌊 Magical Swan Pedal Boat River Cruise complete! (+25c & +22 XP!)');
+    if (LS.updateHUD) LS.updateHUD();
+  };
+
+  function computeLandmarkAngles(eye, target) {
+    const dx = target.x - eye.x;
+    const dy = target.y - eye.y;
+    const dz = target.z - eye.z;
+    const horiz = Math.max(0.1, Math.hypot(dx, dz));
+    return {
+      yaw: Math.atan2(dx, dz),
+      pitch: Math.atan2(dy, horiz)
+    };
+  }
+
+  LS.updateTelescopeBadge = function (curYaw) {
+    const W = LS.activeWorld;
+    const tv = LS.runtime.telescopeView;
+    if (!W || !W.telescopeLandmarks || !W.telescopeEyePos || !tv) return;
+    let bestIdx = 0;
+    let bestDist = 999;
+    W.telescopeLandmarks.forEach((lm, idx) => {
+      const ang = computeLandmarkAngles(W.telescopeEyePos, lm.lookAt);
+      const d = Math.abs(ang.yaw - curYaw);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    const titleEl = document.getElementById('telescope-landmark-title');
+    if (titleEl) {
+      titleEl.textContent = bestDist < 0.34
+        ? W.telescopeLandmarks[bestIdx].title
+        : 'Scanning Shimmering Southern River Bay 🌊';
+    }
+    document.querySelectorAll('#telescope-controls .tele-spot-btn').forEach((btn, idx) => {
+      btn.classList.toggle('active', bestDist < 0.34 && idx === bestIdx);
+    });
+  };
+
+  LS.panCornicheTelescopeTo = function (spotIdx) {
+    const W = LS.activeWorld;
+    const tv = LS.runtime.telescopeView;
+    if (!W || !W.telescopeLandmarks || !W.telescopeEyePos || !tv) return;
+    const lm = W.telescopeLandmarks[spotIdx];
+    if (!lm) return;
+    const ang = computeLandmarkAngles(W.telescopeEyePos, lm.lookAt);
+    tv.targetYaw = ang.yaw;
+    tv.targetPitch = ang.pitch;
+    tv.activeSpot = spotIdx;
+    LS.playTone(640 + spotIdx * 55, 0.08, 'sine', 0, 0.10);
+    if (LS.setSalmaBubbleText && lm.salmaLine) {
+      LS.setSalmaBubbleText(lm.salmaLine, 4200);
+    }
+    LS.updateTelescopeBadge(ang.yaw);
+  };
+
+  LS.toggleTelescopeZoom = function () {
+    const tv = LS.runtime.telescopeView;
+    if (!tv) return;
+    tv.zoomHigh = !tv.zoomHigh;
+    tv.targetFov = tv.zoomHigh ? 16 : 26;
+    const zBtn = document.getElementById('btn-telescope-zoom');
+    if (zBtn) zBtn.textContent = tv.zoomHigh ? '🔍 3.5x' : '🔍 2x';
+    LS.playTone(tv.zoomHigh ? 780 : 560, 0.07, 'triangle', 0, 0.10);
+  };
+
+  LS.openCornicheTelescope = function () {
+    if (LS.runtime.telescopeView || LS.runtime.swanBoatRide || LS.runtime.monorailRide || LS.runtime.modalOpen || LS.runtime.traveling || LS.runtime.eating) return;
+    const W = LS.activeWorld;
+    if (!W || !W.telescopeEyePos || !W.telescopeLandmarks) return;
+    if (LS.runtime.hometownBikeOn) {
+      LS.runtime.hometownBikeOn = false;
+      const bBtn = document.getElementById('btn-bike');
+      if (bBtn) bBtn.classList.remove('active');
+      if (W.homeBikes) {
+        if (W.homeBikes.laila) W.homeBikes.laila.visible = false;
+        if (W.homeBikes.salma) W.homeBikes.salma.visible = false;
+      }
+    }
+    const cam = LS.getCamera ? LS.getCamera() : null;
+    const initLm = W.telescopeLandmarks[2] || W.telescopeLandmarks[0];
+    const initAng = computeLandmarkAngles(W.telescopeEyePos, initLm.lookAt);
+    LS.runtime.nearZone = null;
+    LS.runtime.telescopeView = {
+      savedFov: cam ? cam.fov : 54,
+      yaw: initAng.yaw,
+      pitch: initAng.pitch,
+      targetYaw: initAng.yaw,
+      targetPitch: initAng.pitch,
+      fov: 26,
+      targetFov: 26,
+      zoomHigh: false,
+      activeSpot: 2
+    };
+    const zBtn = document.getElementById('btn-telescope-zoom');
+    if (zBtn) zBtn.textContent = '🔍 2x';
+    const ov = document.getElementById('telescope-overlay');
+    if (ov) ov.classList.remove('hidden');
+    const prompt = document.getElementById('interact-prompt');
+    const mobBtn = document.getElementById('btn-interact-mobile');
+    if (prompt) prompt.classList.add('hidden');
+    if (mobBtn) mobBtn.classList.add('hidden');
+
+    const firstTime = !(LS.state.stamps && LS.state.stamps.includes('home_telescope'));
+    LS.unlockStamp('home_telescope');
+    if (firstTime) {
+      LS.addCoins(20);
+      LS.addXP(20);
+    } else {
+      LS.addXP(5);
+    }
+    if (LS.completeCozyMission) { try { LS.completeCozyMission('play'); } catch (e) {} }
+    LS.playSFX('coin');
+    LS.updateTelescopeBadge(initAng.yaw);
+    if (LS.setSalmaBubbleText && initLm.salmaLine) {
+      LS.setSalmaBubbleText(initLm.salmaLine, 4400);
+    }
+    LS.showToast(firstTime
+      ? '🔭 Brass Riverfront Telescope! Pan across 4 landmarks! (+20c & +20 XP!)'
+      : '🔭 Looking out across the sparkling Riverfront Bay!');
+    if (LS.updateHUD) LS.updateHUD();
+  };
+
+  LS.closeCornicheTelescope = function () {
+    const tv = LS.runtime.telescopeView;
+    if (!tv) return;
+    LS.runtime.telescopeView = null;
+    const ov = document.getElementById('telescope-overlay');
+    if (ov) ov.classList.add('hidden');
+    const cam = LS.getCamera ? LS.getCamera() : null;
+    if (cam) {
+      cam.fov = tv.savedFov || 54;
+      cam.updateProjectionMatrix();
+    }
+    LS.playTone(480, 0.07, 'sine', 0, 0.09);
+  };
+
   LS.startBalloonRide = function () {
     if (LS.runtime.balloonRide || LS.runtime.safariRide || LS.runtime.modalOpen || LS.runtime.traveling) return;
     if (!LS.activeWorld || !LS.activeWorld.hotAirBalloon) return;
@@ -2184,6 +2388,46 @@ window.LailaSalma = window.LailaSalma || {};
     if (btnSkipBalloon) btnSkipBalloon.addEventListener('click', () => LS.finishBalloonRide(true));
     const btnSkipMonorail = document.getElementById('btn-skip-monorail');
     if (btnSkipMonorail) btnSkipMonorail.addEventListener('click', () => { if (LS.finishMonorailRide) LS.finishMonorailRide(true); });
+    const btnSkipSwan = document.getElementById('btn-skip-swan');
+    if (btnSkipSwan) btnSkipSwan.addEventListener('click', () => { if (LS.finishSwanBoatRide) LS.finishSwanBoatRide(true); });
+
+    // Corniche Brass Telescope UI Controls & Touch/Mouse Drag Panning
+    document.querySelectorAll('#telescope-controls .tele-spot-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-spot'), 10);
+        if (!Number.isNaN(idx) && LS.panCornicheTelescopeTo) LS.panCornicheTelescopeTo(idx);
+      });
+    });
+    const btnTeleZoom = document.getElementById('btn-telescope-zoom');
+    if (btnTeleZoom) btnTeleZoom.addEventListener('click', () => { if (LS.toggleTelescopeZoom) LS.toggleTelescopeZoom(); });
+    const btnTeleExit = document.getElementById('btn-telescope-exit');
+    if (btnTeleExit) btnTeleExit.addEventListener('click', () => { if (LS.closeCornicheTelescope) LS.closeCornicheTelescope(); });
+
+    let teleDrag = null;
+    window.addEventListener('pointerdown', e => {
+      if (!LS.runtime.telescopeView) return;
+      if (e.target && e.target.closest && e.target.closest('button, #hud-left, #hud-top-right, #joystick-zone')) return;
+      teleDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointermove', e => {
+      if (!teleDrag || e.pointerId !== teleDrag.id || !LS.runtime.telescopeView) return;
+      const dx = e.clientX - teleDrag.x;
+      const dy = e.clientY - teleDrag.y;
+      teleDrag.x = e.clientX;
+      teleDrag.y = e.clientY;
+      const tv = LS.runtime.telescopeView;
+      tv.targetYaw = Math.max(-1.56, Math.min(1.56, tv.targetYaw + dx * 0.0032));
+      tv.targetPitch = Math.max(-0.22, Math.min(0.28, tv.targetPitch + dy * 0.0022));
+    });
+    window.addEventListener('pointerup', e => {
+      if (teleDrag && e.pointerId === teleDrag.id) teleDrag = null;
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (LS.runtime.telescopeView && LS.closeCornicheTelescope) LS.closeCornicheTelescope();
+        else if (LS.runtime.swanBoatRide && LS.finishSwanBoatRide) LS.finishSwanBoatRide(true);
+      }
+    });
 
     // Safari Glamping Tent Decorator Tabs
     const stRug = document.getElementById('sttab-rug');

@@ -500,7 +500,12 @@ window.LailaSalma = window.LailaSalma || {};
       W.colliders.push({ type: 'obb', x: x, z: z, rotY: rotY, hx: hx, hz: hz });
     }
 
-    W.getGroundHeight = function (x, z) { return W.pierHeightAt ? W.pierHeightAt(x, z) : 0; };
+    W.getGroundHeight = function (x, z) {
+      return Math.max(
+        W.pierHeightAt ? W.pierHeightAt(x, z) : 0,
+        W.marinaHeightAt ? W.marinaHeightAt(x, z) : 0
+      );
+    };
 
     // Sky Dome + Horizon Hills
     safeRun('sky', () => {
@@ -604,7 +609,8 @@ window.LailaSalma = window.LailaSalma || {};
           if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.0) return false; // Gedo Mahmoud's garden
           if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo
           if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade
-          if (Math.abs(x - 2) < 18 && z > 22 && z < 45) return false; // Galleria
+          if (Math.abs(x - 2) < 19 && z > 21 && z < 51) return false; // Galleria + Telescope Belvedere
+          if (x > -77 && x < -35 && z > 35) return false; // Waterfront Marina Boardwalk
           if (x > 46 && z > 30) return false; // Mai & Mostafa
           if (x > 60 && x < 90 && z > 2 && z < 30) return false; // Community Park
           if (z < -60 && x < -25) return false; // Airport apron
@@ -1074,15 +1080,15 @@ window.LailaSalma = window.LailaSalma || {};
         },
         {
           name: 'Yassin (Galleria) ⚽',
-          line: 'Hey {leader}! Check out the huge Pedestrian Galleria and outdoor escalators! 🛍️✨',
+          line: 'Hey {leader}! Step out to the Brass Telescope Belvedere just south of our Galleria Fountain! 🔭🛍️',
           lines: [
-            'Hey {leader}! Check out the huge Pedestrian Galleria and outdoor escalators! 🛍️✨',
-            'Did you see Mochi wagging his tail by his doghouse, {leader}? 🐕💛',
-            'Let\'s play hide-and-seek and find all 5 neighborhood puppies, {leader}! 🐶'
+            'Hey {leader}! Step out to the Brass Telescope Belvedere just south of our Galleria Fountain! 🔭🛍️',
+            'Through the Brass Telescope you can spot Emerald Islet Lighthouse, Feluccas & the Swan Boats, {leader}! 🏮🦢',
+            'Let\'s play hide-and-seek and find all 5 neighborhood puppies too, {leader}! 🐶'
           ],
-          pos: new THREE.Vector3(2.0, 0, 41.0),
+          pos: new THREE.Vector3(2.0, 0, 42.6),
           baseRot: Math.PI,
-          patrol: { axis: 'x', center: 2.0, range: 6.0, speed: 1.2 },
+          patrol: { axis: 'x', center: 2.0, range: 5.8, speed: 1.2 },
           char: { scale: 0.72, skinColor: 0xd8a382, hairColor: 0x1e1612, topColor: 0x22c55e, bottomColor: 0x1e3a5f, pants: true }
         },
         {
@@ -1113,15 +1119,15 @@ window.LailaSalma = window.LailaSalma || {};
         },
         {
           name: 'Uncle Adel (Marina) ⛵',
-          line: 'Look at the cute Swan Pedal Boats & Feluccas down at the Waterfront Marina, {leader}! 🦢⛵',
+          line: 'Ahlan {leader}! Walk out onto Marina Dock #2 to hop into our Pearl-White Swan Pedal Boat for a river cruise! 🦢🌊',
           lines: [
-            'Look at the cute Swan Pedal Boats & Feluccas down at the Waterfront Marina, {leader}! 🦢⛵',
-            'Walk east along the Corniche to reach Mai & Mostafa\'s Apartments Tower, {leader}! 🏙️',
-            'Such a warm golden afternoon along the riverfront, {leader}! ☀️'
+            'Ahlan {leader}! Walk out onto Marina Dock #2 to hop into our Pearl-White Swan Pedal Boat for a river cruise! 🦢🌊',
+            'Watch the white-sailed Feluccas gliding past Emerald Islet Lighthouse out on the bay, {leader}! ⛵🏮',
+            'Walk east along the Corniche to look through the Brass Telescope or visit Mai & Mostafa\'s Tower! 🔭🏙️'
           ],
-          pos: new THREE.Vector3(-42.0, 0, 39.5),
+          pos: new THREE.Vector3(-42.0, 0, 39.2),
           baseRot: Math.PI * 0.2,
-          patrol: { axis: 'x', center: -42.0, range: 6.0, speed: 0.95 },
+          patrol: { axis: 'x', center: -42.0, range: 5.5, speed: 0.95 },
           char: { scale: 0.96, skinColor: 0xcf9b78, hairColor: 0x71717a, topColor: 0xd97706, bottomColor: 0x3f3f46, pants: true, faceOpts: { glasses: true } }
         },
         {
@@ -1301,6 +1307,7 @@ window.LailaSalma = window.LailaSalma || {};
       if (W.lagoonAnimate) W.lagoonAnimate(dt, elapsed);
       if (W.townSquareAnimate) W.townSquareAnimate(dt, elapsed);
       if (W.cosmoAnimate) W.cosmoAnimate(dt, elapsed);
+      if (W.marinaAnimate) W.marinaAnimate(dt, elapsed);
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
       if (W.gateArmPivot && LS.chars && LS.chars.laila) {
@@ -1370,6 +1377,12 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.lineTo(0, Hpx);
       ctx.closePath();
       ctx.fill();
+
+      // Emerald Islet Harbor Lighthouse on Southern River
+      ctx.fillStyle = '#4c9e47';
+      ctx.beginPath(); ctx.arc(toX(4.0), toY(84.0), 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(toX(4.0), toY(84.0), 1.6, 0, Math.PI * 2); ctx.fill();
 
       // Curved Radiating Spline Roads
       ctx.strokeStyle = '#d9ccb2';
@@ -1458,7 +1471,11 @@ window.LailaSalma = window.LailaSalma || {};
       if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
       if (dd.gedoMahmoudHouse) drawRotBox(dd.gedoMahmoudHouse.x, dd.gedoMahmoudHouse.z, dd.gedoMahmoudHouse.rotY, 7, 5, '#d4a24c');
       if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
-      if (dd.galleria) drawRotBox(dd.galleria.x, dd.galleria.z, dd.galleria.rotY, 12, 7, '#0f766e');
+      if (dd.galleria) drawRotBox(dd.galleria.x, dd.galleria.z, dd.galleria.rotY, 12, 7.5, '#0f766e');
+      if (dd.marina) drawRotBox(dd.marina.x, dd.marina.z + 3.0, dd.marina.rotY, 17, 4.5, '#9a6b43');
+      // Brass Telescope Belvedere dot south of Galleria
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(toX(2.5), toY(50.2), 2.4, 0, Math.PI * 2); ctx.fill();
 
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('HOME', toX(0), toY(0));
@@ -1469,6 +1486,7 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.fillText('COSMO', toX(54), toY(-36));
       ctx.fillText('SHOP', toX(73.5), toY(-29));
       ctx.fillText('GALLERIA', toX(2), toY(34));
+      ctx.fillText('MARINA', toX(-56), toY(45));
     };
 
     return W;
