@@ -296,31 +296,38 @@ window.LailaSalma = window.LailaSalma || {};
   let bootWorldNow = null;
 
   let titleDismissPending = false;
-  LS.dismissTitleScreen = function () {
+  LS.dismissTitleScreen = function (force) {
+    const forceNow = (force === true) || titleDismissPending;
     const ts = document.getElementById('title-screen');
     if (!LS.runtime.titleScreenActive && ts && ts.classList.contains('title-hidden')) {
       return;
     }
+    const startBtn = document.getElementById('btn-play-adventure') || document.getElementById('btn-start');
     try { if (LS.unlockAudio) LS.unlockAudio(); } catch (_) {}
     try { if (bootWorldNow) bootWorldNow(); } catch (_) {}
-    if (LS.areCoreGLBsReady && !LS.areCoreGLBsReady() && LS.waitForCoreGLBs) {
-      if (titleDismissPending) return;
+    if (!forceNow && LS.areCoreGLBsReady && !LS.areCoreGLBsReady() && LS.waitForCoreGLBs) {
       titleDismissPending = true;
-      const startBtn = document.getElementById('btn-start');
       if (startBtn && !startBtn.dataset.origLabel) {
         startBtn.dataset.origLabel = startBtn.innerHTML;
       }
-      if (startBtn) startBtn.textContent = '✨ Loading 3D Characters...';
-      LS.waitForCoreGLBs(8000).finally(() => {
+      if (startBtn) startBtn.textContent = '🌸 Starting Adventure...';
+      LS.waitForCoreGLBs(1100).finally(() => {
         titleDismissPending = false;
         if (startBtn && startBtn.dataset.origLabel) {
           startBtn.innerHTML = startBtn.dataset.origLabel;
         }
         if (LS.runtime.titleScreenActive) {
-          LS.dismissTitleScreen();
+          LS.dismissTitleScreen(true);
         }
       });
       return;
+    }
+    titleDismissPending = false;
+    if (startBtn && startBtn.dataset.origLabel) {
+      startBtn.innerHTML = startBtn.dataset.origLabel;
+    }
+    if (LS.ensurePlayableCharactersVisible) {
+      try { LS.ensurePlayableCharactersVisible(); } catch (_) {}
     }
     LS.runtime.titleScreenActive = false;
     window.__lsPendingStart = false;
@@ -1977,7 +1984,10 @@ window.LailaSalma = window.LailaSalma || {};
     }, { passive: false });
 
     const playAdvBtn = document.getElementById('btn-play-adventure');
-    if (playAdvBtn) playAdvBtn.addEventListener('click', LS.dismissTitleScreen);
+    if (playAdvBtn && !playAdvBtn.dataset.lsStartBound) {
+      playAdvBtn.dataset.lsStartBound = '1';
+      playAdvBtn.addEventListener('click', () => LS.dismissTitleScreen());
+    }
 
     document.getElementById('btn-passport').addEventListener('click', LS.openPassportModal);
     const questBtn = document.getElementById('btn-quests');

@@ -1174,7 +1174,13 @@ window.LailaSalma = window.LailaSalma || {};
   };
 
   const pendingGLBPromises = [];
+  const playableGLBPromises = [];
   let pendingGLBCount = 0;
+  let pendingPlayableGLBCount = 0;
+
+  function isPlayableStyle(portraitStyle) {
+    return portraitStyle === 'laila' || portraitStyle === 'salma';
+  }
 
   function ensureInterimCharacterVisible(charObj, portraitStyle) {
     if (!charObj || charObj.glbRig) return;
@@ -1185,20 +1191,36 @@ window.LailaSalma = window.LailaSalma || {};
     }
   }
 
+  LS.ensurePlayableCharactersVisible = function () {
+    if (!LS.chars) return;
+    ensureInterimCharacterVisible(LS.chars.laila, 'laila');
+    ensureInterimCharacterVisible(LS.chars.salma, 'salma');
+  };
+
   LS.preloadCoreGLBs = function () {
     const manifest = LS.GLB_CHARACTER_MANIFEST || {};
-    const urls = Object.keys(manifest).map(k => manifest[k]).filter(Boolean);
-    return Promise.all(urls.map(u => fetchGLBBuffer(u).catch(() => null)));
+    const playableUrls = ['laila', 'salma'].map(k => manifest[k]).filter(Boolean);
+    const npcUrls = Object.keys(manifest)
+      .filter(k => !isPlayableStyle(k))
+      .map(k => manifest[k])
+      .filter(Boolean);
+    return Promise.all(playableUrls.map(u => fetchGLBBuffer(u).catch(() => null))).then(() => {
+      // Stream background NPC GLBs (e.g. mom.glb 10MB, dad.glb 3.6MB) after Laila & Salma finish
+      setTimeout(() => {
+        npcUrls.forEach(u => { fetchGLBBuffer(u).catch(() => null); });
+      }, 250);
+    });
   };
 
   LS.areCoreGLBsReady = function () {
-    return pendingGLBCount === 0;
+    return pendingPlayableGLBCount === 0;
   };
 
   LS.attachGLBIfConfigured = function (charObj, portraitStyle) {
     if (!charObj || !portraitStyle) return null;
     const url = LS.GLB_CHARACTER_MANIFEST && LS.GLB_CHARACTER_MANIFEST[portraitStyle];
     if (!url) return null;
+    const playable = isPlayableStyle(portraitStyle);
 
     // Keep the old procedural body hidden while the updated 3D .glb downloads so
     // characters NEVER flash an outdated design at boot or across world changes!
@@ -1225,8 +1247,18 @@ window.LailaSalma = window.LailaSalma || {};
         });
     };
 
+    // Let Laila & Salma download at full speed before fetching large background NPC GLBs
+    const startFetch = () => {
+      if (playable || !playableGLBPromises.length) return loadWithRetry(0);
+      return Promise.race([
+        Promise.all(playableGLBPromises.slice()),
+        new Promise(resolve => setTimeout(resolve, 2200))
+      ]).then(() => loadWithRetry(0));
+    };
+
     pendingGLBCount++;
-    const p = loadWithRetry(0)
+    if (playable) pendingPlayableGLBCount++;
+    const p = startFetch()
       .then(rig => LS.attachGLBRigToCharacter(charObj, rig, portraitStyle))
       .catch(err => {
         console.warn('[GLB] Keeping visible fallback character for', portraitStyle, err);
@@ -1235,15 +1267,18 @@ window.LailaSalma = window.LailaSalma || {};
       })
       .finally(() => {
         pendingGLBCount = Math.max(0, pendingGLBCount - 1);
+        if (playable) pendingPlayableGLBCount = Math.max(0, pendingPlayableGLBCount - 1);
       });
     pendingGLBPromises.push(p);
+    if (playable) playableGLBPromises.push(p);
     return p;
   };
 
   LS.waitForCoreGLBs = function (timeoutMs) {
-    if (!pendingGLBPromises.length) return Promise.resolve();
-    const all = Promise.all(pendingGLBPromises.slice());
-    const limit = timeoutMs || 15000;
+    const list = playableGLBPromises.length ? playableGLBPromises : pendingGLBPromises;
+    if (!list.length) return Promise.resolve();
+    const all = Promise.all(list.slice());
+    const limit = timeoutMs || 1500;
     return Promise.race([
       all,
       new Promise(resolve => setTimeout(resolve, limit))

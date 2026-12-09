@@ -1197,6 +1197,10 @@ body.on-title-screen #hud-bottom-right,
 body.on-title-screen #joystick-zone,
 body.on-title-screen #controls-hint,
 body.on-title-screen #interact-prompt,
+body.on-title-screen #monorail-banner,
+body.on-title-screen #swan-banner,
+body.on-title-screen #telescope-overlay,
+body.on-title-screen #fishing-modal,
 body.on-title-screen #toast {
   opacity: 0 !important;
   pointer-events: none !important;
