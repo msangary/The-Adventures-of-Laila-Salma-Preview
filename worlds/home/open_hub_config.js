@@ -51,9 +51,9 @@ window.LailaSalma = window.LailaSalma || {};
       interiorPitchRad: 0.36
     },
 
-    // 3. Horizon Exponential Fog
+    // 3. Horizon Exponential Fog (synced with LS.GRAPHICS_CONFIG.fog)
     fog: {
-      densityDay: 0.0036,
+      densityDay: 0.0014,
       densitySunset: 0.0044,
       densityNight: 0.0054,
       skyDomeRadius: 270

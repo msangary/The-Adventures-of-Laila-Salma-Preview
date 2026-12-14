@@ -1248,10 +1248,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.createContactShadowTexture) {
       const shadowDisc = new THREE.Mesh(
         new THREE.PlaneGeometry(0.86, 0.86),
-        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.024;
+      shadowDisc.position.y = 0.04;
+      shadowDisc.renderOrder = 1;
       shadowDisc.userData.noOutline = true;
       shadowDisc.userData.noCamClip = true;
       root.add(shadowDisc);
@@ -1904,10 +1905,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.createContactShadowTexture) {
       const shadowDisc = new THREE.Mesh(
         new THREE.PlaneGeometry(0.95, 0.95),
-        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.024;
+      shadowDisc.position.y = 0.04;
+      shadowDisc.renderOrder = 1;
       shadowDisc.userData.noOutline = true;
       shadowDisc.userData.noCamClip = true;
       modelWrap.add(shadowDisc);
@@ -2337,10 +2339,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.createContactShadowTexture) {
       const shadowDisc = new THREE.Mesh(
         new THREE.PlaneGeometry(0.86, 0.86),
-        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.024;
+      shadowDisc.position.y = 0.04;
+      shadowDisc.renderOrder = 1;
       shadowDisc.userData.noOutline = true;
       shadowDisc.userData.noCamClip = true;
       root.add(shadowDisc);
@@ -3302,10 +3305,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.createContactShadowTexture) {
       const shadowDisc = new THREE.Mesh(
         new THREE.PlaneGeometry(0.86, 0.86),
-        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.024;
+      shadowDisc.position.y = 0.04;
+      shadowDisc.renderOrder = 1;
       shadowDisc.userData.noOutline = true;
       shadowDisc.userData.noCamClip = true;
       root.add(shadowDisc);
@@ -3593,10 +3597,11 @@ window.LailaSalma = window.LailaSalma || {};
     if (LS.createContactShadowTexture) {
       const shadowDisc = new THREE.Mesh(
         new THREE.PlaneGeometry(0.95, 0.95),
-        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.024;
+      shadowDisc.position.y = 0.04;
+      shadowDisc.renderOrder = 1;
       shadowDisc.userData.noOutline = true;
       shadowDisc.userData.noCamClip = true;
       root.add(shadowDisc);
@@ -4458,7 +4463,7 @@ window.LailaSalma = window.LailaSalma || {};
     );
     LS.chars.npcs.forEach((npc, idx) => {
       const dist = npc.model.root.position.distanceTo(playerPos);
-      if (isOpenHub && dist > 34) {
+      if (isOpenHub && dist > 20) {
         npc.model.root.visible = false;
         return;
       }

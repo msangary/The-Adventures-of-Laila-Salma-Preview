@@ -1980,7 +1980,8 @@ window.LailaSalma = window.LailaSalma || {};
       'safari-guide-modal', 'safari-campfire-modal', 'safari-tent-modal',
       'kitchen-modal', 'piano-modal', 'tv-game-modal', 'home-restaurant-modal', 'globe-modal', 'quest-modal',
       'eatery-modal', 'yiwan-modal', 'cosmo-arcade-modal', 'mai-lasagna-modal', 'board-game-modal',
-      'ngsc-game-modal', 'wave1-game-modal', 'bookshelf-modal', 'fishing-modal'
+      'ngsc-game-modal', 'wave1-game-modal', 'bookshelf-modal', 'fishing-modal',
+      'gelato-modal', 'library-discovery-modal', 'bakery-modal'
     ].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
@@ -3679,6 +3680,294 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     const modal = document.getElementById('wave1-game-modal');
+    if (modal) modal.classList.remove('hidden');
+  };
+
+  // =========================================================================
+  // AREA 5: INTERACTIVE PASTEL GELATO CART & KIDS' LIBRARY DISCOVERY MUSEUM
+  // =========================================================================
+  const GELATO_FLAVORS = [
+    {
+      id: 'mango_swirl',
+      emoji: '🥭🍦',
+      name: 'Sunny Ismailia Mango Swirl Cone',
+      desc: 'Golden honey-mango scoop in a crispy waffle cone — restores 100% stamina + 45s Breeze Speed Boost!',
+      cost: 8,
+      xp: 18,
+      speedMult: 1.24,
+      salmaLine: 'YUMMM!! Mango gelato is so cold and sunny!! Let’s race down the promenade!! 🥭🍦✨'
+    },
+    {
+      id: 'strawberry_blossom',
+      emoji: '🍓🍨',
+      name: 'Strawberry Blossom Double Scoop',
+      desc: 'Sweet berry-rose gelato topped with a white chocolate star — +22 XP + 45s Promenade Boost!',
+      cost: 10,
+      xp: 22,
+      speedMult: 1.26,
+      salmaLine: 'Look Laila, mine has a little star on top!! Berry Blossom is the best!! 🍓⭐'
+    },
+    {
+      id: 'pistachio_crunch',
+      emoji: '💚🍦',
+      name: 'Royal Pistachio & Honey Waffle Cone',
+      desc: 'Creamy roasted pistachio gelato with golden honeycomb crunch — +26 XP + 50s Super Breeze Boost!',
+      cost: 12,
+      xp: 26,
+      speedMult: 1.28,
+      salmaLine: 'Crunchy honey pistachio!! We can zoom all the way to the Marina now!! 💚🍨✨'
+    }
+  ];
+
+  LS.openGelatoModal = function () {
+    if (LS.runtime.modalOpen || LS.runtime.traveling) return;
+    LS.runtime.modalOpen = true;
+    const leader = LS.getLeaderName ? LS.getLeaderName() : 'Laila';
+    const greet = document.getElementById('gelato-greeting');
+    const list = document.getElementById('gelato-menu-list');
+    const msg = document.getElementById('gelato-msg');
+    if (greet) {
+      greet.textContent = '“Ciao, ' + leader + ' & Salma! Pick a freshly scooped waffle cone from our pastel gelato cart!”';
+    }
+    if (msg) msg.textContent = '';
+    if (list) {
+      list.innerHTML = '';
+      GELATO_FLAVORS.forEach(fl => {
+        const row = document.createElement('div');
+        row.className = 'ramen-item';
+        const info = document.createElement('div');
+        info.innerHTML =
+          '<strong>' + fl.emoji + ' ' + fl.name + '</strong> ' +
+          '<span class="pw-bonus">' + fl.cost + 'c · +' + fl.xp + ' XP</span>' +
+          '<div class="ramen-desc">' + fl.desc + '</div>';
+        const btn = document.createElement('button');
+        btn.className = 'btn-small';
+        btn.type = 'button';
+        btn.textContent = '🍨 Scoop (' + fl.cost + 'c)';
+        btn.onclick = () => {
+          if (LS.state.coins < fl.cost) {
+            if (msg) msg.textContent = 'Need ' + fl.cost + 'c! Explore the Discovery Museum or catch a fish at the Pier for coins!';
+            LS.playSFX('wrong');
+            return;
+          }
+          LS.addCoins(-fl.cost);
+          LS.addXP(fl.xp);
+          LS.runtime.stamina = 100;
+          LS.runtime.buff = {
+            name: fl.name,
+            emoji: '🍨',
+            speedMult: fl.speedMult,
+            expiresAt: Date.now() + 45000
+          };
+          LS.unlockStamp('home_gelato');
+          if (LS.completeCozyMission) { try { LS.completeCozyMission('eat'); } catch (_) {} }
+          LS.playSFX('eat');
+          if (LS.setSalmaBubbleText) LS.setSalmaBubbleText(fl.salmaLine, 4500);
+          LS.closeAllModals();
+          LS.showToast('🍨 ' + fl.name + '! Stamina 100% + Promenade Speed Boost! (+' + fl.xp + ' XP)');
+          if (LS.updateHUD) LS.updateHUD();
+        };
+        row.appendChild(info);
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+    }
+    const modal = document.getElementById('gelato-modal');
+    if (modal) modal.classList.remove('hidden');
+  };
+
+  const DISCOVERY_DECKS = [
+    {
+      id: 'dinos',
+      tab: '🦕 Dino Fossils',
+      title: '🦕 Gentle Giants Dinosaur Fossil Lab',
+      fact: 'Egypt’s Western Desert once had lush mangrove rivers where giant plant-eating sauropods like Paralititan walked!',
+      q: 'Which giant long-necked plant-eating dinosaur was discovered in Egypt’s Bahariya Oasis?',
+      opts: ['Paralititan ("Tidal Giant")', 'Triceratops of Alaska', 'Woolly Mammoth'],
+      ans: 0,
+      salmaLine: 'WHOAAA!! A real giant long-necked dinosaur lived right here by ancient rivers!! 🦕🌿'
+    },
+    {
+      id: 'stars',
+      tab: '🌌 Planetarium',
+      title: '🌌 Starlight Constellation Planetarium',
+      fact: 'Under our copper planetarium dome, you can spot Saturn’s icy rings and Orion’s three bright belt stars!',
+      q: 'What are Saturn’s famous sparkling rings mostly made of?',
+      opts: ['Billions of icy snowballs & rock chunks', 'Painted rainbow ribbons', 'Solid golden metal'],
+      ans: 0,
+      salmaLine: 'Billions of flying snowballs around Saturn!! Just like the big planet on Cosmo City!! 🪐✨'
+    },
+    {
+      id: 'stories',
+      tab: '📖 Picture Books',
+      title: '📖 Enchanted Nile Storybook Corner',
+      fact: 'Papyrus reeds growing along sunny riverbanks gave the world its very first paper scrolls for stories and drawings!',
+      q: 'Which tall riverbank plant was woven into the world’s first story scrolls along the Nile?',
+      opts: ['Papyrus reeds', 'Pinecones', 'Cactus needles'],
+      ans: 0,
+      salmaLine: 'Just like the tall green reeds around our Lagoon Pier!! Let’s write our own adventure book, Laila!! 📖💛'
+    }
+  ];
+
+  LS.openLibraryDiscoveryModal = function () {
+    if (LS.runtime.modalOpen || LS.runtime.traveling) return;
+    LS.runtime.modalOpen = true;
+    const tabsEl = document.getElementById('library-discovery-tabs');
+    const stageEl = document.getElementById('library-discovery-stage');
+    const msgEl = document.getElementById('library-discovery-msg');
+    let activeIdx = 0;
+
+    function renderDeck(idx) {
+      activeIdx = idx;
+      const deck = DISCOVERY_DECKS[idx] || DISCOVERY_DECKS[0];
+      if (msgEl) msgEl.textContent = '';
+      if (tabsEl) {
+        tabsEl.innerHTML = '';
+        DISCOVERY_DECKS.forEach((d, di) => {
+          const tb = document.createElement('button');
+          tb.type = 'button';
+          tb.className = di === activeIdx ? 'btn-primary' : 'btn-secondary';
+          tb.style.padding = '7px 12px';
+          tb.style.fontSize = '13px';
+          tb.textContent = d.tab;
+          tb.onclick = () => renderDeck(di);
+          tabsEl.appendChild(tb);
+        });
+      }
+      if (stageEl) {
+        stageEl.innerHTML =
+          '<div class="passport-world-card" style="margin-bottom:10px;">' +
+            '<div style="font-weight:800;font-size:15px;margin-bottom:4px;">' + deck.title + '</div>' +
+            '<div class="ramen-desc" style="margin-bottom:8px;">💡 ' + deck.fact + '</div>' +
+            '<div style="font-weight:700;margin-bottom:8px;">❓ ' + deck.q + '</div>' +
+            '<div id="disc-opts" style="display:flex;flex-direction:column;gap:6px;"></div>' +
+          '</div>';
+        const optBox = stageEl.querySelector('#disc-opts');
+        let answered = false;
+        deck.opts.forEach((optTxt, oi) => {
+          const ob = document.createElement('button');
+          ob.type = 'button';
+          ob.className = 'option-btn';
+          ob.textContent = optTxt;
+          ob.onclick = () => {
+            if (answered) return;
+            if (oi === deck.ans) {
+              answered = true;
+              ob.classList.add('correct');
+              LS.addCoins(22);
+              LS.addXP(24);
+              LS.unlockStamp('home_discovery');
+              if (LS.completeCozyMission) { try { LS.completeCozyMission('quiz'); } catch (_) {} }
+              LS.playSFX('correct');
+              if (LS.setSalmaBubbleText) LS.setSalmaBubbleText(deck.salmaLine, 4800);
+              if (msgEl) msgEl.innerHTML = '🌟 <strong>Discovery Unlocked!</strong> +22c &amp; +24 XP! Try another Discovery Station tab or head outside!';
+              if (LS.updateHUD) LS.updateHUD();
+            } else {
+              ob.classList.add('wrong');
+              LS.playSFX('wrong');
+              if (msgEl) msgEl.textContent = '💡 Almost! Re-read the Discovery clue card above and try another choice!';
+            }
+          };
+          optBox.appendChild(ob);
+        });
+      }
+    }
+
+    renderDeck(0);
+    const modal = document.getElementById('library-discovery-modal');
+    if (modal) modal.classList.remove('hidden');
+  };
+
+  // =========================================================================
+  // AREA 6: NEIGHBORHOOD BAKERY & CAFE KIOSKS (Croissants, Pastries & Juice)
+  // =========================================================================
+  const BAKERY_ITEMS = [
+    {
+      id: 'butter_croissant',
+      emoji: '🥐✨',
+      name: 'Warm Flaky Golden Croissant',
+      desc: 'Crisp buttery layers fresh from the stone oven — refills 100% stamina + +16 XP!',
+      cost: 6,
+      xp: 16,
+      speedMult: 1.18,
+      salmaLine: 'Mmm!! Warm flaky croissants smell like sunshine!! 🥐☀️'
+    },
+    {
+      id: 'honey_brioche',
+      emoji: '🍯🥨',
+      name: 'Honey Blossom Brioche Pastry',
+      desc: 'Glazed golden pastry drizzled with wildflower honey & sesame — +22 XP + Bike Ride Boost!',
+      cost: 9,
+      xp: 22,
+      speedMult: 1.22,
+      salmaLine: 'Sticky honey pastry!! Let’s hop on our bikes and ride around the roundabout!! 🚲🍯'
+    },
+    {
+      id: 'mango_orange_juice',
+      emoji: '🍊🥭',
+      name: 'Fresh Squeezed Mango-Orange Juice',
+      desc: 'Chilled sunny citrus & mango juice cup — instant 100% stamina + 45s Zippy Energy Boost!',
+      cost: 8,
+      xp: 20,
+      speedMult: 1.25,
+      salmaLine: 'Ahhh, super refreshing!! Ready for our next big adventure, Laila!! 🍊✨'
+    }
+  ];
+
+  LS.openBakeryModal = function () {
+    if (LS.runtime.modalOpen || LS.runtime.traveling) return;
+    LS.runtime.modalOpen = true;
+    const leader = LS.getLeaderName ? LS.getLeaderName() : 'Laila';
+    const greet = document.getElementById('bakery-greeting');
+    const list = document.getElementById('bakery-menu-list');
+    const msg = document.getElementById('bakery-msg');
+    if (greet) {
+      greet.textContent = '“Good morning, ' + leader + ' & Salma! Everything just came warm out of our neighborhood bakery oven!”';
+    }
+    if (msg) msg.textContent = '';
+    if (list) {
+      list.innerHTML = '';
+      BAKERY_ITEMS.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'ramen-item';
+        const info = document.createElement('div');
+        info.innerHTML =
+          '<strong>' + item.emoji + ' ' + item.name + '</strong> ' +
+          '<span class="pw-bonus">' + item.cost + 'c · +' + item.xp + ' XP</span>' +
+          '<div class="ramen-desc">' + item.desc + '</div>';
+        const btn = document.createElement('button');
+        btn.className = 'btn-small';
+        btn.type = 'button';
+        btn.textContent = '🥐 Order (' + item.cost + 'c)';
+        btn.onclick = () => {
+          if (LS.state.coins < item.cost) {
+            if (msg) msg.textContent = 'Need ' + item.cost + 'c! Visit Sunny Oaks School or the Discovery Museum to earn coins!';
+            LS.playSFX('wrong');
+            return;
+          }
+          LS.addCoins(-item.cost);
+          LS.addXP(item.xp);
+          LS.runtime.stamina = 100;
+          LS.runtime.buff = {
+            name: item.name,
+            emoji: '🥐',
+            speedMult: item.speedMult,
+            expiresAt: Date.now() + 45000
+          };
+          LS.unlockStamp('home_bakery');
+          if (LS.completeCozyMission) { try { LS.completeCozyMission('eat'); } catch (_) {} }
+          LS.playSFX('eat');
+          if (LS.setSalmaBubbleText) LS.setSalmaBubbleText(item.salmaLine, 4500);
+          LS.closeAllModals();
+          LS.showToast('🥐 ' + item.name + '! Stamina 100% + Cozy Café Boost! (+' + item.xp + ' XP)');
+          if (LS.updateHUD) LS.updateHUD();
+        };
+        row.appendChild(info);
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+    }
+    const modal = document.getElementById('bakery-modal');
     if (modal) modal.classList.remove('hidden');
   };
 })(window.LailaSalma);

@@ -541,9 +541,17 @@ window.LailaSalma = window.LailaSalma || {};
           if (a && a.mesh && !a.found) LS.bakeStaticGroupByMaterial(a.mesh, [a.tail]);
         });
       }
-      const fParent = LS.activeWorld.fountainDrops && LS.activeWorld.fountainDrops[0] && LS.activeWorld.fountainDrops[0].parent;
+      const fParent = LS.activeWorld.fountainDropIM && LS.activeWorld.fountainDropIM.parent;
       if (fParent) {
-        LS.bakeStaticGroupByMaterial(fParent, LS.activeWorld.fountainDrops);
+        LS.bakeStaticGroupByMaterial(fParent, [LS.activeWorld.fountainDropIM]);
+      }
+      if (LS.activeWorld.townSquareDynGroup) {
+        LS.activeWorld.townSquareDynGroup.children.forEach(ch => {
+          if (ch && ch.isGroup && ch.children && ch.children.length >= 4) {
+            ch.traverse(o => { if (o.userData) { delete o.userData.dynamic; delete o.userData.noBatch; } });
+            LS.bakeStaticGroupByMaterial(ch, []);
+          }
+        });
       }
       const npcSet = new Set((LS.chars && LS.chars.npcs || []).map(n => n.model && n.model.root).filter(Boolean));
       const beaconSet = new Set(zoneBeacons.map(b => b.group));
@@ -551,7 +559,7 @@ window.LailaSalma = window.LailaSalma || {};
       const dynExcl = [
         LS.activeWorld.skyMesh,
         LS.activeWorld.gateArmPivot, LS.activeWorld.swingPivot, LS.activeWorld.schoolFlag, LS.activeWorld.mochiBall,
-        ...(LS.activeWorld.fountainDrops || []),
+        LS.activeWorld.fountainDropIM,
         ...(LS.activeWorld.butterflies || []),
         ...(LS.activeWorld.skyBirds || []),
         ...(LS.activeWorld.homeBikeList || []),
@@ -576,12 +584,12 @@ window.LailaSalma = window.LailaSalma || {};
     }
   }
 
-  function updateZoneBeacons(elapsed) {
+  function updateZoneBeacons(elapsed, anchorX, anchorZ) {
     if (zoneBeacons.length === 0) return;
     const activeId = LS.runtime.nearZone ? LS.runtime.nearZone.id : null;
     const leader = LS.getActiveSister ? LS.getActiveSister() : (LS.chars && LS.chars.laila ? LS.chars.laila.root : null);
-    const lx = leader ? leader.position.x : 0;
-    const lz = leader ? leader.position.z : 0;
+    const lx = anchorX !== undefined ? anchorX : (leader ? leader.position.x : 0);
+    const lz = anchorZ !== undefined ? anchorZ : (leader ? leader.position.z : 0);
     const wDef = LS.WORLDS && LS.state && LS.WORLDS[LS.state.currentWorld];
     const isLargeHub = Boolean(wDef && !wDef.isInterior && wDef.bounds && (wDef.bounds.maxX - wDef.bounds.minX) > 70);
     const cullSq = isLargeHub ? (28 * 28) : 1e9;
@@ -709,6 +717,10 @@ window.LailaSalma = window.LailaSalma || {};
     const fr = frustMap[fKey];
     if (fr) {
       const sunPos = fr.pos ? fr.pos : computeSunPosition(fr.distScale || 1.0);
+      if (dirLight.target) {
+        dirLight.target.position.set(0, 0, 0);
+        dirLight.target.updateMatrixWorld();
+      }
       dirLight.position.set(sunPos[0], sunPos[1], sunPos[2]);
       dirLight.shadow.camera.left = fr.left;
       dirLight.shadow.camera.right = fr.right;
@@ -1723,6 +1735,9 @@ window.LailaSalma = window.LailaSalma || {};
     else if (zid === 'town_square_fountain') { if (LS.tossFountainWishCoin) LS.tossFountainWishCoin(); }
     else if (zid === 'marina_swan_boat') { if (LS.startSwanBoatRide) LS.startSwanBoatRide(); }
     else if (zid === 'corniche_telescope') { if (LS.openCornicheTelescope) LS.openCornicheTelescope(); }
+    else if (zid === 'home_gelato_cart') { if (LS.openGelatoModal) LS.openGelatoModal(); }
+    else if (zid === 'home_library_museum') { if (LS.openLibraryDiscoveryModal) LS.openLibraryDiscoveryModal(); }
+    else if (zid === 'home_bakery') { if (LS.openBakeryModal) LS.openBakeryModal(); }
     else if (zid === 'enter_grandparents') LS.enterInterior('dest_grandparents');
     else if (zid === 'enter_eatery') LS.enterInterior('dest_eatery');
     else if (zid === 'enter_yiwan') LS.enterInterior('dest_yiwan');
@@ -3698,6 +3713,9 @@ window.LailaSalma = window.LailaSalma || {};
     } else if (LS.activeWorld.drawMiniMap) {
       LS.activeWorld.drawMiniMap(ctx, W, H, toMapX, toMapY);
     }
+    if (LS.activeWorld.drawMiniMapDynamic) {
+      LS.activeWorld.drawMiniMapDynamic(ctx, W, H, toMapX, toMapY);
+    }
 
     if (LS.activeWorld.hiddenAnimals) {
       LS.activeWorld.hiddenAnimals.forEach(a => {
@@ -4030,7 +4048,7 @@ window.LailaSalma = window.LailaSalma || {};
       gFog.densityDay !== undefined ? gFog.densityDay : 0.0046
     );
 
-    camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 340);
+    camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 520);
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance'
@@ -4084,6 +4102,7 @@ window.LailaSalma = window.LailaSalma || {};
     dirLight.shadow.normalBias = gRend.shadowNormalBias !== undefined ? gRend.shadowNormalBias : 0.026;
     if (gRend.shadowRadius !== undefined) dirLight.shadow.radius = gRend.shadowRadius;
     scene.add(dirLight);
+    scene.add(dirLight.target);
 
     streetLight = new THREE.PointLight(0xffd79a, gLit.streetIntensity || 0.28, 36);
     streetLight.position.set(0, 4.4, -12.5);
@@ -4129,6 +4148,27 @@ window.LailaSalma = window.LailaSalma || {};
       : (LS.WORLDS[LS.state.currentWorld] && !LS.WORLDS[LS.state.currentWorld].isInterior
         ? LS.state.currentWorld : 'home_neighborhood');
 
+    function updateShadowAnchor(forceX, forceZ) {
+      if (!dirLight || !dirLight.target) return;
+      const wid = LS.state.currentWorld;
+      const meta = LS.WORLDS[wid] || LS.WORLDS.home_neighborhood;
+      if (meta && meta.isInterior) return;
+      const frustMap = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.renderer && LS.GRAPHICS_CONFIG.renderer.shadowFrustum) || {};
+      const fr = frustMap[wid] || frustMap.default_outdoor;
+      if (!fr || !fr.followPlayer || fr.pos) return;
+      const step = fr.snapStep || 0.5;
+      const rawX = forceX !== undefined ? forceX : camTarget.x;
+      const rawZ = forceZ !== undefined ? forceZ : camTarget.z;
+      const sx = Math.round(rawX / step) * step;
+      const sz = Math.round(rawZ / step) * step;
+      const sunOff = computeSunPosition(fr.distScale || 1.0);
+      dirLight.target.position.set(sx, 0, sz);
+      dirLight.target.updateMatrixWorld();
+      dirLight.position.set(sx + sunOff[0], sunOff[1], sz + sunOff[2]);
+    }
+    LS.updateShadowAnchor = updateShadowAnchor;
+    LS.updateZoneBeacons = updateZoneBeacons;
+
     let animStarted = false;
     function animate() {
       requestAnimationFrame(animate);
@@ -4151,6 +4191,7 @@ window.LailaSalma = window.LailaSalma || {};
         if (LS.hdPost && LS.hdPost.update) LS.hdPost.update(elapsed);
         updateSparklesAndStars(dt, elapsed);
         updateCamera(dt, elapsed);
+        updateShadowAnchor();
         LS.updateHUD();
         updateMiniMap();
         if (!LS.hdPost || !LS.hdPost.render()) {

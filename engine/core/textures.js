@@ -412,18 +412,29 @@ window.LailaSalma = window.LailaSalma || {};
       ctx.stroke();
     }
 
-    // Dainty scattered ground clover leaves & tiny painted wildflowers!
-    const speckCount = LS.isHD ? 220 : 80;
+    // Dainty scattered 3-leaf clover clusters & tiny painted wildflowers!
+    const speckCount = LS.isHD ? 340 : 120;
     for (let i = 0; i < speckCount; i++) {
       const fx = hash01(i * 41.3 + 7.2) * S;
       const fy = hash01(i * 53.9 + 1.9) * S;
-      const fr = (1.1 + hash01(i * 19.3) * 1.4) * sc;
-      ctx.fillStyle = isSafari
-        ? (i % 2 === 0 ? 'rgba(252,226,120,0.42)' : 'rgba(244,162,97,0.38)')
-        : (i % 3 === 0 ? 'rgba(255,253,242,0.52)' : (i % 3 === 1 ? 'rgba(255,224,102,0.48)' : 'rgba(255,182,202,0.44)'));
-      ctx.beginPath();
-      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-      ctx.fill();
+      const fr = (1.2 + hash01(i * 19.3) * 1.5) * sc;
+      if (!isSafari && i % 2 === 0) {
+        // Little 3-leaf emerald clover cluster
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(46,108,42,0.50)' : 'rgba(148,214,96,0.46)';
+        for (let lf = 0; lf < 3; lf++) {
+          const la = (lf / 3) * Math.PI * 2 + fx * 0.05;
+          ctx.beginPath();
+          ctx.arc(fx + Math.cos(la) * fr * 0.95, fy + Math.sin(la) * fr * 0.95, fr * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = isSafari
+          ? (i % 2 === 0 ? 'rgba(252,226,120,0.42)' : 'rgba(244,162,97,0.38)')
+          : (i % 3 === 0 ? 'rgba(255,253,242,0.62)' : (i % 3 === 1 ? 'rgba(255,226,108,0.58)' : 'rgba(255,176,204,0.52)'));
+        ctx.beginPath();
+        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     const tex = finalizeTex(new THREE.CanvasTexture(c));
@@ -431,6 +442,76 @@ window.LailaSalma = window.LailaSalma || {};
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(20, 20);
     tex.userData = { microKind: 'grass' };
+    texCache[key] = tex;
+    return tex;
+  };
+
+  // Rich Weathered Ghibli Timber Plank Texture (pier decks, dock railings & wooden rowboats!)
+  LS.createWeatheredPierWoodTexture = function (variant, repX, repY) {
+    const vKey = variant || 'deck';
+    const rx = repX || 1;
+    const ry = repY || 1;
+    const key = 'pier_wood_' + vKey + '_' + rx + '_' + ry;
+    if (texCache[key]) return texCache[key];
+
+    const S = 512;
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const ctx = c.getContext('2d');
+
+    const isDark = vKey === 'rail';
+    const isBoat = vKey === 'boat';
+    const planks = isDark ? 4 : 8;
+    const plankH = S / planks;
+
+    for (let p = 0; p < planks; p++) {
+      const y0 = p * plankH;
+      const v = (hash01(p * 7.3 + 2.1) - 0.5) * 24;
+      const rB = (isBoat ? 196 : (isDark ? 122 : 168)) + v;
+      const gB = (isBoat ? 114 : (isDark ? 78 : 118)) + v * 0.72;
+      const bB = (isBoat ? 74 : (isDark ? 48 : 74)) + v * 0.48;
+      ctx.fillStyle = 'rgb(' + Math.round(rB) + ',' + Math.round(gB) + ',' + Math.round(bB) + ')';
+      ctx.fillRect(0, y0, S, plankH);
+
+      // Sun-bleached top bevel & cool weathered plank shadow edge
+      ctx.fillStyle = 'rgba(255, 244, 218, 0.24)';
+      ctx.fillRect(0, y0 + 2, S, 4);
+      ctx.fillStyle = 'rgba(42, 24, 12, 0.34)';
+      ctx.fillRect(0, y0 + plankH - 5, S, 3);
+
+      // Flowing wood-grain streaks & knots along each plank
+      for (let g = 0; g < 18; g++) {
+        const gy = y0 + 5 + hash01(p * 19.1 + g * 3.7) * (plankH - 10);
+        const amp = 1.5 + hash01(p * 5.3 + g * 8.9) * 3.2;
+        ctx.strokeStyle = g % 3 === 0 ? 'rgba(68, 40, 20, 0.30)' : (g % 3 === 1 ? 'rgba(255, 236, 198, 0.18)' : 'rgba(96, 58, 30, 0.22)');
+        ctx.lineWidth = 1.2 + (g % 2) * 0.9;
+        ctx.beginPath();
+        for (let x = 0; x <= S; x += 16) {
+          const wy = gy + Math.sin(x * 0.028 + p * 1.9 + g * 0.7) * amp;
+          if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+
+      // Dark plank gap seam + weathered iron nail heads at board ends
+      ctx.fillStyle = 'rgba(34, 20, 10, 0.78)';
+      ctx.fillRect(0, y0, S, 2.5);
+      const jointX = ((p * 173 + 64) % (S - 96)) + 48;
+      ctx.fillStyle = 'rgba(38, 22, 12, 0.55)';
+      ctx.fillRect(jointX, y0, 2.2, plankH);
+      ctx.fillStyle = 'rgba(48, 36, 28, 0.72)';
+      [jointX - 10, jointX + 12].forEach(nx => {
+        [y0 + plankH * 0.28, y0 + plankH * 0.72].forEach(ny => {
+          ctx.beginPath(); ctx.arc((nx + S) % S, ny, 2.4, 0, Math.PI * 2); ctx.fill();
+        });
+      });
+    }
+
+    const tex = finalizeTex(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.userData = { microKind: 'wood' };
     texCache[key] = tex;
     return tex;
   };
@@ -592,10 +673,13 @@ window.LailaSalma = window.LailaSalma || {};
       grad.addColorStop(0.55, '#223561');
       grad.addColorStop(1, '#4f6088');
     } else {
-      grad.addColorStop(0, worldId === 'kyoto' ? '#3182cf' : '#2d7cd1');
-      grad.addColorStop(0.48, worldId === 'kyoto' ? '#82c5ea' : '#78beef');
-      grad.addColorStop(0.84, '#d8eef8');
-      grad.addColorStop(1, '#fff5db');
+      const sk = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.sky && LS.GRAPHICS_CONFIG.sky.day) || {};
+      grad.addColorStop(0.0, worldId === 'kyoto' ? '#2678ce' : (sk.zenith || '#1668cc'));
+      grad.addColorStop(0.34, worldId === 'kyoto' ? '#4fa2ea' : (sk.upperMid || '#3d99eb'));
+      grad.addColorStop(0.435, sk.lowerMid || '#7ac7fa');
+      grad.addColorStop(0.48, sk.horizonMist || '#cbeafb');
+      grad.addColorStop(0.51, sk.horizonGlow || '#fff4dc');
+      grad.addColorStop(1.0, sk.horizonGlow || '#fff4dc');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 512);
@@ -2019,15 +2103,16 @@ window.LailaSalma = window.LailaSalma || {};
 
   LS.createContactShadowTexture = function () {
     if (texCache.contactShadow) return texCache.contactShadow;
+    const cs = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.contactShadow) || {};
     const c = document.createElement('canvas');
-    c.width = 64; c.height = 64;
+    c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    g.addColorStop(0, 'rgba(28, 24, 36, 0.36)');
-    g.addColorStop(0.55, 'rgba(28, 24, 36, 0.16)');
-    g.addColorStop(1, 'rgba(28, 24, 36, 0.0)');
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+    g.addColorStop(0, cs.innerRgba || 'rgba(24, 34, 52, 0.52)');
+    g.addColorStop(0.55, cs.midRgba || 'rgba(24, 34, 52, 0.24)');
+    g.addColorStop(1, cs.outerRgba || 'rgba(24, 34, 52, 0.0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
     texCache.contactShadow = tex;
     return tex;

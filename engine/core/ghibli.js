@@ -43,15 +43,15 @@ window.LailaSalma = window.LailaSalma || {};
 
   function getToonRamp() {
     if (ghibliRampTex) return ghibliRampTex;
-    // Pure Studio Ghibli 3-Band Painterly Watercolor Cel Ramp:
-    // Band 1: Cool lavender-slate shadow | Band 2: Luminous daylight midtone | Band 3: Warm cream sunlit highlight
+    // Pure Studio Ghibli 3-Band Painterly Watercolor Cel Ramp (calibrated for sunIntensity ~2.2 + ACESFilmic):
+    // Band 1: Cool teal-slate shadow | Band 2: Vibrant daylight midtone | Band 3: Warm cream sunlit highlight
     const data = new Uint8Array([
-      86,  94, 128, 255,
-      86,  94, 128, 255,
-      158, 162, 174, 255,
-      158, 162, 174, 255,
-      222, 218, 204, 255,
-      222, 218, 204, 255
+      56,  72, 104, 255,
+      56,  72, 104, 255,
+      116, 126, 136, 255,
+      116, 126, 136, 255,
+      166, 163, 154, 255,
+      166, 163, 154, 255
     ]);
     const tex = new THREE.DataTexture(data, 6, 1, THREE.RGBAFormat);
     tex.minFilter = THREE.LinearFilter;
@@ -1119,7 +1119,6 @@ window.LailaSalma = window.LailaSalma || {};
     const potMat = createGhibliMat(cfg.potHex !== undefined ? cfg.potHex : 0xc9623f, { map: getPaintedTex('plaster', 1, 1) });
     const pot = new THREE.Mesh(sharedPotGeo, potMat);
     pot.castShadow = true; pot.receiveShadow = true;
-    addInkOutline(pot, 0.022);
     pg.add(pot);
 
     const band = new THREE.Mesh(
@@ -1171,7 +1170,7 @@ window.LailaSalma = window.LailaSalma || {};
       });
     }
     pg.add(foliageG);
-    pottedPlantSway.push({ g: foliageG, phase: Math.random() * Math.PI * 2 });
+    if (cfg.sway) pottedPlantSway.push({ g: foliageG, phase: Math.random() * Math.PI * 2 });
     pg.scale.setScalar(s);
     return pg;
   }
@@ -1222,18 +1221,25 @@ window.LailaSalma = window.LailaSalma || {};
     return mesh;
   }
 
-  // Next-Gen Studio Ghibli Reflective Voronoi Caustic Water Shader (Ponyo / Spirited Away palette!)
+  // Next-Gen Studio Ghibli Reflective Voronoi Caustic Water Shader with Shallow Aqua Gradient & Shoreline Foam!
   function createGhibliWaterMat(opacity, side) {
     const op = opacity !== undefined ? opacity : 0.92;
+    const wCfg = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.water) || {};
     const uniforms = {
       uTime: GLOBAL.uTime,
       uTimeMode: GLOBAL.uTimeMode,
       uSunDir: GLOBAL.uSunDir,
-      uOpacity: { value: op }
+      uOpacity: { value: op },
+      uDeepCol: { value: new THREE.Color(wCfg.deepTurquoise || 0x0f6a88) },
+      uMidCol: { value: new THREE.Color(wCfg.midTurquoise || 0x1fa4b8) },
+      uShallowCol: { value: new THREE.Color(wCfg.shallowAqua || 0x62ebe0) },
+      uShimmerCol: { value: new THREE.Color(wCfg.sunShimmer || 0xc8fcff) },
+      uFoamCol: { value: new THREE.Color(wCfg.foamWhite || 0xf7feff) }
     };
     return new THREE.ShaderMaterial({
       uniforms: uniforms,
       transparent: true,
+      depthWrite: false,
       side: side || THREE.DoubleSide,
       vertexShader: [
         'varying vec2 vUv;',
@@ -1250,6 +1256,11 @@ window.LailaSalma = window.LailaSalma || {};
         'uniform float uTimeMode;',
         'uniform vec3 uSunDir;',
         'uniform float uOpacity;',
+        'uniform vec3 uDeepCol;',
+        'uniform vec3 uMidCol;',
+        'uniform vec3 uShallowCol;',
+        'uniform vec3 uShimmerCol;',
+        'uniform vec3 uFoamCol;',
         'varying vec2 vUv;',
         'varying vec3 vWorldPos;',
         'vec2 hash22(vec2 p) {',
@@ -1274,22 +1285,170 @@ window.LailaSalma = window.LailaSalma || {};
         '  vec2 p = vWorldPos.xz * 0.72;',
         '  float c1 = voronoiCaustic(p + vec2(uTime * 0.14, -uTime * 0.10), uTime);',
         '  float c2 = voronoiCaustic(p * 1.45 - vec2(uTime * 0.18, uTime * 0.12), uTime * 1.15);',
-        '  float caustic = smoothstep(0.42, 0.84, c1 * 0.55 + c2 * 0.55);',
-        '  vec3 deepCol = uTimeMode > 1.5 ? vec3(0.08, 0.22, 0.38) : (uTimeMode > 0.5 ? vec3(0.16, 0.36, 0.48) : vec3(0.11, 0.48, 0.62));',
-        '  vec3 midCol  = uTimeMode > 1.5 ? vec3(0.16, 0.36, 0.56) : (uTimeMode > 0.5 ? vec3(0.36, 0.60, 0.66) : vec3(0.22, 0.72, 0.82));',
-        '  vec3 litCol  = uTimeMode > 1.5 ? vec3(0.45, 0.68, 0.92) : (uTimeMode > 0.5 ? vec3(1.0, 0.80, 0.55) : vec3(0.70, 0.96, 1.0));',
+        '  float caustic = smoothstep(0.40, 0.82, c1 * 0.56 + c2 * 0.56);',
+        '  float shoreDist = clamp(min(vUv.x, 1.0 - vUv.x) * 2.0, 0.0, 1.0);',
+        '  float shallowMask = 1.0 - smoothstep(0.0, 0.46, shoreDist);',
+        '  vec3 deepDay = mix(uDeepCol, uMidCol, clamp(0.35 + c1 * 0.45, 0.0, 1.0));',
+        '  deepDay = mix(deepDay, uShallowCol, shallowMask * 0.88);',
+        '  vec3 deepCol = uTimeMode > 1.5 ? deepDay * vec3(0.42, 0.55, 0.78) : (uTimeMode > 0.5 ? deepDay * vec3(1.05, 0.86, 0.76) : deepDay);',
+        '  vec3 litCol  = uTimeMode > 1.5 ? vec3(0.45, 0.68, 0.92) : (uTimeMode > 0.5 ? vec3(1.0, 0.82, 0.58) : uShimmerCol);',
         '  vec3 V = normalize(cameraPosition - vWorldPos);',
         '  vec3 N = normalize(vec3((c1 - c2) * 0.18, 1.0, (c2 - 0.5) * 0.16));',
         '  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);',
-        '  vec3 col = mix(deepCol, midCol, clamp(0.45 + c1 * 0.45, 0.0, 1.0));',
-        '  col = mix(col, litCol, caustic * (uTimeMode > 1.5 ? 0.35 : 0.62));',
-        '  col = mix(col, litCol, fres * 0.36);',
-        '  float edge = smoothstep(0.12, 0.0, min(vUv.x, 1.0 - vUv.x));',
-        '  col = mix(col, vec3(0.96, 0.99, 1.0), edge * 0.52);',
-        '  gl_FragColor = vec4(clamp(col, 0.0, 0.96), uOpacity);',
+        '  vec3 col = mix(deepCol, litCol, caustic * (uTimeMode > 1.5 ? 0.28 : 0.48));',
+        '  col = mix(col, litCol, fres * 0.30);',
+        '  // Animated double-band Ghibli white shoreline foam ripples hugging rocky edges',
+        '  float rippleWave = sin(shoreDist * 44.0 - uTime * 2.4 + (vWorldPos.x + vWorldPos.z) * 1.15 + c1 * 2.2);',
+        '  float innerFoam = smoothstep(0.11, 0.012, shoreDist) * (0.64 + 0.36 * rippleWave);',
+        '  float secondBand = smoothstep(0.24, 0.11, shoreDist) * smoothstep(0.04, 0.11, shoreDist) * smoothstep(0.15, 0.75, rippleWave) * 0.52;',
+        '  float foam = clamp(innerFoam + secondBand, 0.0, 0.95);',
+        '  col = mix(col, uFoamCol, foam);',
+        '  float alpha = clamp(mix(0.68, uOpacity, smoothstep(0.0, 0.34, shoreDist)) + foam * 0.24, 0.62, 0.97);',
+        '  gl_FragColor = vec4(clamp(col, 0.0, 0.98), alpha);',
         '}'
       ].join('\n')
     });
+  }
+
+  // Animated Ghibli Water Foam Meniscus Ring Shader (for rocks, pier posts, lily pads & rowboat — 1 InstancedMesh call!)
+  let cachedFoamRingMat = null;
+  function createFoamRingMaterial() {
+    if (cachedFoamRingMat) return cachedFoamRingMat;
+    const wCfg = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.water) || {};
+    cachedFoamRingMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: GLOBAL.uTime,
+        uTimeMode: GLOBAL.uTimeMode,
+        uFoamCol: { value: new THREE.Color(wCfg.foamWhite || 0xf7feff) }
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: [
+        'varying vec2 vUv;',
+        'varying vec3 vWPos;',
+        'void main() {',
+        '  vUv = uv;',
+        '  vec4 wp = vec4(position, 1.0);',
+        '  #ifdef USE_INSTANCING',
+        '    wp = instanceMatrix * wp;',
+        '  #endif',
+        '  wp = modelMatrix * wp;',
+        '  vWPos = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform float uTime;',
+        'uniform float uTimeMode;',
+        'uniform vec3 uFoamCol;',
+        'varying vec2 vUv;',
+        'varying vec3 vWPos;',
+        'void main() {',
+        '  vec2 c = (vUv - 0.5) * 2.0;',
+        '  float r = length(c);',
+        '  float ang = atan(c.y, c.x);',
+        '  float ph = vWPos.x * 1.7 + vWPos.z * 2.1;',
+        '  float wob = 0.035 * sin(ang * 5.0 + uTime * 2.1 + ph) + 0.02 * cos(ang * 3.0 - uTime * 1.6);',
+        '  float pulse = 0.035 * sin(uTime * 2.0 + ph);',
+        '  float rr = r + wob;',
+        '  float band1 = smoothstep(0.56 + pulse, 0.72 + pulse, rr) * (1.0 - smoothstep(0.76 + pulse, 0.88 + pulse, rr));',
+        '  float band2 = smoothstep(0.84 + pulse, 0.91 + pulse, rr) * (1.0 - smoothstep(0.93 + pulse, 1.0, rr)) * 0.55;',
+        '  float a = clamp((band1 * 0.78 + band2) * (uTimeMode > 1.5 ? 0.45 : 0.86), 0.0, 0.90);',
+        '  if (a < 0.03) discard;',
+        '  gl_FragColor = vec4(uFoamCol, a);',
+        '}'
+      ].join('\n')
+    });
+    return cachedFoamRingMat;
+  }
+
+  // Stylized Multi-Lobe Faceted Ghibli Foliage Canopy Geometry with Baked 3-Tone Cel Vertex Colors!
+  // Replaces smooth round spheres with 9 overlapping faceted icosahedron leaf clusters (lime-yellow sun tops,
+  // lush emerald midtones, cool teal underside shadows) in a single InstancedMesh-ready BufferGeometry!
+  function createMultiLobeCanopyGeo() {
+    const fCfg = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.foliage) || {};
+    const cSun = new THREE.Color(fCfg.sunTop || 0xc9eb63);
+    const cMid = new THREE.Color(fCfg.midEmerald || 0x4aa84b);
+    const cShd = new THREE.Color(fCfg.shadeTeal || 0x276a5c);
+    const tmpCol = new THREE.Color();
+
+    // [x, y, z, radius, sx, sy, sz, rotY, biasTone]
+    const lobes = [
+      [ 0.00, 4.72,  0.00, 1.30, 1.18, 0.82, 1.14, 0.2,  0.22], // sunlit crown cap
+      [-0.78, 4.25,  0.48, 1.08, 1.16, 0.80, 1.10, 1.1,  0.14], // upper sun-left cluster
+      [ 0.82, 4.20, -0.36, 1.05, 1.14, 0.80, 1.12, 2.3,  0.12], // upper sun-right cluster
+      [-1.32, 3.46, -0.22, 1.14, 1.18, 0.78, 1.12, 0.7,  0.00], // lush mid-left bough
+      [ 1.30, 3.50,  0.34, 1.12, 1.16, 0.78, 1.14, 1.9,  0.00], // lush mid-right bough
+      [ 0.14, 3.42,  1.22, 1.10, 1.18, 0.76, 1.10, 2.8,  0.02], // lush mid-front bough
+      [-0.18, 3.48, -1.16, 1.08, 1.15, 0.78, 1.12, 3.6, -0.04], // mid-back bough
+      [-0.72, 2.88,  0.64, 0.94, 1.20, 0.70, 1.14, 4.2, -0.18], // cool teal lower-left tuck
+      [ 0.68, 2.90, -0.58, 0.92, 1.18, 0.70, 1.14, 5.1, -0.18]  // cool teal lower-right tuck
+    ];
+
+    const parts = [];
+    let totalVerts = 0;
+    for (let li = 0; li < lobes.length; li++) {
+      const L = lobes[li];
+      // Detail-1 Icosahedron gives crisp stylized Miyazaki leaf-cluster facets instead of smooth spheres!
+      const rawG = new THREE.IcosahedronGeometry(L[3], 1);
+      const g = rawG.index ? rawG.toNonIndexed() : rawG;
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const tuft = 1.0 + 0.10 * Math.sin(vx * 3.7 + li * 1.9) * Math.cos(vz * 3.5 - vy * 2.4);
+        vx *= L[4] * tuft;
+        vy *= L[5] * tuft;
+        vz *= L[6] * tuft;
+        // Flatten underside slightly like layered botanical bough pads
+        if (vy < 0) vy *= 0.78;
+        pos.setXYZ(i, vx, vy, vz);
+      }
+      g.rotateY(L[7]);
+      g.translate(L[0], L[1], L[2]);
+      g.computeVertexNormals();
+
+      const na = g.attributes.normal;
+      const pa = g.attributes.position;
+      const cols = new Float32Array(pa.count * 3);
+      for (let i = 0; i < pa.count; i++) {
+        const ny = na.getY(i);
+        const hNorm = Math.max(0, Math.min(1, (pa.getY(i) - 2.35) / 3.1));
+        const sunScore = ny * 0.58 + (hNorm - 0.45) * 0.62 + L[8];
+        if (sunScore > 0.24) {
+          const t = Math.min(1, (sunScore - 0.24) / 0.48);
+          tmpCol.copy(cMid).lerp(cSun, 0.45 + t * 0.55);
+        } else if (sunScore < -0.10) {
+          const t = Math.min(1, (-0.10 - sunScore) / 0.48);
+          tmpCol.copy(cMid).lerp(cShd, 0.45 + t * 0.55);
+        } else {
+          tmpCol.copy(cMid);
+        }
+        cols[i * 3] = tmpCol.r;
+        cols[i * 3 + 1] = tmpCol.g;
+        cols[i * 3 + 2] = tmpCol.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      parts.push(g);
+      totalVerts += pa.count;
+    }
+
+    const posOut = new Float32Array(totalVerts * 3);
+    const normOut = new Float32Array(totalVerts * 3);
+    const colOut = new Float32Array(totalVerts * 3);
+    let off = 0;
+    parts.forEach(g => {
+      posOut.set(g.attributes.position.array, off);
+      normOut.set(g.attributes.normal.array, off);
+      colOut.set(g.attributes.color.array, off);
+      off += g.attributes.position.array.length;
+      g.dispose();
+    });
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(posOut, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(normOut, 3));
+    merged.setAttribute('color', new THREE.BufferAttribute(colOut, 3));
+    return merged;
   }
 
   function updateGhibliFrame(dt, elapsed) {
@@ -1388,8 +1547,9 @@ window.LailaSalma = window.LailaSalma || {};
       if (obj.matrixWorld.determinant() < 0) return;
       if (geo.type === 'PlaneGeometry' && obj.position.y > 4.2 && obj.position.y < 5.0) return;
 
-      const isSolidUntextured = !leafSpecies && !isShadow && !mat.transparent && !mat.map && !mat.normalMap && !mat.bumpMap && !mat.roughnessMap &&
-        (!mat.emissive || mat.emissive.getHex() === 0) && !mat.alphaTest;
+      const isSolidUntextured = !leafSpecies && !isShadow && !mat.transparent && !mat.map && !mat.alphaTest;
+      const emisHex = (mat.emissive && mat.emissive.getHex() !== 0) ? mat.emissive.getHexString() : '0';
+      const emisInt = (emisHex !== '0' && mat.emissiveIntensity !== undefined) ? mat.emissiveIntensity.toFixed(1) : '0';
 
       const sig = leafSpecies
         ? ('LEAFSP|' + leafSpecies + '|' + (obj.castShadow ? 'cs1' : 'cs0'))
@@ -1397,12 +1557,17 @@ window.LailaSalma = window.LailaSalma || {};
         ? [
             'SOLIDVC',
             mat.type,
-            mat.roughness !== undefined ? (Math.round(mat.roughness * 4) / 4).toFixed(2) : '-',
-            mat.metalness !== undefined ? (Math.round(mat.metalness * 4) / 4).toFixed(2) : '-',
+            emisHex,
+            emisInt,
+            mat.roughness !== undefined ? (Math.round(mat.roughness * 2) / 2).toFixed(1) : '-',
+            mat.metalness !== undefined ? (Math.round(mat.metalness * 2) / 2).toFixed(1) : '-',
             mat.side,
+            mat.normalMap ? mat.normalMap.uuid : 'n0',
+            mat.bumpMap ? mat.bumpMap.uuid : 'b0',
+            mat.roughnessMap ? mat.roughnessMap.uuid : 'r0',
             mat.gradientMap ? mat.gradientMap.uuid : 'g0',
             obj.castShadow ? 'cs1' : 'cs0',
-            obj.receiveShadow ? 'rs1' : 'rs0'
+            'rsx'
           ].join('|')
         : [
             mat.type,
@@ -1410,8 +1575,8 @@ window.LailaSalma = window.LailaSalma || {};
             mat.color ? mat.color.getHexString() : 'none',
             mat.emissive ? mat.emissive.getHexString() : 'none',
             mat.emissiveIntensity !== undefined ? mat.emissiveIntensity.toFixed(2) : '0',
-            mat.roughness !== undefined ? mat.roughness.toFixed(2) : '-',
-            mat.metalness !== undefined ? mat.metalness.toFixed(2) : '-',
+            mat.roughness !== undefined ? (Math.round(mat.roughness * 2) / 2).toFixed(1) : '-',
+            mat.metalness !== undefined ? (Math.round(mat.metalness * 2) / 2).toFixed(1) : '-',
             mat.side,
             mat.alphaTest ? mat.alphaTest.toFixed(2) : '0',
             mat.vertexColors ? 'vc1' : 'vc0',
@@ -1421,12 +1586,12 @@ window.LailaSalma = window.LailaSalma || {};
             mat.roughnessMap ? mat.roughnessMap.uuid : 'r0',
             mat.gradientMap ? mat.gradientMap.uuid : 'g0',
             obj.castShadow ? 'cs1' : 'cs0',
-            obj.receiveShadow ? 'rs1' : 'rs0'
+            'rsx'
           ].join('|'));
 
       let b = buckets.get(sig);
       if (!b) {
-        b = { mat, leafSpecies, isSolidUntextured, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, meshes: [] };
+        b = { mat, leafSpecies, isSolidUntextured, hasEmissive: emisHex !== '0', castShadow: obj.castShadow, receiveShadow: true, meshes: [] };
         buckets.set(sig, b);
       }
       b.meshes.push(obj);
@@ -1446,7 +1611,7 @@ window.LailaSalma = window.LailaSalma || {};
 
       const isLeaf = !!bucket.leafSpecies;
       const bakeSolidVC = !!bucket.isSolidUntextured;
-      const needUV = isLeaf || (!bakeSolidVC && !!(bucket.mat.map || bucket.mat.normalMap || bucket.mat.bumpMap || bucket.mat.roughnessMap));
+      const needUV = isLeaf || !!(bucket.mat.map || bucket.mat.normalMap || bucket.mat.bumpMap || bucket.mat.roughnessMap);
       const allHaveColor = list.every(m => !!(m.geometry.attributes && m.geometry.attributes.color));
       const useColor = bakeSolidVC || !!(bucket.mat.vertexColors && allHaveColor);
 
@@ -1522,6 +1687,9 @@ window.LailaSalma = window.LailaSalma || {};
         batchMat.color.setHex(0xffffff);
         batchMat.vertexColors = true;
         batchMat.needsUpdate = true;
+        if (bucket.hasEmissive && worldState && Array.isArray(worldState.warmWindowMats)) {
+          worldState.warmWindowMats.push({ mat: batchMat, mult: 1.0 });
+        }
       }
 
       const batchMesh = new THREE.Mesh(merged, batchMat);
@@ -1571,6 +1739,8 @@ window.LailaSalma = window.LailaSalma || {};
     buildOrangeTree: buildOrangeTree,
     createWaterJetArc: createWaterJetArc,
     createGhibliWaterMat: createGhibliWaterMat,
+    createFoamRingMaterial: createFoamRingMaterial,
+    createMultiLobeCanopyGeo: createMultiLobeCanopyGeo,
     update: updateGhibliFrame,
     clearWorldSway: clearWorldSway,
     setTimeLighting: setTimeLighting

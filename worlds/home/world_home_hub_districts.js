@@ -35,10 +35,10 @@ window.LailaSalma = window.LailaSalma || {};
     }
 
     // Shared PBR / Toon Materials (allows batchStaticWorldMeshes to collapse static parts!)
-    const roadMat = LS.makeSurfaceMat(LS.createGravelPathTexture(), { color: 0xe6dbc5 });
+    const roadMat = LS.makeSurfaceMat(LS.createGravelPathTexture(), { color: 0xddd0b8 });
     const asphaltMat = LS.makeStylizedPBRMat(0x525b68, { microKind: 'stone', microRepX: 6, microRepY: 6, roughness: 0.86 });
-    const sidewalkMat = LS.makeStylizedPBRMat(0xebe2cf, { microKind: 'stone', microRepX: 10, microRepY: 10, roughness: 0.84 });
-    const curbMat = LS.makeStylizedPBRMat(0xcbbda4, { microKind: 'stone', microRepX: 6, microRepY: 1, roughness: 0.80 });
+    const sidewalkMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture('#dfd1b8'), microKind: 'stone', microRepX: 10, microRepY: 10, roughness: 0.84 });
+    const curbMat = LS.makeStylizedPBRMat(0xc4b498, { microKind: 'stone', microRepX: 6, microRepY: 1, roughness: 0.80 });
     const stripeMat = LS.makeStylizedPBRMat(0xfffaf0, { microKind: 'stone', roughness: 0.86 });
     const woodDeckMat = LS.makeStylizedPBRMat(0x9a6b43, { microKind: 'wood', microRepX: 4, microRepY: 4, roughness: 0.62 });
     const darkWoodMat = LS.makeStylizedPBRMat(0x694227, { microKind: 'wood', microRepX: 2, microRepY: 2, roughness: 0.56 });
@@ -52,6 +52,24 @@ window.LailaSalma = window.LailaSalma || {};
     const roofTerraMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#be593a'), microKind: 'roof', microRepX: 4, microRepY: 3, roughness: 0.68 });
     const roofSlateMat = LS.makeStylizedPBRMat(0xffffff, { map: LS.createRoofTileTexture('#44647e'), microKind: 'roof', microRepX: 4, microRepY: 3, roughness: 0.68 });
     const concreteMat = LS.makeStylizedPBRMat(0xd9d4ca, { microKind: 'stone', microRepX: 4, microRepY: 2, roughness: 0.84 });
+    const pierPlankMat = LS.createWeatheredPierWoodTexture
+      ? LS.makeSurfaceMat(LS.createWeatheredPierWoodTexture('deck', 2, 5), { roughness: 0.58 })
+      : woodDeckMat;
+    const pierRailMat = LS.createWeatheredPierWoodTexture
+      ? LS.makeSurfaceMat(LS.createWeatheredPierWoodTexture('rail', 1, 4), { roughness: 0.56 })
+      : darkWoodMat;
+    const boatPlankMat = LS.createWeatheredPierWoodTexture
+      ? LS.makeSurfaceMat(LS.createWeatheredPierWoodTexture('boat', 2, 2), { roughness: 0.54 })
+      : woodDeckMat;
+    const baseGrassTex = (LS.ghibli && LS.ghibli.getPaintedTex)
+      ? LS.ghibli.getPaintedTex('meadow', 3.5, 3.5)
+      : (LS.createGrassTexture ? LS.createGrassTexture('home') : null);
+    const cloverLawnMat = baseGrassTex ? LS.makeSurfaceMat(baseGrassTex) : LS.makeStylizedPBRMat(0x6da856, { microKind: 'grass', roughness: 0.84 });
+    // Centralized grounded contact-shadow collector [x, y, z, rx, rz, rotY] -> rendered in 1 InstancedMesh draw call!
+    const propContactShadows = [];
+    function addPropShadow(x, y, z, rx, rz, rotY) {
+      propContactShadows.push([x, y, z, rx || 1.2, rz || rx || 1.2, rotY || 0]);
+    }
 
     function makeSign(text, bg, border, col, w, h, font) {
       const tex = LS.createSignTexture(text, {
@@ -1261,8 +1279,8 @@ window.LailaSalma = window.LailaSalma || {};
       g.position.set(ng.x, 0, ng.z);
       g.rotation.y = ng.rotY;
 
-      // Campus Base Deck & Perimeter Stone Wall
-      const lawn = new THREE.Mesh(new THREE.BoxGeometry(36, 0.10, 20), LS.makeStylizedPBRMat(0x7ac36a, { microKind: 'grass', roughness: 0.86 }));
+      // Campus Base Deck & Perimeter Stone Wall (textured painterly clover grass — zero flat green blocks!)
+      const lawn = new THREE.Mesh(new THREE.BoxGeometry(36, 0.10, 20), cloverLawnMat);
       lawn.position.y = 0.05; lawn.receiveShadow = true; g.add(lawn);
 
       const wallN = new THREE.Mesh(new THREE.BoxGeometry(36.2, 1.35, 0.45), creamStucco);
@@ -1836,37 +1854,139 @@ window.LailaSalma = window.LailaSalma || {};
     // 7. WEST: DINING PROMENADE (Eatery, Yiwan, Kids' Library & Museum, Gelato)
     // -----------------------------------------------------------------------
     (function buildDiningPromenade() {
-      function addStorefront(pos, rotY, w, h, d, bodyHex, trimHex, signTxt, signBg, signBorder, doorZoneId, doorLabel) {
+      const creamFabricMat = LS.makeToonMat(0xfff9ec);
+      const porcelainMat = LS.makeToonMat(0xffffff);
+      const warmBulbMat = LS.makeEmissiveMat(0xfff4cf, 0xffd275, 0.95);
+
+      function addBistroTableSet(parent, lx, lz, accentMat) {
+        const tg = new THREE.Group();
+        tg.position.set(lx, 0, lz);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.74, 7), steelMat);
+        leg.position.y = 0.37; tg.add(leg);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.05, 8), steelMat);
+        base.position.y = 0.03; tg.add(base);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.74, 0.07, 12), warmTrim);
+        top.position.y = 0.75; top.castShadow = true; top.receiveShadow = true; tg.add(top);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.75, 6), darkWoodMat);
+        pole.position.y = 1.62; tg.add(pole);
+        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.48, 8), accentMat);
+        umb.position.y = 2.48; umb.castShadow = true; tg.add(umb);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), creamFabricMat);
+        cap.position.y = 2.75; tg.add(cap);
+        // Porcelain plates & little teacups on the bistro table
+        [-0.28, 0.28].forEach((px, pi) => {
+          const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.025, 10), porcelainMat);
+          plate.position.set(px, 0.80, pi === 0 ? 0.10 : -0.10); tg.add(plate);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.09, 8), accentMat);
+          cup.position.set(px * 0.55, 0.83, pi === 0 ? -0.22 : 0.22); tg.add(cup);
+        });
+        // Two cozy café bistro chairs facing each other
+        [-0.95, 0.95].forEach(cx => {
+          const cg = new THREE.Group();
+          cg.position.set(cx, 0, 0);
+          cg.rotation.y = cx < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 8), darkWoodMat);
+          seat.position.y = 0.45; seat.castShadow = true; cg.add(seat);
+          const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.16, 0.44, 6), steelMat);
+          cLeg.position.y = 0.22; cg.add(cLeg);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.05), accentMat);
+          back.position.set(0, 0.68, -0.20); back.rotation.x = -0.12; back.castShadow = true; cg.add(back);
+          tg.add(cg);
+        });
+        parent.add(tg);
+      }
+
+      function addStorefront(pos, rotY, w, h, d, bodyHex, trimHex, signTxt, signBg, signBorder, doorZoneId, doorLabel, opts) {
+        const extra = opts || {};
         const g = new THREE.Group();
         g.position.set(pos.x, 0, pos.z);
         g.rotation.y = rotY;
+        const trimMat = LS.makeToonMat(trimHex);
+        // Stone promenade terrace apron in front of storefront
+        const patio = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 0.07, 4.4), sidewalkMat);
+        patio.position.set(0, 0.035, d * 0.5 + 2.0); patio.receiveShadow = true; g.add(patio);
+
         const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), LS.makeStylizedPBRMat(0xffffff, { map: LS.createPlasterTexture(bodyHex), microKind: 'stucco', roughness: 0.84 }));
         body.position.y = h * 0.5; body.castShadow = true; body.receiveShadow = true; g.add(body);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.36, d + 0.8), LS.makeToonMat(trimHex));
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.72, d + 0.24), sandstoneMat);
+        plinth.position.y = 0.36; g.add(plinth);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.36, d + 0.8), trimMat);
         roof.position.y = h + 0.18; roof.castShadow = true; g.add(roof);
-        const awn = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.2, 1.8), LS.makeToonMat(trimHex));
-        awn.position.set(0, 2.95, d * 0.5 + 0.75); awn.rotation.x = 0.25; awn.castShadow = true; g.add(awn);
-        const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 2.0, 0.24), makeWarmWin(0xffebb5, 1.15));
-        win.position.set(0, 1.55, d * 0.5 + 0.08); g.add(win);
-        const sign = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.72, 0.96, 0.18),
-          makeSign(signTxt, signBg, signBorder, '#1f2937', 520, 96, 'bold 26px sans-serif')
-        );
-        sign.position.set(0, h - 0.55, d * 0.5 + 0.16); g.add(sign);
 
-        // Patio Umbrella & Table in front
-        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 10), warmTrim);
-        tbl.position.set(-w * 0.22, 0.75, d * 0.5 + 2.4); g.add(tbl);
-        const umb = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.45, 8), LS.makeToonMat(trimHex));
-        umb.position.set(-w * 0.22, 2.42, d * 0.5 + 2.4); g.add(umb);
+        // Striped Studio Ghibli Bistro Awning (alternating warm cream & restaurant accent panels!)
+        const stripeCnt = 7;
+        const awnW = w * 0.88;
+        const segW = awnW / stripeCnt;
+        for (let si = 0; si < stripeCnt; si++) {
+          const sx = -awnW * 0.5 + segW * (si + 0.5);
+          const sMat = (si % 2 === 0) ? trimMat : creamFabricMat;
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.02, 0.16, 1.85), sMat);
+          strip.position.set(sx, 2.98, d * 0.5 + 0.82);
+          strip.rotation.x = 0.26;
+          strip.castShadow = true;
+          g.add(strip);
+          const valance = new THREE.Mesh(new THREE.BoxGeometry(segW * 0.94, 0.20, 0.08), sMat);
+          valance.position.set(sx, 2.66, d * 0.5 + 1.68);
+          g.add(valance);
+        }
+
+        // Framed storefront windows + flower boxes + warm timber entrance door
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.45, 0.22), darkWoodMat);
+        door.position.set(0, 1.25, d * 0.5 + 0.06); g.add(door);
+        [-w * 0.27, w * 0.27].forEach(wx => {
+          const dw = createDetailedWin(2.3, 1.55, makeWarmWin(0xffebb5, 1.15), darkWoodMat, trimHex);
+          dw.position.set(wx, 1.72, d * 0.5 + 0.05); g.add(dw);
+          const pl = createPlanter(2.1, 0.58, [0xff7aa2, 0xffd166, 0x72efdd]);
+          pl.position.set(wx, 0.07, d * 0.5 + 0.52); g.add(pl);
+        });
+
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.76, 0.96, 0.18),
+          makeSign(signTxt, signBg, signBorder, '#1f2937', 540, 96, 'bold 25px sans-serif')
+        );
+        sign.position.set(0, h - 0.62, d * 0.5 + 0.16); g.add(sign);
+
+        if (extra.isLibrary) {
+          // Kids' Library & Discovery Museum: Stained-Glass Rose Window, Planetarium Dome Cupola & Storybook Plaque!
+          const domeBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.9, 12), sandstoneMat);
+          domeBase.position.set(0, h + 0.72, -0.3); domeBase.castShadow = true; g.add(domeBase);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(1.68, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), LS.makeToonMat(0x3b8c88));
+          dome.position.set(0, h + 1.12, -0.3); dome.castShadow = true; g.add(dome);
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 6), LS.makeToonMat(0xf4c542));
+          finial.position.set(0, h + 2.92, -0.3); g.add(finial);
+          // Luminous stained-glass rose window above awning
+          const roseRim = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 6, 16), darkWoodMat);
+          roseRim.position.set(0, 3.85, d * 0.5 + 0.12); g.add(roseRim);
+          const roseColors = [0x60a5fa, 0xfbbf24, 0xf472b6, 0x34d399, 0xa78bfa, 0xfb7185];
+          for (let ri = 0; ri < 6; ri++) {
+            const ra = (ri / 6) * Math.PI * 2;
+            const petal = new THREE.Mesh(new THREE.CircleGeometry(0.24, 8), LS.makeEmissiveMat(roseColors[ri], roseColors[ri], 0.55));
+            petal.position.set(Math.cos(ra) * 0.34, 3.85 + Math.sin(ra) * 0.34, d * 0.5 + 0.14);
+            g.add(petal);
+          }
+          // Storybook & Dinosaur Discovery Mural Board + Sky-Blue Book Return Box
+          const mural = new THREE.Mesh(
+            new THREE.BoxGeometry(2.3, 0.78, 0.10),
+            makeSign('🦕 DINO FOSSILS · 🌌 STARS · 📖 STORIES', '#fef9c3', '#3b82f6', '#1e3a8a', 460, 110, 'bold 20px sans-serif')
+          );
+          mural.position.set(-w * 0.26, 0.92, d * 0.5 + 1.15); g.add(mural);
+          const dropBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.05, 0.56), LS.makeToonMat(0x3b82f6));
+          dropBox.position.set(1.45, 0.60, d * 0.5 + 0.55); dropBox.castShadow = true; g.add(dropBox);
+          const rdBench = createBench();
+          rdBench.position.set(w * 0.28, 0.07, d * 0.5 + 2.35); g.add(rdBench);
+        } else {
+          // Two sunny outdoor bistro tables with chairs & tableware outside Eatery and Yiwan!
+          addBistroTableSet(g, -w * 0.26, d * 0.5 + 2.45, trimMat);
+          addBistroTableSet(g,  w * 0.26, d * 0.5 + 2.45, trimMat);
+        }
 
         worldGroup.add(g);
         addObbCol(pos.x, pos.z, rotY, w * 0.52, d * 0.54);
 
         if (doorZoneId) {
-          const dx = pos.x + Math.sin(rotY) * (d * 0.5 + 2.6);
-          const dz = pos.z + Math.cos(rotY) * (d * 0.5 + 2.6);
-          W.zones.push({ id: doorZoneId, label: doorLabel, pos: new THREE.Vector3(dx, 0, dz), radius: 3.4 });
+          const dx = pos.x + Math.sin(rotY) * (d * 0.5 + 2.8);
+          const dz = pos.z + Math.cos(rotY) * (d * 0.5 + 2.8);
+          W.zones.push({ id: doorZoneId, label: doorLabel, pos: new THREE.Vector3(dx, 0, dz), radius: 3.5 });
         }
       }
 
@@ -1883,22 +2003,109 @@ window.LailaSalma = window.LailaSalma || {};
       addStorefront(
         D.libraryMuseum, D.libraryMuseum.rotY, 11.4, 5.6, 7.8, '#f6eedc', 0x4f759b,
         "📚 KIDS' LIBRARY & MUSEUM", '#f0f7ff', '#3b82f6',
-        'home_school', "Visit Kids' Library & Quiz Desk 📚✨"
+        'home_library_museum', "Explore Kids' Library & Discovery Museum 🦕🌌📚",
+        { isLibrary: true }
       );
 
-      // Cute Pastel Pink Gelato Pushcart outside Yiwan & Library!
+      // Warm Overhead Promenade Festival String Lights connecting Library -> Gelato Cart -> Yiwan -> Eatery!
+      const festAnchors = [
+        [-33.5, 8.6], [-41.5, 12.2], [-49.5, 16.0], [-58.5, 20.5], [-66.5, 24.5]
+      ];
+      festAnchors.forEach(fp => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 4.3, 7), steelMat);
+        post.position.set(fp[0], 2.15, fp[1]); post.castShadow = true; worldGroup.add(post);
+        addPropShadow(fp[0], 0.04, fp[1], 0.65, 0.65, 0);
+      });
+      const bulbPositions = [];
+      for (let i = 0; i < festAnchors.length - 1; i++) {
+        const a = festAnchors[i], b = festAnchors[i + 1];
+        const midX = (a[0] + b[0]) * 0.5, midZ = (a[1] + b[1]) * 0.5;
+        const cCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(a[0], 4.15, a[1]),
+          new THREE.Vector3(midX, 3.62, midZ),
+          new THREE.Vector3(b[0], 4.15, b[1])
+        );
+        const wire = new THREE.Mesh(new THREE.TubeGeometry(cCurve, 10, 0.018, 5, false), steelMat);
+        worldGroup.add(wire);
+        for (let k = 1; k <= 5; k++) {
+          const bp = cCurve.getPointAt(k / 6);
+          bulbPositions.push([bp.x, bp.y - 0.09, bp.z]);
+        }
+      }
+      if (bulbPositions.length) {
+        const bulbIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 7, 5), warmBulbMat, bulbPositions.length);
+        const bDm = new THREE.Object3D();
+        bulbPositions.forEach((bp, bi) => {
+          bDm.position.set(bp[0], bp[1], bp[2]);
+          bDm.scale.set(1, 1.2, 1);
+          bDm.updateMatrix();
+          bulbIM.setMatrixAt(bi, bDm.matrix);
+        });
+        bulbIM.instanceMatrix.needsUpdate = true;
+        worldGroup.add(bulbIM);
+      }
+
+      // Interactive Pastel Ghibli Gelato Pushcart (`home_gelato_cart`) outside Yiwan & Library!
       const gc = D.gelatoCart;
       const gcg = new THREE.Group();
       gcg.position.set(gc.x, 0, gc.z);
       gcg.rotation.y = gc.rotY;
-      const cartBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.0, 1.25), LS.makeToonMat(0xffb3c6));
-      cartBody.position.y = 0.72; cartBody.castShadow = true; gcg.add(cartBody);
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.55, 8), LS.makeToonMat(0xfff5d6));
-      canopy.position.y = 2.55; canopy.castShadow = true; gcg.add(canopy);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 7), darkWoodMat);
-      pole.position.y = 1.75; gcg.add(pole);
+      const pinkCartMat = LS.makeToonMat(0xffafcc);
+      const mintTrimMat = LS.makeToonMat(0x80ed99);
+      const brassTrimMat = LS.makeToonMat(0xf4c542);
+      const cartBody = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.96, 1.32), pinkCartMat);
+      cartBody.position.y = 0.78; cartBody.castShadow = true; cartBody.receiveShadow = true; gcg.add(cartBody);
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.10, 1.44), creamFabricMat);
+      counterTop.position.y = 1.29; counterTop.castShadow = true; gcg.add(counterTop);
+      const trimStripe = new THREE.Mesh(new THREE.BoxGeometry(2.29, 0.16, 1.35), mintTrimMat);
+      trimStripe.position.y = 0.46; gcg.add(trimStripe);
+      // Spoked wooden cart wheels + brass hubs + push handle
+      [-0.74, 0.74].forEach(wz => {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 7, 16), darkWoodMat);
+        wheel.position.set(-0.52, 0.38, wz); gcg.add(wheel);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), brassTrimMat);
+        hub.rotation.x = Math.PI / 2; hub.position.set(-0.52, 0.38, wz); gcg.add(hub);
+      });
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.25, 6), brassTrimMat);
+      handle.rotation.x = Math.PI / 2; handle.position.set(1.28, 1.15, 0); gcg.add(handle);
+      // Clear glass gelato display case + 3 colorful scooped gelato tubs (Mango, Strawberry, Pistachio!)
+      const displayGlass = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.42, 0.88), glassMat);
+      displayGlass.position.set(-0.15, 1.54, 0); gcg.add(displayGlass);
+      [[-0.62, 0xffb703], [-0.15, 0xff7aa2], [0.32, 0x80ed99]].forEach(tb => {
+        const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), LS.makeToonMat(tb[1]));
+        scoop.scale.set(1.1, 0.72, 1.0);
+        scoop.position.set(tb[0], 1.42, 0); gcg.add(scoop);
+      });
+      // Stacked waffle cones & front menu plaque
+      const waffleCone = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 8), LS.makeToonMat(0xd99b52));
+      waffleCone.rotation.x = Math.PI; waffleCone.position.set(0.86, 1.52, 0.25); gcg.add(waffleCone);
+      const topScoop = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), LS.makeToonMat(0xff7aa2));
+      topScoop.position.set(0.86, 1.74, 0.25); gcg.add(topScoop);
+      const gcSign = new THREE.Mesh(
+        new THREE.BoxGeometry(1.85, 0.46, 0.08),
+        makeSign('🍨 GELATO · Mango · Berry · Pistachio', '#fff9f2', '#ec4899', '#831843', 440, 96, 'bold 21px sans-serif')
+      );
+      gcSign.position.set(0, 0.86, 0.69); gcg.add(gcSign);
+      // Striped pink-and-cream scalloped umbrella
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.65, 7), darkWoodMat);
+      pole.position.set(0, 2.05, 0); gcg.add(pole);
+      for (let ui = 0; ui < 8; ui++) {
+        const ua = (ui / 8) * Math.PI * 2;
+        const segGeo = new THREE.ConeGeometry(1.56, 0.56, 3, 1, false, ua, Math.PI / 4);
+        const seg = new THREE.Mesh(segGeo, ui % 2 === 0 ? pinkCartMat : creamFabricMat);
+        seg.position.y = 2.74; seg.castShadow = true; gcg.add(seg);
+      }
       worldGroup.add(gcg);
-      addCircleCol(gc.x, gc.z, 1.25);
+      addPropShadow(gc.x, 0.04, gc.z, 1.65, 1.25, gc.rotY);
+      addCircleCol(gc.x, gc.z, 1.32);
+
+      const gcZonePos = toWorld(gc.x, gc.z, gc.rotY, 0, 1.65);
+      W.zones.push({
+        id: 'home_gelato_cart',
+        label: 'Order Fresh Gelato Cones (Mango, Berry & Pistachio) 🍨✨',
+        pos: new THREE.Vector3(gcZonePos.x, 0, gcZonePos.z),
+        radius: 3.1
+      });
     })();
 
     // -----------------------------------------------------------------------
@@ -1928,11 +2135,13 @@ window.LailaSalma = window.LailaSalma || {};
       roof.scale.set(1.22, 1.0, 0.72);
       roof.position.set(0, 6.6, -2.4); roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
 
-      // Central Clock & Bell Cupola Tower
+      // Central Clock & Bell Cupola Tower with Golden Clock Hands & Weathervane Finial
       const tower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, 2.6), sandstoneMat);
       tower.position.set(0, 7.6, -2.4); tower.castShadow = true; g.add(tower);
       const spire = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.65, 4), roofSlateMat);
       spire.position.set(0, 9.35, -2.4); spire.rotation.y = Math.PI / 4; spire.castShadow = true; g.add(spire);
+      const spireBall = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), LS.makeToonMat(0xd4a359));
+      spireBall.position.set(0, 10.28, -2.4); g.add(spireBall);
       const clockFace = new THREE.Mesh(
         new THREE.CylinderGeometry(0.62, 0.62, 0.14, 16),
         LS.makeToonMat(0xfffdf5)
@@ -1942,6 +2151,10 @@ window.LailaSalma = window.LailaSalma || {};
       g.add(clockFace);
       const clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.07, 6, 16), LS.makeToonMat(0xd4a359));
       clockRim.position.set(0, 7.75, -1.0); g.add(clockRim);
+      const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.04), steelMat);
+      hourHand.position.set(-0.10, 7.84, -0.96); hourHand.rotation.z = 0.65; g.add(hourHand);
+      const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.48, 0.04), steelMat);
+      minHand.position.set(0.14, 7.88, -0.95); minHand.rotation.z = -0.62; g.add(minHand);
 
       // Front Portico Porch, Columns, Double Wood Doors & School Banner Sign
       const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.2), roofTerraMat);
@@ -1973,16 +2186,29 @@ window.LailaSalma = window.LailaSalma || {};
         pl.position.set(fx, 0.08, 1.85); g.add(pl);
       });
 
-      // Colorful Schoolyard Hopscotch / Play Court & Courtyard Benches
-      const playPad = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.03, 3.2), LS.makeToonMat(0xfde68a));
-      playPad.position.set(4.8, 0.095, 4.5); g.add(playPad);
+      // Colorful Schoolyard Hopscotch Squares + Pastel Play Slide!
+      const playPad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.03, 3.8), LS.makeToonMat(0xfef3c7));
+      playPad.position.set(5.0, 0.095, 4.6); g.add(playPad);
+      const hopCols = [0xfb7185, 0x60a5fa, 0x34d399, 0xfbbf24, 0xa78bfa, 0xf472b6];
+      for (let hi = 0; hi < 6; hi++) {
+        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.02, 0.56), LS.makeToonMat(hopCols[hi]));
+        const hx = 3.55 + (hi % 2 === 1 ? (hi === 3 ? -0.30 : 0.30) : 0);
+        sq.position.set(hx, 0.115, 3.25 + hi * 0.54);
+        g.add(sq);
+      }
+      // Mini colorful schoolyard slide on the play court
+      const slideTower = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.95), LS.makeToonMat(0x38bdf8));
+      slideTower.position.set(6.2, 0.76, 5.2); slideTower.castShadow = true; g.add(slideTower);
+      const slideChute = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 2.05), LS.makeToonMat(0xf97316));
+      slideChute.position.set(6.2, 0.74, 3.9); slideChute.rotation.x = 0.58; slideChute.castShadow = true; g.add(slideChute);
+
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), silverMat);
-      pole.position.set(6.8, 2.6, 3.0); g.add(pole);
+      pole.position.set(7.4, 2.6, 2.6); g.add(pole);
       const flag = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 0.05), LS.makeToonMat(0x2563eb));
-      flag.position.set(7.45, 4.75, 3.0); g.add(flag);
+      flag.position.set(8.05, 4.75, 2.6); g.add(flag);
       W.schoolFlag = flag;
 
-      [[-4.2, 4.6, 0.3], [2.6, 6.0, -0.4]].forEach(b => {
+      [[-4.2, 4.6, 0.3], [1.6, 6.0, -0.4]].forEach(b => {
         const bn = createBench();
         bn.position.set(b[0], 0.08, b[1]); bn.rotation.y = b[2]; g.add(bn);
         const bw = toWorld(sc.x, sc.z, sc.rotY, b[0], b[1]);
@@ -2003,7 +2229,9 @@ window.LailaSalma = window.LailaSalma || {};
 
       const bCenter = toWorld(sc.x, sc.z, sc.rotY, 0, -2.4);
       addObbCol(bCenter.x, bCenter.z, sc.rotY || 0, 6.7, 3.6);
-      const poleW = toWorld(sc.x, sc.z, sc.rotY, 6.8, 3.0);
+      const slideW = toWorld(sc.x, sc.z, sc.rotY, 6.2, 4.6);
+      addCircleCol(slideW.x, slideW.z, 1.25);
+      const poleW = toWorld(sc.x, sc.z, sc.rotY, 7.4, 2.6);
       addCircleCol(poleW.x, poleW.z, 0.45);
 
       const doorW = toWorld(sc.x, sc.z, sc.rotY, 0, 3.8);
@@ -2016,26 +2244,86 @@ window.LailaSalma = window.LailaSalma || {};
     })();
 
     // -----------------------------------------------------------------------
-    // 8. CENTER-SOUTH: NEIGHBORHOOD BAKERY & CAFE KIOSKS (Flanking Home)
+    // 8. AREA 6: INTERACTIVE NEIGHBORHOOD BAKERY & CAFE KIOSKS (Flanking Ring Road)
     // -----------------------------------------------------------------------
     (function buildBakeryKiosks() {
+      const coralAwnMat = LS.makeToonMat(0xe76f51);
+      const creamAwnMat = LS.makeToonMat(0xfff8ec);
+      const pastryGoldMat = LS.makeToonMat(0xe59f3c);
+      const honeyLoafMat = LS.makeToonMat(0xc87d32);
+      const bakeryWinMat = makeWarmWin(0xffe7ab, 1.25);
+
       [D.bakeryNorth, D.bakerySouth].forEach((bk, idx) => {
         const bg = new THREE.Group();
         bg.position.set(bk.x, 0, bk.z);
         bg.rotation.y = bk.rotY;
-        const box = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, 3.0), sandstoneMat);
-        box.position.y = 1.5; box.castShadow = true; bg.add(box);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.25, 4), roofTerraMat);
-        roof.position.y = 3.6; roof.rotation.y = Math.PI / 4; bg.add(roof);
-        const awn = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.25), LS.makeToonMat(0xe76f51));
-        awn.position.set(0, 2.55, 1.85); awn.rotation.x = 0.25; bg.add(awn);
+
+        // Cobblestone café patio pad
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.07, 5.6), sidewalkMat);
+        pad.position.set(0, 0.035, 0.8); pad.receiveShadow = true; bg.add(pad);
+
+        const box = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.15, 3.2), creamStucco);
+        box.position.y = 1.58; box.castShadow = true; box.receiveShadow = true; bg.add(box);
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.58, 3.4), sandstoneMat);
+        plinth.position.y = 0.29; bg.add(plinth);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.55, 1.35, 4), roofTerraMat);
+        roof.position.y = 3.82; roof.rotation.y = Math.PI / 4; roof.castShadow = true; bg.add(roof);
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.85, 0.46), sandstoneMat);
+        chimney.position.set(1.25, 4.15, -0.5); bg.add(chimney);
+
+        // Striped Ghibli Patisserie Awning
+        for (let s = 0; s < 5; s++) {
+          const sx = -1.76 + s * 0.88;
+          const sm = (s % 2 === 0) ? coralAwnMat : creamAwnMat;
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.14, 1.35), sm);
+          strip.position.set(sx, 2.58, 1.98); strip.rotation.x = 0.26; strip.castShadow = true; bg.add(strip);
+        }
+
+        // Warm illuminated Pastry Display Window + Golden Croissants & Honey Brioche Loaves!
+        const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.25, 0.18), darkWoodMat);
+        winFrame.position.set(-0.72, 1.48, 1.62); bg.add(winFrame);
+        const winGlow = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.04, 0.20), bakeryWinMat);
+        winGlow.position.set(-0.72, 1.48, 1.63); bg.add(winGlow);
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.30, 0.10, 0.42), woodDeckMat);
+        shelf.position.set(-0.72, 0.94, 1.76); bg.add(shelf);
+        [-1.35, -0.72, -0.10].forEach((px, pi) => {
+          const crois = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.055, 6, 10, Math.PI * 1.25), pi === 1 ? honeyLoafMat : pastryGoldMat);
+          crois.rotation.x = Math.PI * 0.42;
+          crois.position.set(px, 1.04, 1.82); bg.add(crois);
+        });
+        const bkDoor = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.15, 0.18), darkWoodMat);
+        bkDoor.position.set(1.28, 1.12, 1.62); bg.add(bkDoor);
+
+        // Golden 3D Croissant Crest + Bakery Signboard + Flower Box
         const sg = new THREE.Mesh(
-          new THREE.BoxGeometry(3.8, 0.68, 0.12),
-          makeSign('🥐 BAKERY & CAFE', '#fff7eb', '#d97706', '#78350f', 420, 80, 'bold 24px sans-serif')
+          new THREE.BoxGeometry(4.0, 0.68, 0.12),
+          makeSign(idx === 0 ? '🥐 SUNRISE BAKERY & CAFE' : '🥐 CORNICHE BAKERY & JUICE', '#fff7eb', '#d97706', '#78350f', 460, 84, 'bold 22px sans-serif')
         );
-        sg.position.set(0, 3.15, 1.56); bg.add(sg);
+        sg.position.set(0, 3.12, 1.64); bg.add(sg);
+        const crest = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.085, 7, 12, Math.PI * 1.3), pastryGoldMat);
+        crest.position.set(0, 3.62, 1.72); crest.rotation.z = -0.32; bg.add(crest);
+        const fBox = createPlanter(1.8, 0.48, [0xff7aa2, 0xfbbf24, 0xffffff]);
+        fBox.position.set(-0.72, 0.07, 2.02); bg.add(fBox);
+
+        // Cozy Sidewalk Bistro Table & Chairs beside the Bakery
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.06, 10), warmTrim);
+        tbl.position.set(2.45, 0.74, 2.15); tbl.castShadow = true; bg.add(tbl);
+        const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.16, 0.72, 7), steelMat);
+        tLeg.position.set(2.45, 0.36, 2.15); bg.add(tLeg);
+
         worldGroup.add(bg);
-        addObbCol(bk.x, bk.z, bk.rotY, 2.2, 1.6);
+        addPropShadow(bk.x, 0.04, bk.z, 2.8, 2.2, bk.rotY);
+        addObbCol(bk.x, bk.z, bk.rotY, 2.35, 1.75);
+
+        const bkFront = toWorld(bk.x, bk.z, bk.rotY, 0.2, 2.85);
+        W.zones.push({
+          id: 'home_bakery',
+          label: idx === 0
+            ? 'Order Warm Croissants & Juice at Sunrise Bakery 🥐🍊'
+            : 'Order Honey Pastries & Juice at Corniche Bakery 🥐🍯',
+          pos: new THREE.Vector3(bkFront.x, 0, bkFront.z),
+          radius: 3.3
+        });
       });
     })();
 
@@ -2207,22 +2495,57 @@ window.LailaSalma = window.LailaSalma || {};
 
       // Moored rowboat position (west of the pier) — keep plants & ducks away from it
       const boatW = pierW(-3.7, 2.6);
+      const foamRingSpots = []; // [x, z, rx, rz, rotY] -> 1 InstancedMesh draw call!
 
-      const lagGeo = new THREE.ShapeGeometry(lagShape, 24);
-      lagGeo.rotateX(-Math.PI / 2);
-      if (lagGeo.attributes.uv) {
-        const luv = lagGeo.attributes.uv;
-        for (let i = 0; i < luv.count; i++) luv.setXY(i, 0.5, 0.5);
-        luv.needsUpdate = true;
+      // Build concentric 5-ring Lagoon mesh so vUv.x interpolates smoothly from 0.0 at rocky shore -> 0.50 in deep center!
+      const contourPts = lagShape.getPoints(56);
+      if (contourPts.length > 2 && contourPts[0].distanceTo(contourPts[contourPts.length - 1]) < 0.01) {
+        contourPts.pop();
       }
-      // Deep-teal basin under the water gives the lagoon a soft shallow-to-deep gradient
+      const cLen = contourPts.length;
+      const ringRadii = [0.0, 0.28, 0.56, 0.82, 1.0];
+      const ringShoreU = [0.50, 0.46, 0.34, 0.13, 0.0];
+      const lPos = [], lNorm = [], lUv = [], lIdx = [];
+      for (let ri = 0; ri < ringRadii.length; ri++) {
+        const rr = ringRadii[ri];
+        const uVal = ringShoreU[ri];
+        for (let ci = 0; ci < cLen; ci++) {
+          const cp = contourPts[ci];
+          // Shape +Y maps to world -Z (matches rotateX(-PI/2))
+          const wx = cp.x * rr;
+          const wz = -cp.y * rr;
+          lPos.push(wx, 0, wz);
+          lNorm.push(0, 1, 0);
+          lUv.push(uVal, ci / cLen);
+        }
+      }
+      for (let ri = 0; ri < ringRadii.length - 1; ri++) {
+        const r0 = ri * cLen;
+        const r1 = (ri + 1) * cLen;
+        for (let ci = 0; ci < cLen; ci++) {
+          const cn = (ci + 1) % cLen;
+          const a = r0 + ci, b = r0 + cn, c = r1 + ci, d = r1 + cn;
+          lIdx.push(a, c, b, b, c, d);
+        }
+      }
+      const lagGeo = new THREE.BufferGeometry();
+      lagGeo.setAttribute('position', new THREE.Float32BufferAttribute(lPos, 3));
+      lagGeo.setAttribute('normal', new THREE.Float32BufferAttribute(lNorm, 3));
+      lagGeo.setAttribute('uv', new THREE.Float32BufferAttribute(lUv, 2));
+      lagGeo.setIndex(lIdx);
+
+      // Shallow aqua-sand outer basin + deep turquoise inner basin beneath translucent Ghibli water
+      const wTheme = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.water) || {};
+      const shallowBasin = new THREE.Mesh(lagGeo, LS.makeToonMat(wTheme.sandyBasin || 0x8ecfc8));
+      shallowBasin.position.set(lg.x, 0.044, lg.z);
+      worldGroup.add(shallowBasin);
       const depthGeo = lagGeo.clone();
-      depthGeo.scale(0.8, 1, 0.8);
-      const lagDepth = new THREE.Mesh(depthGeo, LS.makeToonMat(0x0f5f7e));
-      lagDepth.position.set(lg.x, 0.052, lg.z);
+      depthGeo.scale(0.74, 1, 0.74);
+      const lagDepth = new THREE.Mesh(depthGeo, LS.makeToonMat(wTheme.deepTurquoise || 0x0f6a88));
+      lagDepth.position.set(lg.x, 0.050, lg.z);
       worldGroup.add(lagDepth);
-      const lagWater = new THREE.Mesh(lagGeo, LS.makeWaterMat(0.94));
-      lagWater.position.set(lg.x, 0.06, lg.z);
+      const lagWater = new THREE.Mesh(lagGeo, LS.makeWaterMat(0.93));
+      lagWater.position.set(lg.x, 0.062, lg.z);
       lagWater.receiveShadow = true;
       worldGroup.add(lagWater);
 
@@ -2236,19 +2559,27 @@ window.LailaSalma = window.LailaSalma || {};
       });
 
       const dummy = new THREE.Object3D();
-      // Stone rim of rounded boulders (1 InstancedMesh)
+      // Stone rim of rounded boulders (1 InstancedMesh + grounded contact shadows + water-edge foam rings!)
       (function buildRockRim() {
         const spots = shore.filter((s, i) => i % 3 === 0 && !nearPier(s.x, s.z, 2.6, -3.5, 9.5));
         const rim = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.42, 0), LS.makeToonMat(0xffffff), spots.length);
-        const tint = [0x9aa59d, 0xb4ada0, 0x8b958f, 0xa8a090];
+        const tint = [0x6b7772, 0x827b6f, 0x596661, 0x766e61];
         spots.forEach((s, i) => {
-          const off = 0.1 + lrnd() * 0.55;
-          dummy.position.set(s.x + s.nx * off, 0.1 + lrnd() * 0.06, s.z + s.nz * off);
+          const off = 0.08 + lrnd() * 0.48;
+          const rx = s.x + s.nx * off;
+          const rz = s.z + s.nz * off;
+          const sx = 0.75 + lrnd() * 0.95;
+          const sz = 0.75 + lrnd() * 0.95;
+          dummy.position.set(rx, 0.11 + lrnd() * 0.06, rz);
           dummy.rotation.set(lrnd() * 3, lrnd() * 6, lrnd() * 3);
-          dummy.scale.set(0.75 + lrnd() * 0.95, 0.5 + lrnd() * 0.45, 0.75 + lrnd() * 0.95);
+          dummy.scale.set(sx, 0.52 + lrnd() * 0.44, sz);
           dummy.updateMatrix();
           rim.setMatrixAt(i, dummy.matrix);
           rim.setColorAt(i, new THREE.Color(tint[i % tint.length]));
+          addPropShadow(rx + s.nx * 0.14, 0.036, rz + s.nz * 0.14, sx * 1.15, sz * 1.15, 0);
+          if (i % 2 === 0) {
+            foamRingSpots.push([s.x - s.nx * 0.22, s.z - s.nz * 0.22, sx * 1.35, sz * 1.35, lrnd() * 3.14]);
+          }
         });
         rim.instanceMatrix.needsUpdate = true;
         if (rim.instanceColor) rim.instanceColor.needsUpdate = true;
@@ -2280,7 +2611,7 @@ window.LailaSalma = window.LailaSalma || {};
           sIM.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x6fa24a : (i % 3 === 1 ? 0x5b9440 : 0x80b055)));
         });
         headList.forEach((s, i) => {
-          dummy.position.set(s.x + Math.sin(s.tz) * -1.5 * s.sc * 0.0 + s.tz * -1.45 * s.sc, 0.05 + 1.46 * s.sc, s.z + s.tx * 1.45 * s.sc);
+          dummy.position.set(s.x + s.tz * -1.45 * s.sc, 0.05 + 1.46 * s.sc, s.z + s.tx * 1.45 * s.sc);
           dummy.rotation.set(s.tx, 0, s.tz); dummy.scale.set(1, 1, 1);
           dummy.updateMatrix(); hIM.setMatrixAt(i, dummy.matrix);
         });
@@ -2289,7 +2620,7 @@ window.LailaSalma = window.LailaSalma || {};
         worldGroup.add(sIM); worldGroup.add(hIM);
       })();
 
-      // Lily pads + pink lotus blossoms (2 InstancedMeshes)
+      // Lily pads + pink lotus blossoms + soft meniscus water foam rings (2 InstancedMeshes + shared foamRingSpots)
       (function buildLilyPads() {
         const padGeo = new THREE.CircleGeometry(0.6, 12, 0.35, Math.PI * 2 - 0.7);
         padGeo.rotateX(-Math.PI / 2);
@@ -2313,6 +2644,7 @@ window.LailaSalma = window.LailaSalma || {};
           dummy.position.set(p.x, 0.082, p.z); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, 1, p.s);
           dummy.updateMatrix(); pads.setMatrixAt(i, dummy.matrix);
           pads.setColorAt(i, new THREE.Color(greens[i % 3]));
+          foamRingSpots.push([p.x, p.z, p.s * 1.48, p.s * 1.48, p.r]);
         });
         flowers.forEach((p, i) => {
           dummy.position.set(p.x, 0.22, p.z); dummy.rotation.set(0, p.r, 0); dummy.scale.set(1, 1, 1);
@@ -2325,25 +2657,28 @@ window.LailaSalma = window.LailaSalma || {};
         worldGroup.add(pads); worldGroup.add(fl);
       })();
 
-      // Weeping willow on the south-east bank — layered organic puffs + trailing foliage clusters
+      // Weeping willow on the south-east bank — multi-lobe 3-tone faceted Ghibli canopy + swaying vine curtains
       (function buildWillow() {
         let wx = lg.x + 9.6, wz = lg.z + 7.6;
         for (let k = 0; k < 6 && inLagoon(wx, wz); k++) { wx += 0.8; wz += 0.6; }
         const wg = new THREE.Group();
         wg.position.set(wx, 0, wz);
-        const barkMat = LS.makeToonMat(0x7c5c3e);
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.46, 3.2, 8), barkMat);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 3.2, 8), pierRailMat);
         trunk.position.y = 1.6; trunk.rotation.z = 0.08; trunk.castShadow = true; wg.add(trunk);
-        // Cluster multiple irregular crown puffs instead of a single flat sphere
-        const crownMat1 = LS.makeToonMat(0x7fb466), crownMat2 = LS.makeToonMat(0x699c54);
-        [[0, 4.15, 0, 1.9, 0.72], [-1.05, 3.85, 0.65, 1.35, 0.78], [1.1, 3.9, -0.5, 1.3, 0.76], [0.25, 3.95, 1.05, 1.25, 0.76]].forEach((c, idx) => {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(c[3], 10, 8), idx % 2 ? crownMat2 : crownMat1);
-          puff.position.set(c[0], c[1], c[2]); puff.scale.set(1.05, c[4], 1.0); puff.castShadow = true; wg.add(puff);
-        });
-        // Slender weeping willow vine curtains rooted cleanly under the canopy puffs
+        const wAmp = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.wind && LS.GRAPHICS_CONFIG.wind.foliageAmp) || 0.10;
+        if (LS.ghibli && LS.ghibli.createMultiLobeCanopyGeo) {
+          const wCanopy = new THREE.Mesh(
+            LS.ghibli.createMultiLobeCanopyGeo(),
+            LS.ghibli.createGhibliMat(0xf4ffe8, { vertexColors: true, windSway: wAmp })
+          );
+          wCanopy.scale.set(1.12, 0.95, 1.12);
+          wCanopy.castShadow = true; wCanopy.receiveShadow = true;
+          wg.add(wCanopy);
+        }
+        // Slender weeping willow vine curtains swaying gently in the breeze
         const drapeGeo = new THREE.CylinderGeometry(0.055, 0.015, 2.35, 5);
         drapeGeo.translate(0, -1.18, 0);
-        const drapes = new THREE.InstancedMesh(drapeGeo, LS.makeToonMat(0xffffff), 54);
+        const drapes = new THREE.InstancedMesh(drapeGeo, LS.makeToonMat(0xffffff, { windSway: wAmp * 1.1 }), 54);
         for (let i = 0; i < 54; i++) {
           const a = (i / 54) * Math.PI * 2 + (lrnd() - 0.5) * 0.2;
           const r = 1.05 + lrnd() * 1.15;
@@ -2351,12 +2686,13 @@ window.LailaSalma = window.LailaSalma || {};
           dummy.rotation.set((lrnd() - 0.5) * 0.14, lrnd() * 3.1, (lrnd() - 0.5) * 0.14);
           dummy.scale.set(0.8 + lrnd() * 0.5, 0.65 + lrnd() * 0.45, 0.8 + lrnd() * 0.5);
           dummy.updateMatrix(); drapes.setMatrixAt(i, dummy.matrix);
-          drapes.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x8bc174 : (i % 3 === 1 ? 0x6ea55a : 0x99cc82)));
+          drapes.setColorAt(i, new THREE.Color(i % 3 === 0 ? 0x9ad46e : (i % 3 === 1 ? 0x5aa854 : 0xb8e67a)));
         }
         drapes.instanceMatrix.needsUpdate = true;
         if (drapes.instanceColor) drapes.instanceColor.needsUpdate = true;
         wg.add(drapes);
         worldGroup.add(wg);
+        addPropShadow(wx, 0.036, wz, 2.6, 2.6, 0);
         addCircleCol(wx, wz, 0.58);
       })();
 
@@ -2372,7 +2708,7 @@ window.LailaSalma = window.LailaSalma || {};
         }
       })();
 
-      // Wooden Fishing Pier — shore apron meets the road cleanly and deck reaches 7.4m over the water
+      // Weathered Timber Fishing Pier — rich plank-grain deck, dark timber beams/rails & grounded shadows!
       const PIER_HALF_W = 1.75, PIER_Z0 = -2.2, PIER_Z1 = 7.4, PIER_TOP = 0.18;
       W.pierHeightAt = function (x, z) {
         const q = pierLocal(x, z);
@@ -2385,24 +2721,24 @@ window.LailaSalma = window.LailaSalma || {};
       const pierG = new THREE.Group();
       pierG.position.set(pr.x, 0, pr.z);
       pierG.rotation.y = pr.rotY;
-      // Stone threshold pad connecting east_garden_road sidewalk smoothly to the wood planks
+      // Stone threshold pad connecting east_garden_road sidewalk smoothly to the weathered wood planks
       const apron = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W + 0.8, 0.09, 2.2), sandstoneMat);
       apron.position.set(0, 0.045, PIER_Z0 - 0.35); apron.receiveShadow = true; pierG.add(apron);
-      const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W, 0.16, PIER_Z1 - PIER_Z0), woodDeckMat);
+      const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W, 0.16, PIER_Z1 - PIER_Z0), pierPlankMat);
       pierDeck.position.set(0, 0.10, (PIER_Z0 + PIER_Z1) / 2); pierDeck.castShadow = true; pierDeck.receiveShadow = true; pierG.add(pierDeck);
       [-1, 1].forEach(sd => {
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, PIER_Z1 - PIER_Z0 + 0.1), darkWoodMat);
-        beam.position.set(sd * PIER_HALF_W, 0.1, (PIER_Z0 + PIER_Z1) / 2); pierG.add(beam);
-        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, PIER_Z1 - 0.1), darkWoodMat);
-        topRail.position.set(sd * (PIER_HALF_W - 0.02), 1.04, (0.1 + PIER_Z1) / 2); pierG.add(topRail);
-        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, PIER_Z1 - 0.1), darkWoodMat);
-        midRail.position.set(sd * (PIER_HALF_W - 0.02), 0.62, (0.1 + PIER_Z1) / 2); pierG.add(midRail);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, PIER_Z1 - PIER_Z0 + 0.1), pierRailMat);
+        beam.position.set(sd * PIER_HALF_W, 0.1, (PIER_Z0 + PIER_Z1) / 2); beam.castShadow = true; pierG.add(beam);
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, PIER_Z1 - 0.1), pierRailMat);
+        topRail.position.set(sd * (PIER_HALF_W - 0.02), 1.04, (0.1 + PIER_Z1) / 2); topRail.castShadow = true; pierG.add(topRail);
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, PIER_Z1 - 0.1), pierRailMat);
+        midRail.position.set(sd * (PIER_HALF_W - 0.02), 0.62, (0.1 + PIER_Z1) / 2); midRail.castShadow = true; pierG.add(midRail);
       });
-      const endBeam = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W + 0.1, 0.16, 0.16), darkWoodMat);
+      const endBeam = new THREE.Mesh(new THREE.BoxGeometry(2 * PIER_HALF_W + 0.1, 0.17, 0.17), pierRailMat);
       endBeam.position.set(0, 0.22, PIER_Z1 - 0.08); pierG.add(endBeam);
       worldGroup.add(pierG);
 
-      // Pilings + railing posts + lantern globes (InstancedMeshes keep draw calls low)
+      // Pilings + railing posts + lantern globes + water foam rings hugging every submerged pier post!
       (function buildPierPosts() {
         const pil = [], post = [], lant = [];
         [-1, 1].forEach(sd => {
@@ -2412,16 +2748,39 @@ window.LailaSalma = window.LailaSalma || {};
             if (i === 1 || i === 3) lant.push([sd * (PIER_HALF_W - 0.02), lz]);
           });
         });
-        const pilIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.16, 1.3, 8), darkWoodMat, pil.length);
-        pil.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, -0.15, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); pilIM.setMatrixAt(i, dummy.matrix); });
-        const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.075, 1.1, 6), darkWoodMat, post.length);
+        const pilIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.17, 1.35, 8), pierRailMat, pil.length);
+        pil.forEach((p, i) => {
+          const w = pierW(p[0], p[1]);
+          dummy.position.set(w.x, -0.15, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+          pilIM.setMatrixAt(i, dummy.matrix);
+          if (inLagoon(w.x, w.z)) foamRingSpots.push([w.x, w.z, 0.78, 0.78, i * 0.7]);
+        });
+        const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.065, 0.08, 1.1, 6), pierRailMat, post.length);
         post.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, 0.62, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); postIM.setMatrixAt(i, dummy.matrix); });
-        const glowIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a }), lant.length);
+        postIM.castShadow = true;
+        const glowIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), LS.makeEmissiveMat(0xfff3cf, 0xffd27a, 0.75), lant.length);
         lant.forEach((p, i) => { const w = pierW(p[0], p[1]); dummy.position.set(w.x, 1.26, w.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1.15, 1); dummy.updateMatrix(); glowIM.setMatrixAt(i, dummy.matrix); });
         [pilIM, postIM, glowIM].forEach(m => { m.instanceMatrix.needsUpdate = true; worldGroup.add(m); });
       })();
 
-      // Pier props: bench, bait bucket, rod rack, rope + welcome sign tucked to the left of the pier mouth
+      // Render all Lagoon animated meniscus foam rings (rocks + pier pilings + lily pads) in 1 single InstancedMesh draw call!
+      if (foamRingSpots.length && LS.ghibli && LS.ghibli.createFoamRingMaterial) {
+        const fPlane = new THREE.PlaneGeometry(1, 1);
+        fPlane.rotateX(-Math.PI / 2);
+        const foamIM = new THREE.InstancedMesh(fPlane, LS.ghibli.createFoamRingMaterial(), foamRingSpots.length);
+        foamIM.renderOrder = 2;
+        foamRingSpots.forEach((fs, idx) => {
+          dummy.position.set(fs[0], 0.072, fs[1]);
+          dummy.rotation.set(0, fs[4] || 0, 0);
+          dummy.scale.set(fs[2], 1, fs[3]);
+          dummy.updateMatrix();
+          foamIM.setMatrixAt(idx, dummy.matrix);
+        });
+        foamIM.instanceMatrix.needsUpdate = true;
+        worldGroup.add(foamIM);
+      }
+
+      // Pier props: bench (+ grounded contact shadow!), bait bucket, rod rack, rope + compact carved welcome signpost beside pier entrance
       const pierProps = new THREE.Group();
       pierProps.position.set(pr.x, 0, pr.z);
       pierProps.rotation.y = pr.rotY;
@@ -2430,29 +2789,44 @@ window.LailaSalma = window.LailaSalma || {};
       pierBench.position.set(-1.12, PIER_TOP, 2.7);
       pierBench.rotation.y = Math.PI / 2;
       pierProps.add(pierBench);
+      const bw = pierW(-1.12, 2.7);
+      addPropShadow(bw.x, PIER_TOP + 0.008, bw.z, 0.95, 1.95, pr.rotY);
+
       const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.34, 10), LS.makeToonMat(0xe76f51));
-      bucket.position.set(1.2, PIER_TOP + 0.17, 1.1); pierProps.add(bucket);
+      bucket.position.set(1.2, PIER_TOP + 0.17, 1.1); bucket.castShadow = true; pierProps.add(bucket);
       const bucketRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 5, 12), LS.makeToonMat(0xf2cc8f));
       bucketRim.rotation.x = Math.PI / 2; bucketRim.position.set(1.2, PIER_TOP + 0.34, 1.1); pierProps.add(bucketRim);
+      const bucketW = pierW(1.2, 1.1);
+      addPropShadow(bucketW.x, PIER_TOP + 0.008, bucketW.z, 0.62, 0.62, 0);
+
       const rope = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 6, 14), LS.makeToonMat(0xd9b878));
       rope.rotation.x = Math.PI / 2; rope.position.set(1.05, PIER_TOP + 0.055, 6.45); pierProps.add(rope);
       [0.92, 1.44].forEach((rx, i) => {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, 1.85, 5), darkWoodMat);
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.028, 1.85, 5), pierRailMat);
         rod.position.set(rx, PIER_TOP + 0.92, 4.7 - i * 0.25); rod.rotation.set(0, 0, i ? -0.18 : 0.12); pierProps.add(rod);
       });
+
+      // Natural Ghibli Twin-Post Timber Signpost tucked neatly beside the stone pier entrance (never clips behind bottom-right HUD!)
       const welcome = new THREE.Group();
-      welcome.position.set(-2.55, 0, -0.75);
-      const wPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.55, 6), darkWoodMat);
-      wPole.position.y = 0.78; welcome.add(wPole);
+      welcome.position.set(-1.72, 0, -1.15);
+      welcome.rotation.y = Math.PI * 0.96;
+      welcome.scale.set(0.88, 0.88, 0.88);
+      [-0.68, 0.68].forEach(px => {
+        const wPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.062, 1.32, 6), pierRailMat);
+        wPole.position.set(px, 0.66, 0); wPole.castShadow = true; welcome.add(wPole);
+      });
+      const signCap = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.09, 0.22), pierRailMat);
+      signCap.position.set(0, 1.38, 0); signCap.castShadow = true; welcome.add(signCap);
       const wBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(2.45, 0.62, 0.1),
-        makeSign('🎣 LAGOON PIER · Cast a Line!', '#eef7ed', '#2a9d8f', '#1b4332', 460, 112, 'bold 24px sans-serif')
+        new THREE.BoxGeometry(1.62, 0.44, 0.09),
+        makeSign('🎣 Lagoon & Pier', '#fff9ed', '#2a9d8f', '#1b4332', 384, 104, 'bold 28px sans-serif')
       );
-      wBoard.position.set(0, 1.45, 0); welcome.add(wBoard);
-      welcome.rotation.y = Math.PI;
+      wBoard.position.set(0, 1.12, 0); wBoard.castShadow = true; welcome.add(wBoard);
       pierProps.add(welcome);
+      const signW = pierW(-1.72, -1.15);
+      addPropShadow(signW.x, 0.072, signW.z, 1.25, 0.60, pr.rotY);
+
       worldGroup.add(pierProps);
-      const bw = pierW(-1.12, 2.7);
       addObbCol(bw.x, bw.z, pr.rotY + Math.PI / 2, 0.30, 0.85);
       const tipW = pierW(0, PIER_Z1 + 0.3);
       addObbCol(tipW.x, tipW.z, pr.rotY, PIER_HALF_W, 0.3);
@@ -2467,7 +2841,7 @@ window.LailaSalma = window.LailaSalma || {};
         radius: 3.0
       });
 
-      // ---- Living lagoon: bobbing rowboat, ducks, ripples, leaping fish + hand-held fishing rig (dynamic) ----
+      // ---- Living lagoon: weathered wooden rowboat (+ water shadow & foam ring!), ducks, ripples, leaping fish + fishing rig ----
       const lagoonDyn = new THREE.Group();
       lagoonDyn.userData.dynamic = true; lagoonDyn.userData.noBatch = true;
       worldGroup.add(lagoonDyn);
@@ -2481,19 +2855,38 @@ window.LailaSalma = window.LailaSalma || {};
         outline.bezierCurveTo(0.72, 0.9, 0.64, -0.9, 0.4, -1.5);
         outline.lineTo(-0.4, -1.5);
         outline.bezierCurveTo(-0.64, -0.9, -0.72, 0.9, 0, 1.7);
-        const hullGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.36, bevelEnabled: false, curveSegments: 10 });
+        const hullGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.38, bevelEnabled: false, curveSegments: 12 });
         hullGeo.rotateX(-Math.PI / 2);
-        const hull = new THREE.Mesh(hullGeo, LS.makeToonMat(0xd96c4a));
-        hull.castShadow = true; boat.add(hull);
-        const inner = new THREE.Mesh(new THREE.ShapeGeometry(outline, 10), LS.makeToonMat(0x8a5a36));
+        const hull = new THREE.Mesh(hullGeo, boatPlankMat);
+        hull.castShadow = true; hull.receiveShadow = true; boat.add(hull);
+        const inner = new THREE.Mesh(new THREE.ShapeGeometry(outline, 12), pierPlankMat);
         inner.geometry.rotateX(-Math.PI / 2);
-        inner.scale.set(0.8, 1, 0.86); inner.position.y = 0.375; boat.add(inner);
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.26), woodDeckMat);
-        seat.position.set(0, 0.42, 0.2); boat.add(seat);
-        const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.1, 5), darkWoodMat);
-        oar.rotation.z = Math.PI / 2; oar.rotation.y = 0.25; oar.position.set(0, 0.5, -0.6); boat.add(oar);
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.025, 4, 18, Math.PI), LS.makeToonMat(0xfff4dc));
-        band.rotation.x = -Math.PI / 2; band.rotation.z = Math.PI; band.scale.set(1, 1.25, 1); band.position.set(0, 0.34, 0.2); boat.add(band);
+        inner.scale.set(0.80, 1, 0.86); inner.position.y = 0.39; boat.add(inner);
+        [-0.36, 0.32].forEach(sz => {
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.065, 0.24), pierPlankMat);
+          seat.position.set(0, 0.43, sz); seat.castShadow = true; boat.add(seat);
+        });
+        const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.15, 6), pierRailMat);
+        oar.rotation.z = Math.PI / 2; oar.rotation.y = 0.25; oar.position.set(0, 0.50, -0.55); boat.add(oar);
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.03, 5, 18, Math.PI), LS.makeToonMat(0xfff4dc));
+        band.rotation.x = -Math.PI / 2; band.rotation.z = Math.PI; band.scale.set(1, 1.25, 1); band.position.set(0, 0.36, 0.2); boat.add(band);
+        // Grounded water contact shadow + animated white foam meniscus hugging the rowboat hull!
+        if (LS.createContactShadowTexture) {
+          const bShad = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.75, 3.65),
+            new THREE.MeshBasicMaterial({ map: LS.createContactShadowTexture(), transparent: true, opacity: 0.65, depthWrite: false })
+          );
+          bShad.rotation.x = -Math.PI / 2;
+          bShad.position.y = 0.038;
+          boat.add(bShad);
+        }
+        if (LS.ghibli && LS.ghibli.createFoamRingMaterial) {
+          const bFoam = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 3.85), LS.ghibli.createFoamRingMaterial());
+          bFoam.rotation.x = -Math.PI / 2;
+          bFoam.position.y = 0.052;
+          bFoam.renderOrder = 2;
+          boat.add(bFoam);
+        }
       })();
       lagoonDyn.add(boat);
 
@@ -2654,9 +3047,9 @@ window.LailaSalma = window.LailaSalma || {};
 
       W.lagoonAnimate = function (dt, elapsed) {
         // Rowboat gently rocking on the water
-        boat.position.y = 0.03 + Math.sin(elapsed * 1.3) * 0.025;
-        boat.rotation.z = Math.sin(elapsed * 0.9) * 0.035;
-        boat.rotation.x = Math.sin(elapsed * 1.1 + 1.0) * 0.025;
+        boat.position.y = 0.026 + Math.sin(elapsed * 1.3) * 0.022;
+        boat.rotation.z = Math.sin(elapsed * 0.9) * 0.032;
+        boat.rotation.x = Math.sin(elapsed * 1.1 + 1.0) * 0.022;
         // Ducks paddle slowly through the south-west arc
         ducks.forEach(d => {
           const a = d.a0 + Math.sin(elapsed * d.sp + d.ph) * d.amp;
@@ -2735,12 +3128,14 @@ window.LailaSalma = window.LailaSalma || {};
         }
       };
 
-      // C. Community Park & Pet Corner (East Fenced Lawn + Gazebo, rotated organically!)
+      // C. Community Park & Pet Corner (Textured Painterly Clover Lawn + Gazebo — zero flat solid-color patches!)
       const cp = D.communityPark;
       const parkG = new THREE.Group();
       parkG.position.set(cp.x, 0, cp.z);
       parkG.rotation.y = cp.rotY || 0;
-      const parkPad = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.08, 22.0), LS.makeToonMat(0x7ac36a));
+      const parkBorder = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.05, 22.5), curbMat);
+      parkBorder.position.set(0, 0.025, 0); parkBorder.receiveShadow = true; parkG.add(parkBorder);
+      const parkPad = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.08, 22.0), cloverLawnMat);
       parkPad.position.set(0, 0.04, 0); parkPad.receiveShadow = true; parkG.add(parkPad);
 
       // Corner Octagonal Gazebo in Community Park
@@ -3671,32 +4066,39 @@ window.LailaSalma = window.LailaSalma || {};
         return merged;
       }
 
-      const tBase = new THREE.CylinderGeometry(0.20, 0.34, 2.8, 7); tBase.translate(0, 1.4, 0);
-      const tBr1 = new THREE.CylinderGeometry(0.10, 0.16, 1.35, 6); tBr1.rotateZ(0.55); tBr1.translate(-0.42, 2.75, 0);
-      const tBr2 = new THREE.CylinderGeometry(0.10, 0.16, 1.25, 6); tBr2.rotateZ(-0.52); tBr2.translate(0.42, 2.85, 0.15);
-      const trunkGeo = mergeGeos([tBase, tBr1, tBr2]);
+      const tBase = new THREE.CylinderGeometry(0.19, 0.36, 2.85, 7); tBase.translate(0, 1.42, 0);
+      const tRoot1 = new THREE.CylinderGeometry(0.10, 0.24, 0.65, 6); tRoot1.rotateZ(0.55); tRoot1.translate(-0.26, 0.24, 0.06);
+      const tRoot2 = new THREE.CylinderGeometry(0.10, 0.24, 0.65, 6); tRoot2.rotateZ(-0.55); tRoot2.translate(0.26, 0.24, -0.06);
+      const tBr1 = new THREE.CylinderGeometry(0.09, 0.16, 1.35, 6); tBr1.rotateZ(0.55); tBr1.translate(-0.44, 2.72, 0);
+      const tBr2 = new THREE.CylinderGeometry(0.09, 0.16, 1.25, 6); tBr2.rotateZ(-0.52); tBr2.translate(0.44, 2.82, 0.15);
+      const trunkGeo = mergeGeos([tBase, tRoot1, tRoot2, tBr1, tBr2]);
 
-      const cTop = new THREE.DodecahedronGeometry(1.55, 1); cTop.scale(1.1, 0.88, 1.05); cTop.translate(0, 4.35, 0);
-      const cL = new THREE.DodecahedronGeometry(1.25, 1); cL.scale(1.15, 0.85, 1.1); cL.translate(-1.05, 3.35, 0.25);
-      const cR = new THREE.DodecahedronGeometry(1.22, 1); cR.scale(1.15, 0.85, 1.1); cR.translate(1.05, 3.40, -0.2);
-      const cF = new THREE.DodecahedronGeometry(1.18, 1); cF.scale(1.1, 0.82, 1.1); cF.translate(0.1, 3.25, 0.95);
-      const canopyGeo = mergeGeos([cTop, cL, cR, cF]);
+      const wAmp = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.wind && LS.GRAPHICS_CONFIG.wind.foliageAmp) || 0.10;
+      const canopyGeo = (LS.ghibli && LS.ghibli.createMultiLobeCanopyGeo)
+        ? LS.ghibli.createMultiLobeCanopyGeo()
+        : new THREE.IcosahedronGeometry(1.8, 1);
+      const canopyMat = (LS.ghibli && LS.ghibli.createGhibliMat)
+        ? LS.ghibli.createGhibliMat(0xffffff, { vertexColors: true, windSway: wAmp })
+        : LS.makeToonMat(0xffffff, { vertexColors: true });
 
-      const trunkIM = new THREE.InstancedMesh(trunkGeo, darkWoodMat, treeCoords.length);
-      const canopyIM = new THREE.InstancedMesh(canopyGeo, LS.makeStylizedPBRMat(0x52a648, { microKind: 'grass', roughness: 0.78 }), treeCoords.length);
-      trunkIM.castShadow = true; canopyIM.castShadow = true; canopyIM.receiveShadow = true;
+      const trunkIM = new THREE.InstancedMesh(trunkGeo, pierRailMat, treeCoords.length);
+      const canopyIM = new THREE.InstancedMesh(canopyGeo, canopyMat, treeCoords.length);
+      trunkIM.castShadow = true; trunkIM.receiveShadow = true;
+      canopyIM.castShadow = true; canopyIM.receiveShadow = true;
       const col = new THREE.Color();
-      const foliageColors = [0x4c9e47, 0x62b354, 0x3f8f47, 0xf7a8c4];
+      // Subtle sunlit Studio Ghibli canopy tints multiplying the 3-tone lime/emerald/teal vertex colors!
+      const foliageTints = [0xffffff, 0xf4ffe6, 0xe8fad8];
       treeCoords.forEach((pt, i) => {
-        const s = 0.85 + (i % 4) * 0.14;
+        const s = 0.86 + (i % 4) * 0.13;
         dm.position.set(pt[0], 0, pt[1]);
-        dm.rotation.set(0, i * 0.9, 0);
-        dm.scale.set(s, s, s);
+        dm.rotation.set(0, i * 1.15, 0);
+        dm.scale.set(s, s * (0.94 + (i % 3) * 0.06), s);
         dm.updateMatrix();
         trunkIM.setMatrixAt(i, dm.matrix);
         canopyIM.setMatrixAt(i, dm.matrix);
-        col.setHex(foliageColors[i % 9 === 0 ? 3 : (i % 3)]);
+        col.setHex(foliageTints[i % foliageTints.length]);
         canopyIM.setColorAt(i, col);
+        addPropShadow(pt[0], 0.036, pt[1], 2.55 * s, 2.55 * s, 0);
         addCircleCol(pt[0], pt[1], 0.55 * s);
       });
       trunkIM.instanceMatrix.needsUpdate = true;
@@ -3705,27 +4107,33 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(trunkIM);
       worldGroup.add(canopyIM);
 
-      // Curved Riverfront Corniche Palm Trees
+      // Curved Riverfront Corniche Palm Trees (arched two-segment fronds + wind sway + trunk contact shadows!)
       const palmXs = [];
       for (let px = -84; px <= 84; px += 9.5) {
         if (px > -12 && px < 16) continue; // keep Galleria South facade open
         palmXs.push(px);
       }
-      const pTrunkGeo = new THREE.CylinderGeometry(0.15, 0.28, 4.9, 7);
+      const pTrunkGeo = new THREE.CylinderGeometry(0.15, 0.30, 4.9, 7);
       pTrunkGeo.translate(0, 2.45, 0);
       const frondParts = [];
-      for (let f = 0; f < 7; f++) {
-        const a = (f / 7) * Math.PI * 2;
-        const fr = new THREE.BoxGeometry(0.52, 0.08, 2.25);
-        fr.translate(0, 0, 1.05);
-        fr.rotateX(0.34);
-        fr.rotateY(a);
-        fr.translate(0, 4.95, 0);
-        frondParts.push(fr);
+      for (let f = 0; f < 8; f++) {
+        const a = (f / 8) * Math.PI * 2;
+        const fr1 = new THREE.BoxGeometry(0.46, 0.06, 1.35);
+        fr1.translate(0, 0, 0.65);
+        fr1.rotateX(0.18);
+        fr1.rotateY(a);
+        fr1.translate(0, 4.95, 0);
+        const fr2 = new THREE.BoxGeometry(0.32, 0.05, 1.20);
+        fr2.translate(0, 0, 0.58);
+        fr2.rotateX(0.56);
+        fr2.translate(0, -0.22, 1.24);
+        fr2.rotateY(a);
+        fr2.translate(0, 4.95, 0);
+        frondParts.push(fr1, fr2);
       }
       const pCrownGeo = mergeGeos(frondParts);
-      const palmTrunkIM = new THREE.InstancedMesh(pTrunkGeo, woodDeckMat, palmXs.length);
-      const palmCrownIM = new THREE.InstancedMesh(pCrownGeo, LS.makeToonMat(0x459c4a), palmXs.length);
+      const palmTrunkIM = new THREE.InstancedMesh(pTrunkGeo, pierPlankMat, palmXs.length);
+      const palmCrownIM = new THREE.InstancedMesh(pCrownGeo, LS.makeToonMat(0x52ad4c, { windSway: wAmp * 0.9 }), palmXs.length);
       palmTrunkIM.castShadow = true; palmCrownIM.castShadow = true;
       palmXs.forEach((px, i) => {
         const pz = RIV.shoreZAt(px) - 7.0;
@@ -3735,6 +4143,7 @@ window.LailaSalma = window.LailaSalma || {};
         dm.updateMatrix();
         palmTrunkIM.setMatrixAt(i, dm.matrix);
         palmCrownIM.setMatrixAt(i, dm.matrix);
+        addPropShadow(px, 0.036, pz, 2.0, 2.0, 0);
         addCircleCol(px, pz, 0.42);
       });
       palmTrunkIM.instanceMatrix.needsUpdate = true;
@@ -3774,11 +4183,81 @@ window.LailaSalma = window.LailaSalma || {};
         dm.updateMatrix();
         lpPoleIM.setMatrixAt(i, dm.matrix);
         lpGlobeIM.setMatrixAt(i, dm.matrix);
+        addPropShadow(pt[0], 0.036, pt[1], 0.85, 0.85, 0);
       });
       lpPoleIM.instanceMatrix.needsUpdate = true;
       lpGlobeIM.instanceMatrix.needsUpdate = true;
       worldGroup.add(lpPoleIM);
       worldGroup.add(lpGlobeIM);
+
+      // 1-Draw-Call Instanced Wildflower & Clover Blossoms across Lawns, Lagoon Banks & Community Park!
+      const flowerSpots = [];
+      let fSeed = 733;
+      const frnd = () => { fSeed = (fSeed * 16807) % 2147483647; return (fSeed - 1) / 2147483646; };
+      for (let fi = 0; fi < 460; fi++) {
+        // Concentrate wildflowers across East Lagoon meadow, Community Park lawn, and neighborhood verges!
+        const zonePick = fi % 3;
+        let fx, fz;
+        if (zonePick === 0) {
+          fx = 24 + frnd() * 64;
+          fz = -4 + frnd() * 36;
+        } else {
+          fx = -88 + frnd() * 176;
+          fz = -78 + frnd() * 124;
+        }
+        if (Math.hypot(fx - lg.x, fz - lg.z) < 12.6) continue;
+        if (D.lagoonPier && Math.hypot(fx - D.lagoonPier.x, fz - D.lagoonPier.z) < 5.5) continue;
+        if (!isClearSpot(fx, fz, -0.6)) continue;
+        const inPark = D.communityPark && Math.hypot(fx - D.communityPark.x, fz - D.communityPark.z) < 10.5;
+        flowerSpots.push([fx, inPark ? 0.085 : 0.02, fz, 0.75 + frnd() * 0.65, frnd() * 6.28]);
+      }
+      if (flowerSpots.length) {
+        const flGeo = new THREE.ConeGeometry(0.11, 0.14, 5);
+        flGeo.rotateX(Math.PI);
+        flGeo.translate(0, 0.14, 0);
+        const flIM = new THREE.InstancedMesh(flGeo, LS.makeToonMat(0xffffff, { windSway: wAmp * 0.7 }), flowerSpots.length);
+        const flPalette = [0xfffbeb, 0xfde047, 0xff9ec4, 0xffffff, 0x93c5fd];
+        flowerSpots.forEach((fp, idx) => {
+          dm.position.set(fp[0], fp[1], fp[2]);
+          dm.rotation.set(0, fp[4], 0);
+          dm.scale.set(fp[3], fp[3], fp[3]);
+          dm.updateMatrix();
+          flIM.setMatrixAt(idx, dm.matrix);
+          col.setHex(flPalette[idx % flPalette.length]);
+          flIM.setColorAt(idx, col);
+        });
+        flIM.instanceMatrix.needsUpdate = true;
+        if (flIM.instanceColor) flIM.instanceColor.needsUpdate = true;
+        worldGroup.add(flIM);
+      }
+
+      // 1-Draw-Call Instanced Grounded Contact Shadow Decals under Trees, Palms, Pier Bench, Rocks, Carts & Lamps!
+      if (propContactShadows.length && LS.createContactShadowTexture) {
+        const shGeo = new THREE.PlaneGeometry(1, 1);
+        shGeo.rotateX(-Math.PI / 2);
+        const csCfg = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.contactShadow) || {};
+        const shMat = new THREE.MeshBasicMaterial({
+          map: LS.createContactShadowTexture(),
+          transparent: true,
+          opacity: csCfg.propOpacity !== undefined ? csCfg.propOpacity : 0.44,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3
+        });
+        const shIM = new THREE.InstancedMesh(shGeo, shMat, propContactShadows.length);
+        shIM.renderOrder = 1;
+        propContactShadows.forEach((ps, idx) => {
+          const sy = ps[1] < 0.09 ? Math.max(ps[1], 0.072) : ps[1];
+          dm.position.set(ps[0], sy, ps[2]);
+          dm.rotation.set(0, ps[5] || 0, 0);
+          dm.scale.set(ps[3], 1, ps[4]);
+          dm.updateMatrix();
+          shIM.setMatrixAt(idx, dm.matrix);
+        });
+        shIM.instanceMatrix.needsUpdate = true;
+        worldGroup.add(shIM);
+      }
     })();
   };
 })(window.LailaSalma);

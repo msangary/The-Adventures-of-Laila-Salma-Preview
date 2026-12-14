@@ -922,11 +922,13 @@ window.LailaSalma = window.LailaSalma || {};
       grad.addColorStop(0.82, '#fbe7c2');
       grad.addColorStop(1.0, '#ffd898');
     } else {
-      grad.addColorStop(0.0, '#2368be');
-      grad.addColorStop(0.36, '#56a0e4');
-      grad.addColorStop(0.64, '#a6d4f6');
-      grad.addColorStop(0.84, '#e6eef7');
-      grad.addColorStop(1.0, '#fff2d0');
+      const sk = (LS.GRAPHICS_CONFIG && LS.GRAPHICS_CONFIG.sky && LS.GRAPHICS_CONFIG.sky.day) || {};
+      grad.addColorStop(0.0, sk.zenith || '#1668cc');
+      grad.addColorStop(0.34, sk.upperMid || '#3d99eb');
+      grad.addColorStop(0.435, sk.lowerMid || '#7ac7fa');
+      grad.addColorStop(0.48, sk.horizonMist || '#cbeafb');
+      grad.addColorStop(0.51, sk.horizonGlow || '#fff4dc');
+      grad.addColorStop(1.0, sk.horizonGlow || '#fff4dc');
     }
     ctx.fillStyle = grad; ctx.fillRect(0, 0, 2048, 1024);
 
@@ -1003,10 +1005,11 @@ window.LailaSalma = window.LailaSalma || {};
       puffs.forEach(p => { ctx.fillStyle = sunlitTop; ctx.beginPath(); ctx.arc(p[0] + 6, p[1] - 4, p[2] * 0.88, 0, Math.PI * 2); ctx.fill(); });
       ctx.restore();
     }
-    drawCumulus(420, 445, 1.38); drawCumulus(1060, 410, 1.68);
-    drawCumulus(1660, 460, 1.32); drawCumulus(120, 495, 0.98); drawCumulus(1960, 490, 1.02);
+    drawCumulus(340, 458, 0.92); drawCumulus(860, 452, 1.02);
+    drawCumulus(1340, 462, 0.88); drawCumulus(1760, 454, 0.96); drawCumulus(60, 474, 0.78);
 
     const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = LS.maxAnisotropy || 8;
     return tex;
   };

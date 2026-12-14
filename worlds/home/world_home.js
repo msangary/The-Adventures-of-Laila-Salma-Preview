@@ -511,7 +511,7 @@ window.LailaSalma = window.LailaSalma || {};
     safeRun('sky', () => {
       const sky = new THREE.Mesh(
         new THREE.SphereGeometry(skyRad, 28, 18),
-        new THREE.MeshBasicMaterial({ map: LS.createSkyTexture(LS.state.timeMode, 'tokyo'), side: THREE.BackSide })
+        new THREE.MeshBasicMaterial({ map: LS.createSkyTexture(LS.state.timeMode, 'tokyo'), side: THREE.BackSide, fog: false })
       );
       worldGroup.add(sky);
       W.skyMesh = sky;
@@ -603,16 +603,20 @@ window.LailaSalma = window.LailaSalma || {};
           if (Math.hypot(x - rg.x, z - rg.z) < rg.outerRadius + 2.2) return false; // courtyard + ring road + sidewalk
           if (Math.hypot(x - ts.x, z - ts.z) < ts.radius + 2.0) return false; // Town Square
           if (Math.hypot(x - 6.2, z + 52.0) < 8.8) return false; // Monorail Station Plaza
-          if (Math.hypot(x - 42.5, z - 17.5) < 12.8) return false; // East Lagoon
-          if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC
+          if (Math.hypot(x - 42.5, z - 17.5) < 11.8) return false; // East Lagoon water basin
+          if (D && D.lagoonPier && Math.hypot(x - D.lagoonPier.x, z - D.lagoonPier.z) < 4.4) return false; // Pier entrance apron
+          if (x < -28 && x > -72 && z < -18 && z > -46) return false; // NGSC court deck
           if (D && D.sunnyOaksSchool && Math.hypot(x - D.sunnyOaksSchool.x, z - D.sunnyOaksSchool.z) < 13.5) return false; // Schoolyard
-          if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.0) return false; // Gedo Mahmoud's garden
-          if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo
-          if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade
+          if (D && D.gedoMahmoudHouse && Math.hypot(x - D.gedoMahmoudHouse.x, z - D.gedoMahmoudHouse.z) < 11.0) return false; // Gedo Mahmoud's patio
+          if (D && D.bakeryNorth && Math.hypot(x - D.bakeryNorth.x, z - D.bakeryNorth.z) < 4.5) return false;
+          if (D && D.bakerySouth && Math.hypot(x - D.bakerySouth.x, z - D.bakerySouth.z) < 4.5) return false;
+          if (x > 38 && x < 84 && z < -20 && z > -50) return false; // Cosmo Piazza
+          if (x < -28 && z > -2 && z < 28) return false; // Dining Promenade terraces
           if (Math.abs(x - 2) < 19 && z > 21 && z < 51) return false; // Galleria + Telescope Belvedere
           if (x > -77 && x < -35 && z > 35) return false; // Waterfront Marina Boardwalk
           if (x > 46 && z > 30) return false; // Mai & Mostafa
-          if (x > 60 && x < 90 && z > 2 && z < 30) return false; // Community Park
+          if (D && D.communityPark && Math.hypot(x - (D.communityPark.x + 5.0), z - (D.communityPark.z - 6.0)) < 4.4) return false; // Gazebo floor
+          if (D && D.communityPark && Math.hypot(x - (D.communityPark.x - 2.0), z - (D.communityPark.z - 1.5)) < 5.5) return false; // Slide & swing
           if (z < -60 && x < -25) return false; // Airport apron
           for (let i = 0; i < grassRoadSamples.length; i++) {
             const rs = grassRoadSamples[i];
@@ -645,11 +649,15 @@ window.LailaSalma = window.LailaSalma || {};
       W.fountainRipples = [];
       W.fountainPetals = [];
       const dropMat = LS.makeEmissiveMat(0xe8fbff, 0x90e0ef, 0.6);
+      // Single InstancedMesh for all fountain droplets (1 draw call instead of 8)
+      const dropIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 7, 5), dropMat, 8);
+      dropIM.frustumCulled = false;
+      dropIM.userData.noBatch = true;
+      dropIM.userData.dynamic = true;
+      fg.add(dropIM);
+      W.fountainDropIM = dropIM;
       for (let i = 0; i < 8; i++) {
-        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.06, 7, 5), dropMat);
-        drop.userData = { angle: (i / 8) * Math.PI * 2, phase: i * 0.29, high: true };
-        fg.add(drop);
-        W.fountainDrops.push(drop);
+        W.fountainDrops.push({ userData: { angle: (i / 8) * Math.PI * 2, phase: i * 0.29, high: true }, position: new THREE.Vector3(), visible: true, idx: i });
       }
 
       worldGroup.add(fg);
@@ -673,7 +681,7 @@ window.LailaSalma = window.LailaSalma || {};
       const woodMat = LS.makeStylizedPBRMat(0x6e472b, { microKind: 'wood', microRepX: 2, microRepY: 2, roughness: 0.56 });
       const railMat = LS.makeStylizedPBRMat(0x32404d, { roughness: 0.34, metalness: 0.45 });
       const winMat = makeWarmWindowMat(0x9bd3f2, 1.0);
-      const ivyMat = LS.makeToonMat(0x3f8f47, { windSway: 0.05 });
+      const ivyMat = LS.makeToonMat(0x3f8f47);
 
       const mainBody = new THREE.Mesh(new THREE.BoxGeometry(19.6, 11.4, 11.6), creamMat);
       mainBody.position.y = 5.7; mainBody.castShadow = true; mainBody.receiveShadow = true; g.add(mainBody);
@@ -847,12 +855,28 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(armPivot);
       W.gateArmPivot = armPivot;
 
-      // Courtyard benches facing the garden fountain
+      // Courtyard benches facing the garden fountain + Bougainvillea garden beds & Roundabout Crosswalks (Area 6!)
       [[-4.8, 3.0, Math.PI / 2], [4.8, 3.0, -Math.PI / 2]].forEach(b => {
         const bn = createParkBench();
         bn.position.set(b[0], 0, b[1]); bn.rotation.y = b[2];
         worldGroup.add(bn);
         addObbCol(b[0], b[1], b[2], 1.12, 0.36);
+      });
+      [[-5.2, 10.6, 0], [5.2, 10.6, 0], [-7.4, -1.2, 0.45]].forEach(fp => {
+        const bed = createFlowerPlanter(2.4, 0.78, [0xd946ef, 0xf43f5e, 0xfbbf24]);
+        bed.position.set(fp[0], 0.05, fp[1]);
+        bed.rotation.y = fp[2];
+        worldGroup.add(bed);
+      });
+      // Crisp white pedestrian zebra crosswalks at South & North roundabout crossings
+      const cwMat = LS.makeStylizedPBRMat(0xfffaf0, { microKind: 'stone', roughness: 0.85 });
+      [19.0, -19.0].forEach(cz => {
+        for (let ci = -3; ci <= 3; ci++) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.014, 2.8), cwMat);
+          bar.position.set(ci * 0.95, 0.036, cz);
+          bar.receiveShadow = true;
+          worldGroup.add(bar);
+        }
       });
 
       // Toggleable Home Town Bicycles for Laila & Salma (activated via BIKE HUD button inside home_neighborhood)
@@ -1295,18 +1319,57 @@ window.LailaSalma = window.LailaSalma || {};
     };
 
     W.update = function (dt, elapsed) {
+      const cam = LS.getCamera ? LS.getCamera() : null;
+      const cx = cam ? cam.position.x : 0;
+      const cz = cam ? cam.position.z : 0;
+      if (!W._smallUnbatched) {
+        W._smallUnbatched = [];
+        const npcRoots = new Set(((LS.chars && LS.chars.npcs) || []).map(n => n && n.model && n.model.root).filter(Boolean));
+        const wp = new THREE.Vector3();
+        worldGroup.traverse(o => {
+          if (!o.isMesh || o.isInstancedMesh || (o.userData && o.userData.isStaticBatch) || o === W.skyMesh) return;
+          let cur = o, skip = false;
+          while (cur && cur !== worldGroup) {
+            if (npcRoots.has(cur) || (cur.userData && (cur.userData.dynamic || cur.userData.noBatch))) { skip = true; break; }
+            cur = cur.parent;
+          }
+          if (skip || !o.geometry) return;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          const ws = new THREE.Vector3();
+          o.getWorldScale(ws);
+          const rad = (o.geometry.boundingSphere ? o.geometry.boundingSphere.radius : 99) * Math.max(ws.x, ws.y, ws.z);
+          if (rad > 0 && rad < 3.4) {
+            o.getWorldPosition(wp);
+            W._smallUnbatched.push({ mesh: o, x: wp.x, z: wp.z });
+          }
+        });
+      }
+      for (let i = 0; i < W._smallUnbatched.length; i++) {
+        const s = W._smallUnbatched[i];
+        const dx = s.x - cx, dz = s.z - cz;
+        s.mesh.visible = (dx * dx + dz * dz) < 2025;
+      }
+      const nearCourtyard = Math.hypot(cx, cz - 3.0) < 36;
       W.fountainDrops.forEach(d => {
+        d.visible = nearCourtyard;
+        if (!nearCourtyard) return;
         const t = ((elapsed * 1.48 + d.userData.phase) % 1.0);
         const u = 1 - t;
         const r = u * u * 0.14 + 2 * u * t * 0.64 + t * t * 0.88;
         const y = u * u * 1.85 + 2 * u * t * 2.15 + t * t * 1.25;
         d.position.set(Math.cos(d.userData.angle) * r, y, Math.sin(d.userData.angle) * r);
+        W._dropM = W._dropM || new THREE.Matrix4();
+        W._dropM.makeTranslation(d.position.x, d.position.y, d.position.z);
+        W.fountainDropIM.setMatrixAt(d.idx, W._dropM);
       });
+      if (W.fountainDropIM) { W.fountainDropIM.visible = nearCourtyard; W.fountainDropIM.instanceMatrix.needsUpdate = true; }
+      if (W.cosmoDynGroup) W.cosmoDynGroup.visible = Math.hypot(56 - cx, -36 - cz) < 58;
+      if (W.lagoonDynGroup) W.lagoonDynGroup.visible = Math.hypot(42.5 - cx, 17.5 - cz) < 58;
       if (W.swingPivot) W.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * 0.24;
       if (W.schoolFlag) W.schoolFlag.rotation.y = Math.sin(elapsed * 3.8) * 0.18;
-      if (W.lagoonAnimate) W.lagoonAnimate(dt, elapsed);
+      if (W.lagoonAnimate && (!W.lagoonDynGroup || W.lagoonDynGroup.visible)) W.lagoonAnimate(dt, elapsed);
       if (W.townSquareAnimate) W.townSquareAnimate(dt, elapsed);
-      if (W.cosmoAnimate) W.cosmoAnimate(dt, elapsed);
+      if (W.cosmoAnimate && (!W.cosmoDynGroup || W.cosmoDynGroup.visible)) W.cosmoAnimate(dt, elapsed);
       if (W.marinaAnimate) W.marinaAnimate(dt, elapsed);
 
       // Gently lift Home Community Security Gate Arm when approaching South Gate!
@@ -1341,6 +1404,9 @@ window.LailaSalma = window.LailaSalma || {};
 
       W.butterflies.forEach(b => {
         const u = b.userData;
+        const vis = Math.hypot(u.cx - cx, u.cz - cz) < 32;
+        b.visible = vis;
+        if (!vis) return;
         const t = elapsed * 1.4 + u.phase;
         b.position.set(u.cx + Math.sin(t) * 1.35, 1.05 + Math.sin(t * 2.3) * 0.32, u.cz + Math.cos(t * 0.85) * 1.25);
         b.rotation.y = Math.atan2(Math.cos(t), -Math.sin(t * 0.85));
@@ -1362,97 +1428,85 @@ window.LailaSalma = window.LailaSalma || {};
       });
     };
 
-    // Phase 1 Organic Ring & Curved Spline Overview (Full Color-Coded Radar Icons in Phase 2!)
+    // Area 6 Upgraded Live Mini-Map Radar: Crisp Road/Water Contrast, Live Monorail Car & All District Activity Pins!
     W.drawMiniMap = function (ctx, Wpx, Hpx, toX, toY) {
-      ctx.fillStyle = '#8cc972'; ctx.fillRect(0, 0, Wpx, Hpx);
-      // Curved Southern River
+      // Lush sunlit Ghibli meadow background
+      ctx.fillStyle = '#7ec464';
+      ctx.fillRect(0, 0, Wpx, Hpx);
+
+      // Curved Southern River with bright shallow aqua shoreline band + deep turquoise bay
       const riv = HUB && HUB.river;
-      ctx.fillStyle = '#56cfe1';
+      ctx.fillStyle = '#1fa4b8';
       ctx.beginPath();
       ctx.moveTo(0, toY(riv ? riv.shoreZAt(-102) : 44));
-      for (let rx = -96; rx <= 104; rx += 12) {
+      for (let rx = -96; rx <= 104; rx += 10) {
         ctx.lineTo(toX(rx), toY(riv ? riv.shoreZAt(rx) : 48));
       }
       ctx.lineTo(Wpx, Hpx);
       ctx.lineTo(0, Hpx);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#9ef7ee';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let rx = -100; rx <= 102; rx += 10) {
+        const sx = toX(rx), sy = toY(riv ? riv.shoreZAt(rx) : 48);
+        if (rx === -100) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
 
       // Emerald Islet Harbor Lighthouse on Southern River
       ctx.fillStyle = '#4c9e47';
       ctx.beginPath(); ctx.arc(toX(4.0), toY(84.0), 3.6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath(); ctx.arc(toX(4.0), toY(84.0), 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(toX(4.0), toY(84.0), 1.7, 0, Math.PI * 2); ctx.fill();
 
-      // Curved Radiating Spline Roads
-      ctx.strokeStyle = '#d9ccb2';
+      // Curved Radiating Spline Roads (crisp dark curb casing + warm sunlit gravel fill!)
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      (W.roadCurves || []).forEach(rc => {
-        ctx.lineWidth = Math.max(3.5, Math.abs(toX(rc.width) - toX(0)));
-        ctx.beginPath();
-        for (let i = 0; i <= 14; i++) {
-          const p = rc.curve.getPointAt(i / 14);
-          if (i === 0) ctx.moveTo(toX(p.x), toY(p.z));
-          else ctx.lineTo(toX(p.x), toY(p.z));
-        }
-        ctx.stroke();
-      });
-
-      // Central Circular Ring Road
       const rg = (HUB && HUB.roads && HUB.roads.ring) ? HUB.roads.ring : { x: 0, z: 0, innerRadius: 15.5, outerRadius: 22.5 };
       const rMid = (rg.innerRadius + rg.outerRadius) * 0.5;
       const rPx = Math.abs(toX(rMid) - toX(0));
-      ctx.lineWidth = Math.max(4.5, Math.abs(toX(rg.outerRadius - rg.innerRadius) - toX(0)));
-      ctx.beginPath();
-      ctx.arc(toX(rg.x), toY(rg.z), rPx, 0, Math.PI * 2);
-      ctx.stroke();
+      const ringW = Math.max(4.5, Math.abs(toX(rg.outerRadius - rg.innerRadius) - toX(0)));
 
-      // Town Square Piazza + Fountain water circle & Lagoon water circle
+      ['#8a7e68', '#efe4cc'].forEach((strokeHex, pass) => {
+        ctx.strokeStyle = strokeHex;
+        const pad = pass === 0 ? 1.6 : 0;
+        (W.roadCurves || []).forEach(rc => {
+          ctx.lineWidth = Math.max(3.4, Math.abs(toX(rc.width) - toX(0))) + pad;
+          ctx.beginPath();
+          for (let i = 0; i <= 14; i++) {
+            const p = rc.curve.getPointAt(i / 14);
+            if (i === 0) ctx.moveTo(toX(p.x), toY(p.z));
+            else ctx.lineTo(toX(p.x), toY(p.z));
+          }
+          ctx.stroke();
+        });
+        ctx.lineWidth = ringW + pad;
+        ctx.beginPath();
+        ctx.arc(toX(rg.x), toY(rg.z), rPx, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Town Square Piazza + Cosmo Piazza + Community Park Lawn
       const ts = (HUB && HUB.roads && HUB.roads.townSquareCenter) ? HUB.roads.townSquareCenter : { x: -1, z: -41.5, radius: 13.5 };
-      ctx.fillStyle = '#e5d8bf';
+      ctx.fillStyle = '#eadcc3';
       ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.abs(toX(ts.radius) - toX(0)), 0, Math.PI * 2); ctx.fill();
-      // Pastel Cosmo Piazza + Boutique Terrace & Promenade on Mini-Map
-      ctx.fillStyle = '#f3dde8';
+      ctx.fillStyle = '#f5dce8';
       ctx.beginPath(); ctx.arc(toX(54.5), toY(-33.5), Math.abs(toX(11.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(toX(72.5), toY(-28.0), Math.abs(toX(6.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
 
-      ctx.fillStyle = '#38bdf8';
+      // Fountain & Landscaped Lagoon (shallow aqua rim + deep turquoise center + wooden Fishing Pier strip!)
+      ctx.fillStyle = '#62ebe0';
+      ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(10.6) - toX(0)), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0ea5e9';
       ctx.beginPath(); ctx.arc(toX(ts.x), toY(ts.z), Math.max(2.6, Math.abs(toX(4.0) - toX(0))), 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(9.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
-
-      // Elevated Monorail Track Line + Station Pill + Live Moving Monorail Train Dot
-      if (W.monorailCurve) {
-        ctx.save();
-        ctx.strokeStyle = '#14b8a6';
-        ctx.lineWidth = 2.0;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        for (let mi = 0; mi <= 24; mi++) {
-          const mp = W.monorailCurve.getPointAt(mi / 24);
-          if (mi === 0) ctx.moveTo(toX(mp.x), toY(mp.z));
-          else ctx.lineTo(toX(mp.x), toY(mp.z));
-        }
-        ctx.stroke();
-        ctx.setLineDash([]);
-        if (W.monorailStationWorld) {
-          ctx.fillStyle = '#1d3557';
-          ctx.fillRect(toX(W.monorailStationWorld.x) - 5, toY(W.monorailStationWorld.z) - 2.5, 10, 5);
-        }
-        if (W.monorailTrainState) {
-          const mx = toX(W.monorailTrainState.x), my = toY(W.monorailTrainState.z);
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#0f766e';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.arc(mx, my, 3.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        }
-        ctx.restore();
-      }
+      ctx.beginPath(); ctx.arc(toX(42.5), toY(17.5), Math.abs(toX(8.2) - toX(0)), 0, Math.PI * 2); ctx.fill();
 
       // District anchors
       const dd = HUB ? HUB.districts : {};
       ctx.fillStyle = '#e07a5f';
-      ctx.beginPath(); ctx.arc(toX(0), toY(0), Math.abs(toX(11.5) - toX(0)), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(toX(0), toY(0), Math.abs(toX(11.2) - toX(0)), 0, Math.PI * 2); ctx.fill();
 
       function drawRotBox(cx, cz, rotY, hw, hd, fill) {
         ctx.save();
@@ -1468,25 +1522,89 @@ window.LailaSalma = window.LailaSalma || {};
       if (dd.sunnyOaksSchool) drawRotBox(dd.sunnyOaksSchool.x, dd.sunnyOaksSchool.z, dd.sunnyOaksSchool.rotY, 8.5, 7.5, '#d97706');
       if (dd.cosmoCity) drawRotBox(dd.cosmoCity.x, dd.cosmoCity.z, dd.cosmoCity.rotY, 9, 6, '#a855f7');
       if (dd.prizeOutfitShop) drawRotBox(dd.prizeOutfitShop.x, dd.prizeOutfitShop.z, dd.prizeOutfitShop.rotY, 4.4, 3.2, '#ec4899');
+      if (dd.eatery) drawRotBox(dd.eatery.x, dd.eatery.z, dd.eatery.rotY, 6.2, 4.2, '#c97b36');
+      if (dd.yiwan) drawRotBox(dd.yiwan.x, dd.yiwan.z, dd.yiwan.rotY, 6.4, 4.2, '#2a9d8f');
+      if (dd.libraryMuseum) drawRotBox(dd.libraryMuseum.x, dd.libraryMuseum.z, dd.libraryMuseum.rotY, 5.8, 4.0, '#3b82f6');
       if (dd.nanaGedoHouse) drawRotBox(dd.nanaGedoHouse.x, dd.nanaGedoHouse.z, dd.nanaGedoHouse.rotY, 7, 5, '#c66b47');
       if (dd.gedoMahmoudHouse) drawRotBox(dd.gedoMahmoudHouse.x, dd.gedoMahmoudHouse.z, dd.gedoMahmoudHouse.rotY, 7, 5, '#d4a24c');
+      if (dd.communityPark) drawRotBox(dd.communityPark.x, dd.communityPark.z, dd.communityPark.rotY, 9.5, 9.5, '#5bb350');
+      if (dd.lagoonPier) drawRotBox(dd.lagoonPier.x - 0.6, dd.lagoonPier.z + 3.2, dd.lagoonPier.rotY, 1.9, 4.8, '#9a6b43');
       if (dd.airport) drawRotBox(dd.airport.x, dd.airport.z, dd.airport.rotY, 16, 9, '#64748b');
       if (dd.galleria) drawRotBox(dd.galleria.x, dd.galleria.z, dd.galleria.rotY, 12, 7.5, '#0f766e');
       if (dd.marina) drawRotBox(dd.marina.x, dd.marina.z + 3.0, dd.marina.rotY, 17, 4.5, '#9a6b43');
-      // Brass Telescope Belvedere dot south of Galleria
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath(); ctx.arc(toX(2.5), toY(50.2), 2.4, 0, Math.PI * 2); ctx.fill();
+      if (dd.maiMostafaTower) drawRotBox(dd.maiMostafaTower.x, dd.maiMostafaTower.z, dd.maiMostafaTower.rotY, 7.2, 5.6, '#be593a');
 
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('HOME', toX(0), toY(0));
-      ctx.fillText('SQUARE', toX(ts.x), toY(ts.z - 5.5));
-      ctx.fillText('AIRPORT', toX(-60), toY(-72));
-      ctx.fillText('NGSC', toX(-50), toY(-31));
-      ctx.fillText('SCHOOL', toX(-73), toY(-5));
-      ctx.fillText('COSMO', toX(54), toY(-36));
-      ctx.fillText('SHOP', toX(73.5), toY(-29));
-      ctx.fillText('GALLERIA', toX(2), toY(34));
-      ctx.fillText('MARINA', toX(-56), toY(45));
+      // Activity Highlight Pins: Gelato Cart (pink), North & South Bakeries (amber), Brass Telescope (gold), Fishing Pier (white/aqua)
+      function drawPin(wx, wz, fillHex, strokeHex, rad) {
+        ctx.fillStyle = fillHex;
+        ctx.strokeStyle = strokeHex || '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(toX(wx), toY(wz), rad || 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (dd.gelatoCart) drawPin(dd.gelatoCart.x, dd.gelatoCart.z, '#f472b6', '#fff', 2.4);
+      if (dd.bakeryNorth) drawPin(dd.bakeryNorth.x, dd.bakeryNorth.z, '#f59e0b', '#78350f', 2.4);
+      if (dd.bakerySouth) drawPin(dd.bakerySouth.x, dd.bakerySouth.z, '#f59e0b', '#78350f', 2.4);
+      drawPin(2.5, 50.2, '#fbbf24', '#78350f', 2.3); // Brass Telescope Belvedere
+      if (dd.lagoonPier) drawPin(dd.lagoonPier.x - 0.9, dd.lagoonPier.z + 5.8, '#fef08a', '#0f766e', 2.1); // Fishing spot
+
+      // Elevated Monorail Track Line + Station Pill + Live Animated Monorail Train Capsule
+      if (W.monorailCurve) {
+        ctx.save();
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let mi = 0; mi <= 24; mi++) {
+          const mp = W.monorailCurve.getPointAt(mi / 24);
+          if (mi === 0) ctx.moveTo(toX(mp.x), toY(mp.z));
+          else ctx.lineTo(toX(mp.x), toY(mp.z));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (W.monorailStationWorld) {
+          ctx.fillStyle = '#1d3557';
+          ctx.fillRect(toX(W.monorailStationWorld.x) - 5, toY(W.monorailStationWorld.z) - 2.5, 10, 5);
+        }
+        ctx.restore();
+      }
+
+      // Crisp Micro-Labels with Dark Halo for Readability
+      ctx.font = 'bold 6.5px sans-serif';
+      ctx.textAlign = 'center';
+      function lbl(txt, wx, wz) {
+        const px = toX(wx), py = toY(wz);
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.72)';
+        ctx.lineWidth = 2.0;
+        ctx.strokeText(txt, px, py);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(txt, px, py);
+      }
+      lbl('HOME', 0, 1);
+      lbl('SQUARE', ts.x, ts.z - 5.5);
+      lbl('AIRPORT', -60, -72);
+      lbl('NGSC', -50, -31);
+      lbl('SCHOOL', -73, -5);
+      lbl('DINING', -56, 17);
+      lbl('LIBRARY', -37, 2);
+      lbl('COSMO', 54, -36);
+      lbl('SHOP', 73.5, -29);
+      lbl('LAGOON', 42.5, 19);
+      lbl('PARK', 76, 17);
+      lbl('GALLERIA', 2, 34);
+      lbl('MARINA', -56, 45);
+    };
+
+    W.drawMiniMapDynamic = function (ctx, w, h, toX, toY) {
+      if (!W.monorailTrainState) return;
+      ctx.save();
+      const mx = toX(W.monorailTrainState.x), my = toY(W.monorailTrainState.z);
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.34)';
+      ctx.beginPath(); ctx.arc(mx, my, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f766e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.rect(mx - 3.6, my - 2.0, 7.2, 4.0); ctx.fill(); ctx.stroke();
+      ctx.restore();
     };
 
     return W;
