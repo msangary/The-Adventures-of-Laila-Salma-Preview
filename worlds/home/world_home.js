@@ -2199,7 +2199,10 @@ window.LailaSalma = window.LailaSalma || {};
     // Solid South Dining Wall sealing the gap between TV Room (x=0.6) & Bedroom 2 (x=3.4)!
     addWall(0.6, 3.2, 3.4, 3.2);
     addWallSconce(2.0, 2.35, 3.04);
-    // (North side of TV Room is WIDE OPEN into Central Dining & Living Room!)
+    // v2: Partial wall between Living Room & TV Room (approved floor plan), leaving
+    // a wide 3.8m opening (x -3.2..+0.6) from the open-plan Dining into the TV Room.
+    addWall(-5.8, 1.8, -3.2, 1.8);
+    addWallSconce(-4.5, 2.25, 1.64);
 
     // 5. CHEF KITCHEN North Outer Wall (x -0.6..+5.0, z = -7.6)
     addWall(-0.6, -7.6, 5.0, -7.6);
@@ -2224,12 +2227,14 @@ window.LailaSalma = window.LailaSalma || {};
     addDoorwayFrame(7.8, -1.0, 7.8, 0.8, 2.65);
 
     // 8. BEDROOM 2 — LAILA & SALMA'S TWIN BEDROOM (SE: x +3.4..+12.4, z +1.2..+8.6)
-    addWall(3.4, 1.2, 7.8, 1.2);       // North wall separating Hall & Bedroom 2
+    // v2: Bedroom 2 door now opens off the East Hallway (approved plan: door left of the closet)
+    addWall(3.4, 1.2, 5.2, 1.2);       // North wall (Dining side)
+    addDoorwayFrame(5.2, 1.2, 6.8, 1.2, 2.80);
+    addWall(6.8, 1.2, 7.8, 1.2);       // North wall (Hall side, closet wall continues behind Bath)
     addWall(12.4, 1.2, 12.4, 8.6);     // East outer wall
     addWall(3.4, 8.6, 12.4, 8.6);      // South outer wall (sunny bedroom window!)
-    // West Bedroom 2 wall (x = +3.4) with wide 1.8m doorway strictly inside Dining Hall (z +1.3..+3.1)!
-    addDoorwayFrame(3.4, 1.3, 3.4, 3.1, 2.80);
-    addWall(3.4, 3.1, 3.4, 8.6);
+    // West Bedroom 2 wall (x = +3.4) — v2: closed (door moved to the hallway wall)
+    addWall(3.4, 1.2, 3.4, 8.6);
 
     // -----------------------------------------------------------------------
     // CEILINGS (ONLY OVER INTERIOR ROOMS — SW BALCONY IS OPEN TO SUNLIT SKY!)
@@ -2354,6 +2359,11 @@ window.LailaSalma = window.LailaSalma || {};
     // Warm Wall Sconces above Living Room L-Sectional (empty portrait frames removed!)
     addWallSconce(-9.4, 2.25, -6.04);
     addWallSconce(-5.4, 2.25, -6.04);
+    // v2: Family picture gallery between the sconces (real family portrait art, not empty frames)
+    [['mom', -8.70], ['laila', -7.92], ['salma', -7.14], ['dad', -6.36]].forEach(pf => {
+      addPortraitFrame(pf[1], 1.86, -6.03, 0, 0.52, 0.62,
+        'assets/ghibli_showcase/portraits/' + pf[0] + '_card.jpg', pf[0], '#f8efe2');
+    });
 
     // Lush Potted Monstera Plant between L-Sectional & Piano!
     if (AF && AF.buildSculptedHouseplant) {
@@ -2575,8 +2585,26 @@ window.LailaSalma = window.LailaSalma || {};
     // -----------------------------------------------------------------------
     // 5. OPEN CENTRAL HALLWAY (x -3.6..+3.4, z -1.8..+3.0)
     // Open, uncluttered central floor connecting Entry, Living Room, TV Room,
-    // Chef Kitchen, and Laila & Salma's Bedroom (dining table removed!).
+    // Chef Kitchen, and Laila & Salma's Bedroom.
+    // v2: 6-seat family DINING TABLE restored in the open center (approved plan)
     // -----------------------------------------------------------------------
+    {
+      const DX = 1.0, DZ = 0.85;
+      if (AF && AF.buildBalconyKilimRug) {
+        const dRug = AF.buildBalconyKilimRug('sage', 3.7, 2.7);
+        dRug.position.set(DX, 0, DZ);
+        worldGroup.add(dRug);
+      }
+      if (AF && AF.buildDiningTableSet) {
+        const dSet = AF.buildDiningTableSet({ width: 2.0, depth: 1.0 });
+        dSet.position.set(DX, 0, DZ);
+        worldGroup.add(dSet);
+        (dSet.userData.chairOffsets || []).forEach(o => {
+          W.colliders.push({ type: 'circle', x: DX + o[0], z: DZ + o[1], r: 0.26 });
+        });
+      }
+      addCol(DX, DZ, 1.02, 0.52);
+    }
 
     // -----------------------------------------------------------------------
     // 6. STUDIO GHIBLI CHEF KITCHEN (North-Center-East: x -0.6..+4.9, z -7.6..-1.6)
@@ -2659,9 +2687,12 @@ window.LailaSalma = window.LailaSalma || {};
       island.position.set(2.22, 0, -3.82);
       worldGroup.add(island);
 
-      const stool = KF.buildIndustrialBarStool();
-      stool.position.set(2.22, 0, -3.14);
-      worldGroup.add(stool);
+      // v2: 3 bar stools along the island's dining side (approved plan)
+      [1.52, 2.22, 2.92].forEach(sx => {
+        const stool = KF.buildIndustrialBarStool();
+        stool.position.set(sx, 0, -3.14);
+        worldGroup.add(stool);
+      });
     }
 
     // Kitchen colliders (wide, smooth wrap-around walkways around all 4 sides of the Island!)
@@ -2669,7 +2700,7 @@ window.LailaSalma = window.LailaSalma || {};
     addCol(-0.06, -5.66, 0.40, 0.78);  // West Return Appliance Counter
     addCol(4.56, -5.30, 0.30, 0.64);   // East Glass-Front Pantry Hutch
     addCol(2.22, -3.82, 1.13, 0.56);   // Kitchen Island (clean unobstructed 4-sided walkways)
-    addCol(2.22, -3.14, 0.24, 0.24);   // Single Counter Stool in front of Island (no stool behind)
+    addCol(2.22, -3.14, 0.94, 0.24);   // v2: 3 Counter Stools in front of Island
     W.zones.push({
       id: 'home_kitchen_snack',
       label: 'Grab a Healthy Snack at the Kitchen Island 🍎🫐',
@@ -2817,43 +2848,51 @@ window.LailaSalma = window.LailaSalma || {};
       )
     );
     b2Rug.rotation.x = -Math.PI / 2;
-    b2Rug.position.set(8.45, 0.015, 5.25);
+    b2Rug.position.set(7.55, 0.015, 4.95);
     b2Rug.receiveShadow = true;
     worldGroup.add(b2Rug);
 
-    // ONE TWO-TONE NATURAL OAK & TAUPE-GREY WARDROBE (North Wall, away from doorway!)
+    // v2 BEDROOM 2 LAYOUT (approved plan): full-width closet along the back (north)
+    // wall right of the hallway door, twin beds side by side with headboards on the
+    // East wall, a clear ~1.4m aisle between the closet and the beds, a desktop desk
+    // + chair in the South-West corner and a small loveseat under the window.
     if (F && F.buildTwoToneWardrobe) {
-      const ward = F.buildTwoToneWardrobe(true);
-      ward.position.set(6.35, 0, 1.66);
-      worldGroup.add(ward);
-      addCol(6.35, 1.66, 0.58, 0.36);
+      [7.86, 9.00, 10.14, 11.28].forEach((wx, i) => {
+        const ward = F.buildTwoToneWardrobe(i % 2 === 0);
+        ward.position.set(wx, 0, 1.66);
+        worldGroup.add(ward);
+      });
     }
+    addCol(9.57, 1.66, 2.30, 0.36);
 
-    // SALMA'S SLATTED OAK TWIN BED (Patchwork Quilt, Fringed Throw & Plush Bunny!)
+    // SALMA'S SLATTED OAK TWIN BED (headboard on East wall)
     if (F && F.buildSalmaSlattedBed) {
       const salmaBed = F.buildSalmaSlattedBed();
-      salmaBed.position.set(8.92, 0, 2.66);
+      salmaBed.position.set(11.20, 0, 4.10);
+      salmaBed.rotation.y = -Math.PI / 2;
       worldGroup.add(salmaBed);
-      addCol(8.92, 2.66, 0.72, 1.10);
     }
+    addCol(11.20, 4.10, 1.10, 0.72);
 
-    // LAILA'S COLORFUL FLORAL OAK TWIN BED (Closest to East Wall!)
+    // LAILA'S COLORFUL FLORAL OAK TWIN BED (side by side with Salma's)
     if (F && F.buildLailaPlatformBed) {
       const lailaBed = F.buildLailaPlatformBed();
-      lailaBed.position.set(11.30, 0, 2.66);
+      lailaBed.position.set(11.20, 0, 6.40);
+      lailaBed.rotation.y = -Math.PI / 2;
       worldGroup.add(lailaBed);
-      addCol(11.30, 2.66, 0.72, 1.10);
     }
+    addCol(11.20, 6.40, 1.10, 0.72);
 
-    // Sculpted Warm Oak Nightstand + Lathe-Turned Ceramic Lamp right between Laila & Salma's Twin Beds!
+    // Sculpted Warm Oak Nightstand + Lamp between the twin beds (against East wall)
     if (F && F.buildSculptedNightstandWithLamp) {
       const bNs = F.buildSculptedNightstandWithLamp(true);
-      bNs.position.set(10.12, 0, 1.98);
+      bNs.position.set(12.02, 0, 5.25);
+      bNs.rotation.y = -Math.PI / 2;
       worldGroup.add(bNs);
     }
-    addCol(10.12, 1.98, 0.30, 0.28);
+    addCol(12.02, 5.25, 0.28, 0.30);
 
-    // CLEAN STANDALONE WOODEN BOOKSHELF + ONE HAIRPIN-LEG LAPTOP STUDY DESK (West Wall, Bedroom 2!)
+    // Bookshelf stays on the West wall
     if (F && F.buildStandaloneWoodenBookshelf) {
       const b2Shelf = F.buildStandaloneWoodenBookshelf(false, 4);
       b2Shelf.position.set(3.72, 0, 4.18);
@@ -2861,13 +2900,31 @@ window.LailaSalma = window.LailaSalma || {};
       worldGroup.add(b2Shelf);
       addCol(3.72, 4.18, 0.24, 0.58);
     }
-    if (F && F.buildHairpinLaptopDesk) {
-      const lapDesk = F.buildHairpinLaptopDesk();
-      lapDesk.position.set(4.02, 0, 6.05);
-      lapDesk.rotation.y = Math.PI / 2;
-      worldGroup.add(lapDesk);
-      addCol(4.24, 6.05, 0.68, 0.80);
+    // Desktop desk with monitor in the South-West corner + oak chair facing it
+    if (F && F.buildCreativeDesktopDesk) {
+      const pcDesk = F.buildCreativeDesktopDesk();
+      pcDesk.position.set(4.55, 0, 8.10);
+      pcDesk.rotation.y = Math.PI;
+      worldGroup.add(pcDesk);
     }
+    addCol(4.55, 8.10, 0.78, 0.42);
+    if (F && F.buildDiningChair) {
+      const deskChair = F.buildDiningChair(0xf3d6dc);
+      deskChair.position.set(4.62, 0, 7.30);
+      deskChair.rotation.y = 0.12;
+      worldGroup.add(deskChair);
+    }
+    W.colliders.push({ type: 'circle', x: 4.62, z: 7.30, r: 0.26 });
+
+    // Small mustard loveseat under the South window, facing into the room
+    if (F && F.buildMustardCozySofa) {
+      const loveseat = F.buildMustardCozySofa('mustard');
+      loveseat.scale.set(0.70, 0.92, 0.88);
+      loveseat.position.set(6.75, 0, 7.92);
+      loveseat.rotation.y = Math.PI;
+      worldGroup.add(loveseat);
+    }
+    addCol(6.75, 7.92, 1.02, 0.46);
 
     // Sunny South Bedroom 2 Picture Window + Soft Pleated Linen Curtains! (empty portrait frames removed!)
     const b2Win = createDetailedWindow(2.65, 1.75, vistaMat, espressoMat, null);
@@ -2881,21 +2938,21 @@ window.LailaSalma = window.LailaSalma || {};
     // SCULPTED OAK TOY CUBBY SHELF & STICKER ALBUM (South-East Bedroom 2 Wall!)
     if (F && F.buildSculptedToyCubby) {
       const toyCubby = F.buildSculptedToyCubby();
-      toyCubby.position.set(10.85, 0, 8.12);
+      toyCubby.position.set(9.45, 0, 8.12);
       toyCubby.rotation.y = Math.PI;
       worldGroup.add(toyCubby);
     }
-    addCol(10.85, 8.12, 1.08, 0.30);
+    addCol(9.45, 8.12, 1.08, 0.30);
     W.zones.push({
       id: 'toy_shelf_view',
       label: 'View Toy Shelf & Sticker Album 🎁',
-      pos: new THREE.Vector3(10.85, 0, 6.95),
+      pos: new THREE.Vector3(9.10, 0, 7.05),
       radius: 2.0
     });
 
-    // GLOWING SPINNING 3D MAGIC WORLD GLOBE tucked neatly against the East wall!
+    // GLOWING SPINNING 3D MAGIC WORLD GLOBE (v2: moved to the West wall, beside the bookshelf)
     const globeStandG = new THREE.Group();
-    globeStandG.position.set(11.72, 0, 5.50);
+    globeStandG.position.set(4.10, 0, 5.95);
     const pedBase = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.46, 0.12, 18), espressoMat);
     pedBase.position.y = 0.06; globeStandG.add(pedBase);
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.78, 16), walnutMat);
@@ -2935,11 +2992,11 @@ window.LailaSalma = window.LailaSalma || {};
     worldGroup.add(globeStandG);
     W.magicGlobe = globeMesh;
     W.globeRing = brassRing;
-    W.colliders.push({ type: 'circle', x: 11.72, z: 5.50, r: 0.44 });
+    W.colliders.push({ type: 'circle', x: 4.10, z: 5.95, r: 0.44 });
     W.zones.push({
       id: 'magic_globe',
       label: 'Spin the Magic World Globe 🌍✨',
-      pos: new THREE.Vector3(10.65, 0, 5.50),
+      pos: new THREE.Vector3(5.20, 0, 5.95),
       radius: 2.1
     });
 
@@ -2949,8 +3006,8 @@ window.LailaSalma = window.LailaSalma || {};
     W.getZoneLabel = function (x, z) {
       if (x < -6.1 && z > 3.2) return 'Sunlit Balcony 🌿☀️';
       if (x >= -3.6 && x <= -0.6 && z < -4.8) return 'Apartment Entry 🚪';
+      if (x >= -5.8 && x <= 0.6 && z >= 1.9) return 'TV Room & Enchanted Bookshelves 📺📚';
       if (x < -3.6 && z <= 3.2) return 'Living Room & Piano 🎹☕';
-      if (x >= -5.8 && x <= 0.6 && z >= 2.2) return 'TV Room & Enchanted Bookshelves 📺📚';
       if (x >= -0.6 && x <= 5.0 && z < -1.6) return 'Chef Kitchen & Marble Island 🍎🫐';
       if (x >= 10.8 && z < -1.6) return 'Master Ensuite 🛁';
       if (x >= 5.0 && z < -1.6) return "Mom & Dad's Master Bedroom 🛏️";
@@ -3024,16 +3081,29 @@ window.LailaSalma = window.LailaSalma || {};
         ctx.strokeStyle = '#5c3721'; ctx.lineWidth = 1.1;
         ctx.strokeRect(toX(r[0]), toY(r[1]), toX(r[2]) - toX(r[0]), toY(r[3]) - toY(r[1]));
       });
+      // v2: partial TV wall, door gaps & dining table / bed markers
+      ctx.strokeStyle = '#5c3721'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(toX(-5.8), toY(1.8)); ctx.lineTo(toX(-3.2), toY(1.8)); ctx.stroke();
+      ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 2.0;
+      [[5.2, 1.2, 6.8, 1.2], [-10.8, 3.2, -7.6, 3.2], [5.2, -1.6, 7.2, -1.6], [7.8, -1.0, 7.8, 0.8], [10.8, -3.8, 10.8, -1.9]].forEach(dg => {
+        ctx.beginPath(); ctx.moveTo(toX(dg[0]), toY(dg[1])); ctx.lineTo(toX(dg[2]), toY(dg[3])); ctx.stroke();
+      });
+      ctx.fillStyle = '#a0704a';
+      ctx.fillRect(toX(0.0), toY(0.35), toX(2.0) - toX(0.0), toY(1.35) - toY(0.35));
+      ctx.fillStyle = '#c9a3b4';
+      [4.10, 6.40].forEach(bz => ctx.fillRect(toX(10.1), toY(bz - 0.6), toX(12.3) - toX(10.1), toY(bz + 0.6) - toY(bz - 0.6)));
+      ctx.fillStyle = '#8a6a50';
+      ctx.fillRect(toX(7.3), toY(1.3), toX(11.85) - toX(7.3), toY(2.0) - toY(1.3));
       ctx.fillStyle = '#2d1e14'; ctx.font = 'bold 6.5px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('ENTRY', toX(-2.1), toY(-6.6));
       ctx.fillText('LIVING 🎹', toX(-7.8), toY(-1.5));
       ctx.fillText('BALCONY', toX(-9.1), toY(5.2));
       ctx.fillText('TV 📚', toX(-2.6), toY(5.4));
       ctx.fillText('KITCHEN', toX(2.2), toY(-4.6));
-      ctx.fillText('DINING', toX(0.2), toY(0.6));
+      ctx.fillText('DINING', toX(1.0), toY(-0.6));
       ctx.fillText('MASTER', toX(7.9), toY(-5.0));
       ctx.fillText('BATH', toX(10.1), toY(0.1));
-      ctx.fillText('BED 2 🌍', toX(7.9), toY(5.2));
+      ctx.fillText('BED 2 🌍', toX(7.4), toY(5.2));
     };
 
     return W;

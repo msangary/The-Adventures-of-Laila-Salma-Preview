@@ -378,7 +378,21 @@ window.LailaSalma = window.LailaSalma || {};
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) pos[i * 3 + 1] = -999;
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xffd6f0, size: 0.24, transparent: true, opacity: 0.92 });
+    // v2 fix: give the point particles a soft round glow texture. Without a map,
+    // THREE.Points draw as hard-edged squares (the "floating tan squares" glitch).
+    const softDotTex = (function () {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const x = c.getContext('2d');
+      const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)');
+      gr.addColorStop(0.25, 'rgba(255,255,255,0.85)');
+      gr.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    const mat = new THREE.PointsMaterial({ color: 0xffd6f0, size: 0.24, map: softDotTex, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending });
     sparkleSystem = new THREE.Points(geo, mat);
     scene.add(sparkleSystem);
 
@@ -388,7 +402,7 @@ window.LailaSalma = window.LailaSalma || {};
     const qPos = new Float32Array(qCount * 3);
     for (let i = 0; i < qCount; i++) qPos[i * 3 + 1] = -999;
     qGeo.setAttribute('position', new THREE.BufferAttribute(qPos, 3));
-    const qMat = new THREE.PointsMaterial({ color: 0xffe066, size: 0.32, transparent: true, opacity: 0.82 });
+    const qMat = new THREE.PointsMaterial({ color: 0xffe066, size: 0.30, map: softDotTex, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
     questTrailSystem = new THREE.Points(qGeo, qMat);
     scene.add(questTrailSystem);
 

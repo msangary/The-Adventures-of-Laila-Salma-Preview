@@ -3540,6 +3540,98 @@
     return g;
   };
 
+  // --------------------------------------------------------------------------
+  // v2: SCULPTED OAK DINING CHAIR + 6-SEAT FAMILY DINING TABLE SET (Open Center!)
+  // Same rounded-oak toon style as the study chair & kitchen island.
+  // Chair front faces local +Z (sitter faces +Z); back rest at local -Z.
+  // --------------------------------------------------------------------------
+  F.buildDiningChair = function (cushionHex) {
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const cushMat = LS.makeToonMat(cushionHex || 0xe9dcc6, { roughness: 0.88 });
+    g.add(makeContactShadow(0.58, 0.58, 0.004, true));
+    [[-0.20, -0.19], [0.20, -0.19], [-0.20, 0.19], [0.20, 0.19]].forEach(lp => {
+      const leg = createTaperedLeg(0.45, 0.024, 0.017, M.oakWarm);
+      leg.position.set(lp[0], 0.225, lp[1]);
+      leg.rotation.z = -Math.sign(lp[0]) * 0.06;
+      leg.rotation.x = Math.sign(lp[1]) * 0.05;
+      g.add(leg);
+    });
+    const seat = createRoundedBox(0.46, 0.045, 0.44, 0.03, 0.01, M.oakWarm);
+    seat.position.y = 0.45; g.add(seat);
+    const cush = createSculptedPillow(0.42, 0.08, 0.40, cushMat, 2.3);
+    cush.position.y = 0.50; g.add(cush);
+    [-0.19, 0.19].forEach(bx => {
+      const stile = createTaperedLeg(0.48, 0.021, 0.021, M.oakWarm);
+      stile.position.set(bx, 0.68, -0.20); stile.rotation.x = -0.12; g.add(stile);
+    });
+    const backRail = createRoundedBox(0.44, 0.20, 0.036, 0.03, 0.01, M.oakLight);
+    backRail.position.set(0, 0.82, -0.225); backRail.rotation.x = -0.12; g.add(backRail);
+    const midRail = createRoundedBox(0.40, 0.045, 0.03, 0.012, 0.005, M.oakWarm);
+    midRail.position.set(0, 0.64, -0.205); midRail.rotation.x = -0.12; g.add(midRail);
+    return g;
+  };
+
+  F.buildDiningTableSet = function (opts) {
+    const cfg = opts || {};
+    const g = new THREE.Group();
+    const M = makeKitchenOakMats();
+    const w = cfg.width || 2.0, d = cfg.depth || 1.0, h = 0.76;
+    g.add(makeContactShadow(w + 0.5, d + 0.5, 0.005, false));
+    // Thick rounded warm-oak top + apron
+    const top = createRoundedBox(w, 0.07, d, 0.04, 0.014, M.oakWarm);
+    top.position.y = h - 0.035; g.add(top);
+    const apron = createRoundedBox(w - 0.22, 0.09, d - 0.22, 0.012, 0.006, M.oakLight);
+    apron.position.y = h - 0.115; g.add(apron);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(s => {
+      const leg = createTaperedLeg(h - 0.07, 0.04, 0.028, M.oakWarm);
+      leg.position.set(s[0] * (w * 0.5 - 0.14), (h - 0.07) * 0.5, s[1] * (d * 0.5 - 0.13));
+      g.add(leg);
+    });
+    // Linen table runner, 6 cream plates & a ceramic vase with dried stems
+    const runnerMat = LS.makeToonMat(0xd9c7a6, { roughness: 0.92 });
+    const runner = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.006, 0.34), runnerMat);
+    runner.position.y = h + 0.004; g.add(runner);
+    const plateMat = LS.makeToonMat(0xfbf6ec);
+    const seats = [[-0.5, -1], [0.5, -1], [-0.5, 1], [0.5, 1]];
+    seats.forEach(sp => {
+      const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.018, 18), plateMat);
+      pl.position.set(sp[0], h + 0.012, sp[1] * (d * 0.5 - 0.2)); g.add(pl);
+    });
+    [-1, 1].forEach(sx => {
+      const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.018, 18), plateMat);
+      pl.position.set(sx * (w * 0.5 - 0.2), h + 0.012, 0); g.add(pl);
+    });
+    const vaseMat = LS.makeToonMat(0x7fa38a);
+    const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 14), vaseMat);
+    vase.position.set(0, h + 0.11, 0); g.add(vase);
+    const stemMat = LS.makeToonMat(0xc9a066);
+    for (let i = 0; i < 5; i++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.34, 4), stemMat);
+      st.position.set(Math.cos(i * 1.3) * 0.03, h + 0.36, Math.sin(i * 1.3) * 0.03);
+      st.rotation.set(Math.sin(i) * 0.25, 0, Math.cos(i * 1.7) * 0.25);
+      g.add(st);
+    }
+    // 6 chairs: 2 on each long side + 1 at each end
+    const chairPos = [];
+    [-0.5, 0.5].forEach(cx => {
+      chairPos.push([cx, -(d * 0.5 + 0.30), 0]);
+      chairPos.push([cx, d * 0.5 + 0.30, Math.PI]);
+    });
+    chairPos.push([-(w * 0.5 + 0.30), 0, Math.PI / 2]);
+    chairPos.push([w * 0.5 + 0.30, 0, -Math.PI / 2]);
+    g.userData.chairOffsets = [];
+    chairPos.forEach((cp, i) => {
+      const ch = F.buildDiningChair(i % 2 === 0 ? 0xe9dcc6 : 0xd8c3a5);
+      ch.position.set(cp[0], 0, cp[1]);
+      ch.rotation.y = cp[2];
+      g.add(ch);
+      g.userData.chairOffsets.push([cp[0], cp[1]]);
+    });
+    return g;
+  };
+
+
   // 9.8 SCULPTED WOODEN MID-CENTURY ARMCHAIR (Sheets 3, 4 & 5 — for SW Balcony & Lounge!)
   F.buildWoodenArmchair = function (fabricHex) {
     const g = new THREE.Group();

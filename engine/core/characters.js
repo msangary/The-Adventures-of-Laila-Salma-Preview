@@ -4438,6 +4438,34 @@ window.LailaSalma = window.LailaSalma || {};
     }
   };
 
+  const _bubbleV = new THREE.Vector3();
+  function fadeBubblesUnderHud() {
+    const cam = LS.getCamera ? LS.getCamera() : null;
+    const card = document.getElementById('minimap-card');
+    if (!cam || !card || !LS.chars || !LS.chars.npcs) return;
+    const r = card.getBoundingClientRect();
+    const vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+    const hasCard = r.width > 0 && r.height > 0;
+    const tanHalf = Math.tan((cam.fov || 50) * Math.PI / 360);
+    LS.chars.npcs.forEach(npc => {
+      const sp = npc.bubble;
+      if (!sp || !sp.material) return;
+      let target = 1;
+      if (sp.visible && hasCard) {
+        sp.getWorldPosition(_bubbleV);
+        const dist = Math.max(0.5, _bubbleV.distanceTo(cam.position));
+        _bubbleV.project(cam);
+        const sx = (_bubbleV.x * 0.5 + 0.5) * vw;
+        const sy = (-_bubbleV.y * 0.5 + 0.5) * vh;
+        const pxPerUnit = (vh * 0.5) / (dist * tanHalf);
+        const hw = sp.scale.x * 0.5 * pxPerUnit, hh = sp.scale.y * 0.5 * pxPerUnit;
+        if (sx + hw > r.left && sx - hw < r.right && sy + hh > r.top && sy - hh < r.bottom) target = 0;
+      }
+      const cur = sp.material.opacity === undefined ? 1 : sp.material.opacity;
+      sp.material.opacity = cur + (target - cur) * 0.25;
+    });
+  }
+
   LS.updateCharacters = function (dt, elapsed, playerPos) {
     const happyNow = Boolean(LS.runtime.eating) || LS.runtime.poseTimer > 0;
     updateBlink(LS.chars.laila, dt, happyNow);
@@ -4529,6 +4557,11 @@ window.LailaSalma = window.LailaSalma || {};
         }
       }
     });
+
+    // v2 fix: NPC speech bubbles are drawn on top of everything (depthTest off), so
+    // near the screen edge they slid under the minimap card and got cut off.
+    // Fade a bubble out while its on-screen footprint overlaps the minimap.
+    fadeBubblesUnderHud();
 
     if (LS.updateGLBCharacters) LS.updateGLBCharacters(dt, elapsed);
     if (LS.updateHD2DCharacters) LS.updateHD2DCharacters(dt, elapsed);
